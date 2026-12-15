@@ -17,9 +17,13 @@ visitors, and the next visit takes about a minute to wake it.
 
 ## Steps
 
-1. **Neon:** create a branch for production (a copy of Development's data, with
-   its own connection string). Copy its pooled connection string. Never point
-   production at Development's database. Deactivate `dev-verify` on it.
+1. **Neon:** the live site and local development each get their own branch.
+   If the only branch is Neon's default one (often named `production`) and
+   local development already uses it, create a `development` branch from it,
+   move your local `.env` to the development branch's connection string, and
+   let the live site use the default branch. Either way the live site's
+   pooled connection string goes only into Render, never into chat or the
+   repo. Deactivate `dev-verify` on the live site's branch.
 2. **Render:** New > Blueprint, pick this repository and branch. Render reads
    `render.yaml`. Paste the Neon string as `DATABASE_URL`; set
    `CLICKER_JOURNEY` to `water`, `clearance`, or leave it empty for everything.
