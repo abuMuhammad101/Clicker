@@ -17,5 +17,6 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
-      - key: CLICKER_JOURNEY
-        sync: false
+      # No demo journey on the public link: neither the water board nor clearance.
+      - key: CLICKER_HIDE_DEMOS
+        value: "true"

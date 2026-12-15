@@ -202,6 +202,8 @@ def is_exposed(model):
 def _other_journeys_apps():
     from django.conf import settings
 
+    if settings.CLICKER_HIDE_DEMOS:
+        return {app for journey in settings.CLICKER_JOURNEYS.values() for app in journey['apps']}
     running = settings.CLICKER_JOURNEY
     return {
         app

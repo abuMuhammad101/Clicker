@@ -57,6 +57,12 @@ CLICKER_JOURNEYS = {
 }
 if CLICKER_JOURNEY and CLICKER_JOURNEY not in CLICKER_JOURNEYS:
     raise ImproperlyConfigured(f'CLICKER_JOURNEY must be one of {sorted(CLICKER_JOURNEYS)} (or empty), not {CLICKER_JOURNEY!r}.')
+# A deployment with no demo at all: every journey's apps stay installed (their
+# tables come with the migrations) but none is exposed in the UI or the API.
+# The public link runs this way. It can't be combined with a running journey.
+CLICKER_HIDE_DEMOS = env.bool('CLICKER_HIDE_DEMOS', default=False)
+if CLICKER_HIDE_DEMOS and CLICKER_JOURNEY:
+    raise ImproperlyConfigured('Set CLICKER_JOURNEY or CLICKER_HIDE_DEMOS, not both.')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=False)

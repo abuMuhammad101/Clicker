@@ -25,8 +25,9 @@ visitors, and the next visit takes about a minute to wake it.
    pooled connection string goes only into Render, never into chat or the
    repo. Deactivate `dev-verify` on the live site's branch.
 2. **Render:** New > Blueprint, pick this repository and branch. Render reads
-   `render.yaml`. Paste the Neon string as `DATABASE_URL`; set
-   `CLICKER_JOURNEY` to `water`, `clearance`, or leave it empty for everything.
+   `render.yaml`. Paste the Neon string as `DATABASE_URL`. The
+   blueprint sets `CLICKER_HIDE_DEMOS=true`, so neither demo journey (water
+   board, clearance) appears on the live link; their code stays in the repo.
    `SECRET_KEY` is generated for you.
 3. Deploy. The container runs migrations on start, then serves. The address
    Render shows is the shareable link; `ALLOWED_HOSTS` and CSRF trust pick it up
