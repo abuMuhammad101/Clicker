@@ -1,0 +1,21 @@
+# Render Blueprint: one free web service that serves the whole app (API and
+# frontend) from one link. The database stays on Neon: paste its connection
+# string as DATABASE_URL when Render asks. Never Development's database.
+services:
+  - type: web
+    name: clicker
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/auth/csrf/
+    envVars:
+      - key: CLICKER_ENV
+        value: production
+      - key: CLICKER_TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CLICKER_JOURNEY
+        sync: false

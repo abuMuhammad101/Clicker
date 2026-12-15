@@ -14,8 +14,10 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.http import FileResponse, Http404
+from django.urls import include, path, re_path
 
 from foundation.viewas import RolesView, StartView
 from schema.views import RegistryView
@@ -30,3 +32,14 @@ urlpatterns = [
     path('api/data/', include('data.urls')),
     path('api/', include('userstate.urls')),
 ]
+
+# Deployed as one link (settings, "One link"): every path that is not the API,
+# the admin or a static file is a frontend route, answered with the app shell.
+if settings.FRONTEND_DIST:
+    def frontend(request):
+        index = settings.FRONTEND_DIST / 'index.html'
+        if not index.exists():
+            raise Http404('The frontend has not been built.')
+        return FileResponse(open(index, 'rb'), content_type='text/html')
+
+    urlpatterns.append(re_path(r'^(?!api/|admin/|static/).*$', frontend, name='frontend'))
