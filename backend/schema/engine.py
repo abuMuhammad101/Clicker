@@ -505,7 +505,7 @@ def _list_tools(model, fields):
             continue
         if query._filter_problems(spec.get('filter', []), fields, ''):
             continue
-        summaries.append({'key': str(index), 'label': spec['label'], 'aggregate': spec['aggregate']})
+        summaries.append({'key': str(index), 'label': spec['label'], 'aggregate': spec['aggregate'], 'icon': spec.get('icon'), 'tone': spec.get('tone', 'accent')})
     return {
         'groupable': [name for name, entry in fields.items() if query.groupable(entry)],
         'summaries': summaries,

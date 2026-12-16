@@ -77,8 +77,8 @@ class Product(ClickerModel):
         list_sort = [{'field': 'name', 'direction': 'asc'}]
         search_fields = ['name', 'sku', 'barcode']
         summaries = [
-            {'label': 'Products', 'aggregate': 'count'},
-            {'label': 'Average margin', 'aggregate': 'avg', 'field': 'margin'},
+            {'label': 'Products', 'icon': 'box', 'tone': 'accent', 'aggregate': 'count'},
+            {'label': 'Average margin', 'icon': 'percent', 'tone': 'positive', 'aggregate': 'avg', 'field': 'margin'},
         ]
         views = [
             {'key': 'by_type', 'label': 'By type', 'group_by': 'type'},

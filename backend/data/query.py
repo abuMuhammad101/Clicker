@@ -511,6 +511,10 @@ def summaries(queryset, model, fields, today=None, specs=None, keep_empty=False,
             'type': field_type,
             'value': str(value if value is not None else 0) if not (keep_empty and value is None) else None,
             'filter': [item.as_text() for item in filters],
+            # Presentation only: a lucide icon name and a tone for its tile, and a sentence for its tooltip.
+            'icon': spec.get('icon'),
+            'tone': spec.get('tone', 'accent'),
+            'help': spec.get('help'),
         })
     return result
 
@@ -533,8 +537,13 @@ def _check_specs(name, specs, fields):
             continue
         if spec['aggregate'] != 'count' and spec.get('field') not in fields:
             problems.append(f'summary “{spec.get("label")}” sums unknown field {spec.get("field")!r}.')
+        if spec.get('tone', 'accent') not in SUMMARY_TONES:
+            problems.append(f'summary “{spec.get("label")}” has tone {spec.get("tone")!r}; use one of {SUMMARY_TONES}.')
         problems.extend(_filter_problems(spec.get('filter', []), fields, f'summary “{spec.get("label")}”'))
     return problems
+
+
+SUMMARY_TONES = ('accent', 'positive', 'warning', 'danger', 'info', 'neutral')
 
 
 def _filter_problems(raw_filters, fields, where):
