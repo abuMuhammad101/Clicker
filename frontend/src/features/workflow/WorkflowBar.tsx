@@ -88,7 +88,7 @@ export function WorkflowBar({
   )
 }
 
-function NextStep({
+export function NextStep({
   workflow,
   state,
   status,
@@ -236,7 +236,7 @@ function Stepper({ workflow, state }: { workflow: WorkflowSchema; state: string 
   )
 }
 
-function stateOf(workflow: WorkflowSchema, value: string): WorkflowState {
+export function stateOf(workflow: WorkflowSchema, value: string): WorkflowState {
   return workflow.states.find((s) => s.value === value) ?? { value, label: value, tone: 'neutral' }
 }
 

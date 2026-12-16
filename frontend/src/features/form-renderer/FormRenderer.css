@@ -363,6 +363,10 @@
    it has (the tabs) on the right, set off by one hairline. Details are label-left rows in two columns that fold
    to one when their own column is narrow, under a bold section name and no rules. Narrower (a drawer), the view
    measures itself and makes Details the first tab instead (RecordView). */
+.form-sheet > .record-view {
+  flex: 1 0 auto;
+}
+
 .record-view {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -383,8 +387,29 @@
 }
 
 .record-view__main {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding-bottom: var(--space-10);
+  padding-bottom: var(--space-6);
+}
+
+/* The workflow docked at the foot of the column: it sticks to the bottom of the page while the record scrolls
+   and rests at the foot of the column when the record is short (the column stretches to the page). */
+.record-view__dock {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: var(--space-6) 0 var(--space-4);
+  background: var(--surface);
+}
+
+.record-view__dock > .workflow-dock {
+  margin-top: 0;
+}
+
+/* Without room (a drawer), the workflow is the band it always was, above the tabs. */
+.record-view__bar {
+  margin: 0 calc(var(--form-pad-x, var(--space-8)) * -1) var(--space-4);
 }
 
 .record-view__details + .record-view__main {

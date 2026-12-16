@@ -28,6 +28,7 @@ import { isVisible } from '@/lib/visibility'
 import type { RecordEnvelope } from '@/types/record'
 import type { ModelSchema, WorkflowTransition } from '@/types/schema'
 import { WorkflowBar } from '../workflow/WorkflowBar'
+import { WorkflowDock } from '../workflow/WorkflowDock'
 import { ActivityTrail } from './ActivityTrail'
 import { RecordView } from './RecordTabs'
 import { RecordSummaries } from './RecordSummaries'
@@ -622,6 +623,10 @@ function EditableForm({
   const documentId = record ? (documentNumber(schema, record) ?? `#${record.id}`) : null
   const displayCarriesId = !!record && !!documentId && record.display.includes(documentId)
 
+  const workflowState = workflow
+    ? String(values[workflow.field] ?? schema.fields[workflow.field]?.default ?? workflow.path[0])
+    : ''
+
   const relatedLists =
     record && schema.related_lists && schema.related_lists.length > 0 ? (
       <RelatedLists
@@ -732,10 +737,10 @@ function EditableForm({
 
       {record && <RecordSummaries summaries={record.summaries} />}
 
-      {workflow && (
+      {workflow && !(tabbed && record) && (
         <WorkflowBar
           workflow={workflow}
-          state={String(values[workflow.field] ?? schema.fields[workflow.field]?.default ?? workflow.path[0])}
+          state={workflowState}
           status={record?.workflow}
           verboseName={schema.verbose_name}
           running={running}
@@ -781,6 +786,35 @@ function EditableForm({
           key={record.meta?.updated_at ?? record.id}
           parent={{ app_label: appLabel, model, id: record.id }}
           lists={schema.related_lists ?? []}
+          // The workflow is part of reading a record: docked at the foot of the tabs when there is room, a band
+          // above them when there isn't (the view measures itself, so the container is never named here).
+          dock={
+            workflow ? (
+              <WorkflowDock
+                workflow={workflow}
+                state={workflowState}
+                status={record.workflow}
+                verboseName={schema.verbose_name}
+                storageKey={`workflow-dock.${appLabel}.${model}`.toLowerCase()}
+                running={running}
+                dirty={isDirty}
+                onRun={askToRun}
+              />
+            ) : undefined
+          }
+          bar={
+            workflow ? (
+              <WorkflowBar
+                workflow={workflow}
+                state={workflowState}
+                status={record.workflow}
+                verboseName={schema.verbose_name}
+                running={running}
+                dirty={isDirty}
+                onRun={askToRun}
+              />
+            ) : undefined
+          }
           activity={
             <ActivityTrail
               appLabel={appLabel}

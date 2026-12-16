@@ -25,8 +25,10 @@
 /* A record opened as the page: a sheet centred on the ground with room
    around it. This is the page's choice; the form itself brings none of it. */
 .record-page {
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
-  padding: var(--space-4) var(--page-gutter) var(--space-10);
+  padding: var(--space-4) var(--page-gutter) var(--space-4);
 }
 
 .record-page {
@@ -53,6 +55,11 @@
 }
 
 .record-page .form-sheet {
+  /* The sheet fills the page's height, so the record's columns do and the docked workflow rests at the foot. */
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
   /* Centred, so a wide monitor gets margins on both sides, not one. */
   margin-inline: auto;
 }

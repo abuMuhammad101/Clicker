@@ -274,11 +274,17 @@ export function RecordView({
   lists,
   activity,
   details,
+  dock,
+  bar,
 }: {
   parent: ModelRef & { id: number }
   lists: RelatedListSchema[]
   activity: ReactNode
   details: ReactNode
+  /** With room, docked at the foot of the tabs column (the workflow, today). */
+  dock?: ReactNode
+  /** Without room, the same thing as a band above the tabs. */
+  bar?: ReactNode
 }) {
   const element = useRef<HTMLDivElement>(null)
   // Unknown until measured (before the first paint), so the tabs start from the right first tab.
@@ -302,7 +308,9 @@ export function RecordView({
         </section>
       )}
       <div className="record-view__main">
+        {wide === false && bar && <div className="record-view__bar">{bar}</div>}
         {wide != null && <RecordTabs parent={parent} lists={lists} activity={activity} details={wide ? undefined : body} />}
+        {wide && dock && <div className="record-view__dock">{dock}</div>}
       </div>
     </div>
   )
