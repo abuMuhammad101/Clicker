@@ -5,8 +5,17 @@ import { usePreference } from '@/lib/usePreference'
 import { cn } from '@/lib/utils'
 import type { RecordWorkflow } from '@/types/record'
 import type { WorkflowSchema, WorkflowTransition } from '@/types/schema'
-import { NextStep, stateOf, stepsFor } from './WorkflowBar'
+import { chooseSteps, NextStep, stateOf, stepsFor } from './WorkflowBar'
 import './WorkflowDock.css'
+
+/** "since 13 Dec" for anything older than a day, "today" otherwise: a quiet fact, never a countdown. */
+function inStage(since: string) {
+  const then = new Date(since)
+  if (Number.isNaN(then.getTime())) return null
+  const days = Math.floor((Date.now() - then.getTime()) / 86_400_000)
+  if (days < 1) return 'since today'
+  return `${days} ${days === 1 ? 'day' : 'days'} in stage`
+}
 
 /**
  * A record's workflow as a small card docked at the foot of the record's tabs column: where it is (a ring and a
@@ -24,6 +33,7 @@ export function WorkflowDock({
   storageKey,
   running = null,
   dirty = false,
+  primaryElsewhere = false,
   onRun,
 }: {
   workflow: WorkflowSchema
@@ -34,6 +44,8 @@ export function WorkflowDock({
   storageKey: string
   running?: string | null
   dirty?: boolean
+  /** The container shows the leading step as a button of its own (the page's header): the dock keeps the rest. */
+  primaryElsewhere?: boolean
   onRun?: (transition: WorkflowTransition) => void
 }) {
   const { value: open, set: setOpen } = usePreference<boolean>(storageKey, false)
@@ -41,9 +53,7 @@ export function WorkflowDock({
   const [all, setAll] = useState(false)
 
   const available = status ? workflow.transitions.filter((t) => status.available.includes(t.name)) : []
-  const ahead = (t: WorkflowTransition) => workflow.path.indexOf(t.to) > workflow.path.indexOf(state)
-  const primary = available.find(ahead) ?? available[0]
-  const secondary = available.filter((t) => t !== primary)
+  const { primary, secondary, destructive } = chooseSteps(workflow, state, available)
 
   const steps = stepsFor(workflow, state)
   const current = steps.findIndex((s) => s.status === 'current' || s.status === 'exit')
@@ -61,16 +71,21 @@ export function WorkflowDock({
   const after = steps.slice(keepTo)
   const shown = steps.slice(keepFrom, keepTo)
 
-  const sub = exited
-    ? `Left after ${stateOf(workflow, workflow.path[Math.max(0, steps.length - 2)]).label}`
-    : finished
-      ? 'Complete'
-      : `Step ${at + 1} of ${total}`
+  const sub = [
+    exited
+      ? `Left after ${stateOf(workflow, workflow.path[Math.max(0, steps.length - 2)]).label}`
+      : finished
+        ? 'Complete'
+        : `Step ${at + 1} of ${total}`,
+    status?.since && !finished ? inStage(status.since) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   const actions =
     status && !dirty && available.length > 0 ? (
       <div className="workflow-dock__actions">
-        {primary && (
+        {primary && !primaryElsewhere && (
           <Button
             type="button"
             disabled={running != null}
@@ -87,7 +102,7 @@ export function WorkflowDock({
             variant="ghost"
             disabled={running != null}
             onClick={() => onRun?.(t)}
-            className="h-[var(--control-height)]"
+            className={cn('h-[var(--control-height)]', destructive(t) && 'workflow-action--danger')}
           >
             {running === t.name ? `${t.label}…` : t.label}
           </Button>
@@ -111,7 +126,9 @@ export function WorkflowDock({
         </span>
         <div className="workflow-dock__title">
           <p className="workflow-dock__state">{here.label}</p>
-          <p className="workflow-dock__sub">{sub}</p>
+          <p className="workflow-dock__sub" title={status?.since ? new Date(status.since).toLocaleString() : undefined}>
+            {sub}
+          </p>
         </div>
         <button
           type="button"

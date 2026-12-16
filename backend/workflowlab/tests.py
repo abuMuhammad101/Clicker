@@ -145,6 +145,20 @@ class WorkflowApiTests(LabTestCase):
         self.assertEqual(entry.actor, self.clerk)
         self.assertEqual(entry.changes['state'], {'before': 'draft', 'after': 'posted'})
 
+    def test_the_record_says_when_it_came_to_its_state(self):
+        bill = self.create_bill(self.clerk_client)
+        created = audit_for(bill).last().timestamp.isoformat()
+        self.assertEqual(self.status_for(self.clerk_client, bill)['since'], created)
+        self.run_as(self.clerk_client, bill, 'post')
+        moved = audit_for(bill).last().timestamp.isoformat()
+        self.assertEqual(self.status_for(self.clerk_client, bill)['since'], moved)
+        self.assertNotEqual(moved, created)
+
+    def test_a_list_does_not_pay_for_when(self):
+        self.create_bill(self.clerk_client)
+        row = self.clerk_client.get(BILLS).json()['results'][0]
+        self.assertIsNone(row['workflow']['since'])
+
     def test_a_transition_from_the_wrong_state_is_a_conflict(self):
         bill = self.create_bill(self.clerk_client)
         self.run_as(self.clerk_client, bill, 'post')
@@ -186,8 +200,10 @@ class WorkflowApiTests(LabTestCase):
 
     def test_record_status_lists_what_this_user_can_do_now(self):
         bill = self.create_bill(self.clerk_client)
+        status = self.status_for(self.clerk_client, bill)
+        self.assertIsNotNone(status.pop('since'))
         self.assertEqual(
-            self.status_for(self.clerk_client, bill),
+            status,
             {'available': ['post'], 'locked': False, 'locked_reason': None, 'waiting': None, 'held_back': [], 'confirms': {}},
         )
         self.assertEqual(self.status_for(self.manager_client, bill)['available'], ['post', 'cancel'])

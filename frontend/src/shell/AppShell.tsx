@@ -269,6 +269,7 @@ function Page({
         actions="external"
         mode={mode}
         layout="tabs"
+        stageAction="header"
         leading={
           // The model's icon tile, as the list page's header has it: the page sets it, the drawer leaves it out.
           <span className="record-page__icon" aria-hidden>
