@@ -33,11 +33,28 @@
   --form-pad-x: 0px;
   /* A page reads a record as tabs and a details column: it has the room for both. Editing narrows back to a
      form's width inside the form (see FormRenderer.css). */
-  --form-sheet-max-width: 1280px;
+  --form-sheet-max-width: 1360px;
+}
+
+.record-page__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.record-page__icon-glyph {
+  width: 18px;
+  height: 18px;
 }
 
 .record-page .form-sheet {
-  margin-inline: 0;
+  /* Centred, so a wide monitor gets margins on both sides, not one. */
+  margin-inline: auto;
 }
 
 /* ---------- Sidebar ---------- */

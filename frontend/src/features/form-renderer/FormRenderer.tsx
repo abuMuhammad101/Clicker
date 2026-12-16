@@ -701,7 +701,7 @@ function EditableForm({
               Edit when the record can be changed, Done once there is nothing unsaved (the save bar has Save
               and Discard until then). */}
           {record && onModeChange && mode === 'view' && canUpdate && !locked && !archived && (
-            <Button type="button" variant="outline" onClick={() => onModeChange('edit')} className="h-[var(--control-height)]">
+            <Button type="button" onClick={() => onModeChange('edit')} className="h-[var(--control-height)]">
               <Pencil className="size-4" aria-hidden />
               Edit
             </Button>

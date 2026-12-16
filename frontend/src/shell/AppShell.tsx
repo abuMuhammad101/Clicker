@@ -21,6 +21,7 @@ import { toast } from '@/lib/toast'
 import { useOnline } from '@/lib/useOnline'
 import { RecentsPage } from './RecentsPage'
 import { Sidebar } from './Sidebar'
+import { ModelIcon } from './ModelIcon'
 import { TopBar, type Crumb } from './TopBar'
 import { usePreference } from '@/lib/usePreference'
 import { findInRegistry, useRegistry, type RegistryApp } from './useRegistry'
@@ -268,6 +269,12 @@ function Page({
         actions="external"
         mode={mode}
         layout="tabs"
+        leading={
+          // The model's icon tile, as the list page's header has it: the page sets it, the drawer leaves it out.
+          <span className="record-page__icon" aria-hidden>
+            <ModelIcon name={apps ? findInRegistry(apps, appLabel, model)?.model.icon : null} className="record-page__icon-glyph" />
+          </span>
+        }
         onModeChange={(next) => setEditing(next === 'edit' ? key : null)}
         onSaved={(saved) => {
           toast({ message: `Saved ${saved.display}` })

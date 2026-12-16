@@ -262,11 +262,11 @@ function MenuItem({ tab, on, onChoose }: { tab: Tab; on: boolean; onChoose: () =
 }
 
 /** Below this width a record's details are the first tab, not a column beside the tabs. */
-const DETAILS_COLUMN_MIN = 900
+const DETAILS_COLUMN_MIN = 920
 
 /**
- * Reading a record: what it has in tabs, and what it is (its details) beside them when there is room, or as the
- * first tab when there isn't. It answers to its own width, never to the container's name: the same record reads
+ * Reading a record: what it is (its details) on the left and what it has (the tabs) on the right when there is
+ * room, or the details as the first tab when there isn't. It answers to its own width, never to the container's name: the same record reads
  * as tabs and a column on a page, and as tabs alone in a drawer.
  */
 export function RecordView({
@@ -296,15 +296,14 @@ export function RecordView({
   const body = <div className="record-details">{details}</div>
   return (
     <div ref={element} className={cn('record-view', wide === false && 'record-view--narrow')}>
+      {wide && (
+        <section className="record-view__details" aria-label="Details">
+          {body}
+        </section>
+      )}
       <div className="record-view__main">
         {wide != null && <RecordTabs parent={parent} lists={lists} activity={activity} details={wide ? undefined : body} />}
       </div>
-      {wide && (
-        <aside className="record-view__details" aria-label="Details">
-          <h2 className="record-view__heading">Details</h2>
-          {body}
-        </aside>
-      )}
     </div>
   )
 }
