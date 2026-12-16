@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AlertCircle, Check, ListFilter, Plus, X } from 'lucide-react'
+import { AlertCircle, Check, ListFilter, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -44,6 +44,7 @@ export function FilterBar({
   onLabels,
   onChange,
   forceEditing,
+  children,
 }: {
   schema: ModelSchema
   filters: string[]
@@ -52,6 +53,8 @@ export function FilterBar({
   onChange: (filters: string[]) => void
   /** Gallery only: open this chip's editor. */
   forceEditing?: number
+  /** Controls set between the Filter button and the chips (the toolbar's Sort and Group). */
+  children?: ReactNode
 }) {
   const [adding, setAdding] = useState(false)
   const replace = (index: number, item: FilterItem | null) => {
@@ -63,23 +66,11 @@ export function FilterBar({
 
   return (
     <div className="filter-bar" role="group" aria-label="Filters">
-      {filters.map((raw, index) => (
-        <FilterChip
-          key={`${raw}-${index}`}
-          schema={schema}
-          raw={raw}
-          labels={labels}
-          onLabels={onLabels}
-          onApply={(item) => replace(index, item)}
-          onRemove={() => replace(index, null)}
-          forceOpen={forceEditing === index}
-        />
-      ))}
       <Popover open={adding} onOpenChange={setAdding}>
         <PopoverTrigger asChild>
-          <button type="button" className="filter-bar__add">
-            {filters.length ? <Plus aria-hidden /> : <ListFilter aria-hidden />}
-            {filters.length ? 'Filter' : 'Add filter'}
+          <button type="button" className="toolbar-control">
+            <ListFilter aria-hidden />
+            Filter
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="filter-popover">
@@ -95,9 +86,23 @@ export function FilterBar({
           />
         </PopoverContent>
       </Popover>
+      {children}
+      {filters.length > 0 && <span className="filter-bar__rule" aria-hidden />}
+      {filters.map((raw, index) => (
+        <FilterChip
+          key={`${raw}-${index}`}
+          schema={schema}
+          raw={raw}
+          labels={labels}
+          onLabels={onLabels}
+          onApply={(item) => replace(index, item)}
+          onRemove={() => replace(index, null)}
+          forceOpen={forceEditing === index}
+        />
+      ))}
       {filters.length > 0 && (
         <button type="button" className="filter-bar__clear" onClick={() => onChange([])}>
-          Clear all
+          Clear
         </button>
       )}
     </div>

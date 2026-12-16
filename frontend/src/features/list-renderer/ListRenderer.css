@@ -54,8 +54,8 @@
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4) var(--space-5);
-  padding: var(--space-5) 0 var(--space-5);
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) 0;
 }
 
 .list-toolbar__title {
@@ -76,7 +76,7 @@
   flex: 1 1 320px;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
 }
 
@@ -1023,4 +1023,87 @@
 :root[data-theme='dark'] .list-controls__group .list-controls__button--on:hover {
   background: var(--n-100);
   box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+/* ---------- The toolbar's labelled controls: Filter, Sort, Group ----------
+   Quiet text buttons, no outline: they recede beside the search until used. While one is doing something
+   it is accent-tinted and says what. */
+.toolbar-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-instant) var(--ease),
+    color var(--duration-instant) var(--ease);
+}
+
+.toolbar-control > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+}
+
+.toolbar-control span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.toolbar-control__arrow {
+  width: 13px;
+  height: 13px;
+}
+
+.toolbar-control:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.toolbar-control:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.toolbar-control--on,
+.toolbar-control--on:hover {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.toolbar-control--on > svg {
+  color: var(--accent);
+}
+
+/* Between the controls and the chips they made. */
+.filter-bar__rule {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-2);
+  background: var(--border);
+}
+
+/* One line, however many filters: past the width it scrolls sideways rather than wrapping the toolbar. */
+.list-toolbar__filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* What runs past the edge fades out instead of being cut. */
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--space-8)), transparent);
+}
+
+.list-toolbar__filters .filter-bar {
+  flex-wrap: nowrap;
+}
+
+.list-toolbar__filters .filter-chip,
+.list-toolbar__filters .filter-bar__clear {
+  flex: none;
 }

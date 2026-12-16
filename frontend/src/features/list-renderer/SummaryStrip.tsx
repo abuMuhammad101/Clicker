@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Info } from 'lucide-react'
+import { ModelIcon } from '@/shell/ModelIcon'
 import { FigureNumber } from '@/components/FigureNumber'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Summary } from '@/lib/listQuery'
@@ -46,8 +47,18 @@ export function SummaryStrip({
         const content = (
           <>
             <span className="summary-strip__label">
-              {summary.label}
+              {summary.icon && (
+                <span className={`summary-strip__tile summary-strip__tile--${summary.tone ?? 'accent'}`} aria-hidden>
+                  <ModelIcon name={summary.icon} className="summary-strip__tile-icon" />
+                </span>
+              )}
+              <span className="summary-strip__label-text">{summary.label}</span>
               {clickable && <ArrowRight className="summary-strip__go" aria-hidden />}
+              {summary.help && (
+                <Info className="summary-strip__help" aria-label={summary.help} role="img">
+                  <title>{summary.help}</title>
+                </Info>
+              )}
             </span>
             <span className={cn('summary-strip__value', isZero(summary.value) && 'summary-strip__value--zero')}>
               <FigureNumber text={short} />

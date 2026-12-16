@@ -70,6 +70,7 @@ import { useAggregate } from './useAggregate'
 import { useGroupedWindow } from './useGroupedWindow'
 import { useRecordWindow } from './useRecordWindow'
 import { SaveViewButton } from './SaveViewButton'
+import { GroupControl, SortControl } from './ToolbarControls'
 import { SwitchTab, ViewTabs } from './ViewTabs'
 import { ModelIcon } from '@/shell/ModelIcon'
 import './ListRenderer.css'
@@ -962,7 +963,18 @@ function ListView({
             labels={filterLabels}
             onLabels={addFilterLabels}
             onChange={(filters) => setListState({ filters })}
-          />
+          >
+            <SortControl
+              options={visibleColumns.filter((id) => schema.fields[id]).map((id) => ({ id, label: schema.fields[id].label }))}
+              sort={listState.ordering ? (sorting[0] ?? null) : null}
+              onSort={(next) => setSorting(next ? [next] : [])}
+            />
+            <GroupControl
+              options={groupable}
+              groupBy={groupBy}
+              onGroupBy={(field) => setListState({ groupBy: field, collapsed: [] })}
+            />
+          </FilterBar>
           {dropped > 0 && (
             <p className="list-filterline__note" role="status">
               {dropped === 1 ? '1 filter isn’t available to you' : `${dropped} parts of this view aren’t available to you`}
@@ -1002,9 +1014,6 @@ function ListView({
             customised={columnState.hidden.length > 0 || columnState.extra.length > 0}
             onRefresh={retry}
             refreshing={status === 'loading'}
-            groupable={groupable}
-            groupBy={groupBy}
-            onGroupBy={(field) => setListState({ groupBy: field, collapsed: [] })}
           />
             {unsavedState && (
               <SaveViewButton plural={plural} active={activeView} changed={changed} onSave={saveView} onUpdate={updateView} />

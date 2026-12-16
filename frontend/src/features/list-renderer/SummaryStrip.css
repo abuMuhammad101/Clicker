@@ -4,10 +4,7 @@
 .summary-strip {
   display: grid;
   flex: none;
-  grid-auto-columns: minmax(200px, 280px);
-  grid-auto-flow: column;
-  width: max-content;
-  max-width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   margin: 0 0 var(--space-6);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -25,7 +22,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
   padding: var(--space-4) var(--space-6);
   /* A hairline on each cell's left and top: the card's own edge hides the outer ones, so a wrapped row
@@ -46,8 +43,10 @@ button.summary-strip__item:hover {
 .summary-strip__label {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-4);
+  max-width: 100%;
   font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--text-muted);
   transition: color var(--duration-instant) var(--ease);
 }
@@ -104,4 +103,41 @@ button.summary-strip__item:focus-visible {
 
 .summary-strip__value--zero .figure-number__unit {
   color: inherit;
+}
+
+/* The figure's tile: a small soft square in the figure's tone, with its icon. */
+.summary-strip__tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.summary-strip__tile-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.summary-strip__tile--positive { background: var(--positive-subtle); color: var(--positive); }
+.summary-strip__tile--warning { background: var(--warning-subtle); color: var(--warning); }
+.summary-strip__tile--danger { background: var(--danger-subtle); color: var(--danger); }
+.summary-strip__tile--info { background: var(--info-subtle); color: var(--info); }
+.summary-strip__tile--neutral { background: var(--surface-sunken); color: var(--text-muted); }
+
+.summary-strip__label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-strip__help {
+  width: 13px;
+  height: 13px;
+  margin-left: var(--space-2);
+  color: var(--text-disabled);
 }

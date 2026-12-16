@@ -271,6 +271,11 @@ export interface Summary {
   type: FieldType
   value: string
   filter: string[]
+  /** A lucide icon name for the figure's tile (Schema.summaries `icon`); absent draws none. */
+  icon?: string | null
+  tone?: 'accent' | 'positive' | 'warning' | 'danger' | 'info' | 'neutral'
+  /** One sentence on what the figure counts, behind an info mark. */
+  help?: string | null
 }
 
 export interface GroupHeader {
