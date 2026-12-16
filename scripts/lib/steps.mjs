@@ -48,8 +48,13 @@ export async function settle(page) {
 
 export async function pickView(person, label) {
   const { page } = person
-  await page.locator('.list-toolbar__title button').click()
-  await page.locator('.view-menu__item', { hasText: label }).first().click()
+  // A view with a tab is one click; the rest are in "More views" (or "All views").
+  const tab = page.getByRole('tab', { name: label, exact: false })
+  if (await tab.count()) await tab.first().click()
+  else {
+    await page.locator('.view-tabs__more').click()
+    await page.locator('.view-menu__item', { hasText: label }).first().click()
+  }
   await settle(page)
 }
 

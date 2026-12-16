@@ -1,0 +1,211 @@
+/* ---------- View tabs: the list's views, under its title ----------
+   A strip of quiet tabs on a hairline. The one on screen is text-coloured with an accent rule under it, its
+   count in a soft accent pill and, while it has been changed, a small amber dot. */
+.view-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+}
+
+.view-tabs__list {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.view-tabs__tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: color var(--duration-instant) var(--ease);
+}
+
+.view-tabs__tab:hover {
+  color: var(--text);
+}
+
+.view-tabs__tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -4px;
+  border-radius: var(--radius-sm);
+}
+
+.view-tabs__tab--on {
+  color: var(--text);
+}
+
+.view-tabs__tab--on::after {
+  content: '';
+  position: absolute;
+  right: var(--space-3);
+  bottom: -1px;
+  left: var(--space-3);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.view-tabs__icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.view-tabs__tab--on .view-tabs__icon {
+  color: var(--accent);
+}
+
+.view-tabs__label {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+
+.view-tabs__count {
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.view-tabs__tab--on .view-tabs__count {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+/* Changed since the view was opened. Amber, not the accent: it is a state, not a selection. */
+.view-tabs__edited {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--warning);
+}
+
+.view-tabs__chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.view-tabs__more {
+  margin-left: var(--space-2);
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--border-subtle);
+  border-radius: 0;
+}
+
+.view-tabs__more:focus-visible {
+  border-radius: var(--radius-sm);
+}
+
+.view-tabs__add {
+  color: var(--text-disabled);
+}
+
+.view-tabs__add:hover {
+  color: var(--accent);
+}
+
+.view-tabs__trailing {
+  display: flex;
+  align-items: stretch;
+  margin-left: auto;
+}
+
+/* ---------- Save view: shown only when there is something to keep ---------- */
+.save-view {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-4) 0 var(--space-5);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  background: var(--accent-subtle);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--accent);
+  transition: border-color var(--duration-instant) var(--ease);
+}
+
+.save-view:hover {
+  border-color: var(--accent);
+}
+
+.save-view:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.save-view__icon {
+  width: 15px;
+  height: 15px;
+}
+
+.save-view__chevron {
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+}
+
+.save-view__menu {
+  width: 300px;
+  padding: var(--space-2);
+}
+
+.save-view__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+  text-align: left;
+}
+
+.save-view__item:hover,
+.save-view__item:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.save-view__item svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.save-view__item span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.save-view__item small {
+  font-size: var(--text-micro);
+  font-weight: var(--weight-normal);
+  color: var(--text-muted);
+}

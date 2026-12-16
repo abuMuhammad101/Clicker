@@ -1,14 +1,18 @@
 /* ---------- Summary strip: the few figures a list leads with ----------
-   Not cards and not rules: a small label over a large number, set on the page with room between. The numbers
-   are the second loudest thing on the screen, after its title. A hairline closes the group. */
+   One bordered card split into equal cells by hairlines: a small label over a large number. No shadow (cards
+   don't float). A cell you can click narrows the list to what it counts. */
 .summary-strip {
-  display: flex;
+  display: grid;
   flex: none;
-  flex-wrap: wrap;
-  gap: var(--space-6) var(--space-11);
+  grid-auto-columns: minmax(200px, 280px);
+  grid-auto-flow: column;
+  width: max-content;
+  max-width: 100%;
   margin: 0 0 var(--space-6);
-  padding: var(--space-2) 0 var(--space-7);
-  border-bottom: 1px solid var(--border-subtle);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   transition: opacity var(--duration-base) var(--ease);
 }
 
@@ -21,10 +25,20 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
-  border-radius: var(--radius-sm);
+  padding: var(--space-4) var(--space-6);
+  /* A hairline on each cell's left and top: the card's own edge hides the outer ones, so a wrapped row
+     reads as a grid, not a row of boxes. */
+  box-shadow:
+    -1px 0 0 var(--border-subtle),
+    0 -1px 0 var(--border-subtle);
   text-align: left;
+  transition: background-color var(--duration-instant) var(--ease);
+}
+
+button.summary-strip__item:hover {
+  background: var(--surface-hover);
 }
 
 /* A figure you can click narrows the list to what it counts. It says so without becoming a box: the label
@@ -61,7 +75,7 @@ button.summary-strip__item:focus-visible .summary-strip__go {
 
 button.summary-strip__item:focus-visible {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 4px;
+  outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

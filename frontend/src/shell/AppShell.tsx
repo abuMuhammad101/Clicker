@@ -236,6 +236,7 @@ function Page({
         key={`${appLabel}/${model}?${new URLSearchParams(query).toString()}`}
         appLabel={appLabel}
         model={model}
+        icon={apps ? (findInRegistry(apps, appLabel, model)?.model.icon ?? null) : undefined}
         onLabelChange={onLabelChange}
         filter={hasQuery ? query : undefined}
         onClearFilter={hasQuery ? () => navigate(`${pathname}?${listStateToSearch(listStateFromSearch(params))}`) : undefined}
