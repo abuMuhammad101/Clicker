@@ -1090,20 +1090,110 @@
   background: var(--border);
 }
 
-/* One line, however many filters: past the width it scrolls sideways rather than wrapping the toolbar. */
-.list-toolbar__filters {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* What runs past the edge fades out instead of being cut. */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--space-8)), transparent);
-}
-
-.list-toolbar__filters .filter-bar {
-  flex-wrap: nowrap;
-}
-
-.list-toolbar__filters .filter-chip,
-.list-toolbar__filters .filter-bar__clear {
+/* A control and the × that undoes it, as one piece. While on, the pair shares the accent tint. */
+.toolbar-split {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.toolbar-split--on {
+  background: var(--accent-subtle);
+}
+
+.toolbar-split--on .toolbar-control {
+  background: transparent;
+  padding-right: var(--space-2);
+}
+
+.toolbar-split__clear {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin-right: var(--space-2);
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  transition: background-color var(--duration-instant) var(--ease);
+}
+
+.toolbar-split__clear svg {
+  width: 13px;
+  height: 13px;
+}
+
+.toolbar-split__clear:hover {
+  background: var(--accent-border);
+}
+
+.toolbar-split__clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* How many filters are on, beside the word. */
+.toolbar-control__count {
+  min-width: 18px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  color: var(--text-on-accent);
+  text-align: center;
+}
+
+/* ---------- The Filter button's popover: the applied filters ---------- */
+.filter-popover.filter-panel {
+  width: 340px;
+  padding: var(--space-4);
+}
+
+.filter-panel__title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+.filter-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.filter-panel__chips .filter-chip {
+  max-width: 100%;
+}
+
+.filter-panel__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.filter-panel__add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--accent);
+}
+
+.filter-panel__add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.filter-panel__add:hover {
+  background: var(--accent-subtle);
 }

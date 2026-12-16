@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AlertCircle, Check, ListFilter, X } from 'lucide-react'
+import { AlertCircle, Check, ListFilter, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -45,6 +45,7 @@ export function FilterBar({
   onChange,
   forceEditing,
   children,
+  compact = false,
 }: {
   schema: ModelSchema
   filters: string[]
@@ -53,15 +54,108 @@ export function FilterBar({
   onChange: (filters: string[]) => void
   /** Gallery only: open this chip's editor. */
   forceEditing?: number
-  /** Controls set between the Filter button and the chips (the toolbar's Sort and Group). */
+  /** Controls set after the Filter button (the toolbar's Sort and Group). */
   children?: ReactNode
+  /**
+   * The toolbar's form: no chips on the line. The Filter button carries the count and a × that clears them;
+   * its popover lists the applied filters (each still opens its editor) with Add filter and Clear all.
+   */
+  compact?: boolean
 }) {
   const [adding, setAdding] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
   const replace = (index: number, item: FilterItem | null) => {
     const next = filters.slice()
     if (item) next[index] = formatFilter(item)
     else next.splice(index, 1)
     onChange(next)
+  }
+
+  const chips = filters.map((raw, index) => (
+    <FilterChip
+      key={`${raw}-${index}`}
+      schema={schema}
+      raw={raw}
+      labels={labels}
+      onLabels={onLabels}
+      onApply={(item) => replace(index, item)}
+      onRemove={() => replace(index, null)}
+      forceOpen={forceEditing === index}
+    />
+  ))
+
+  if (compact) {
+    const count = filters.length
+    const newFilter = (
+      <NewFilter
+        schema={schema}
+        labels={labels}
+        onLabels={onLabels}
+        onApply={(item) => {
+          onChange([...filters, formatFilter(item)])
+          setAdding(false)
+          setPanelOpen(false)
+        }}
+        onCancel={() => (count ? setAdding(false) : setPanelOpen(false))}
+      />
+    )
+    return (
+      <div className="filter-bar" role="group" aria-label="Filters">
+        <span className={cn('toolbar-split', count > 0 && 'toolbar-split--on')}>
+          <Popover
+            open={panelOpen}
+            onOpenChange={(next) => {
+              setPanelOpen(next)
+              if (!next) setAdding(false)
+            }}
+          >
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className={cn('toolbar-control', count > 0 && 'toolbar-control--on')}
+                aria-label={count ? `Filters, ${count} applied` : 'Add a filter'}
+              >
+                <ListFilter aria-hidden />
+                Filter
+                {count > 0 && <span className="toolbar-control__count">{count}</span>}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className={cn('filter-popover', count > 0 && !adding && 'filter-panel')}>
+              {count === 0 || adding ? (
+                newFilter
+              ) : (
+                <>
+                  <p className="filter-panel__title">Filters</p>
+                  <div className="filter-panel__chips">{chips}</div>
+                  <div className="filter-panel__foot">
+                    <button type="button" className="filter-panel__add" onClick={() => setAdding(true)}>
+                      <Plus aria-hidden />
+                      Add filter
+                    </button>
+                    <button
+                      type="button"
+                      className="filter-bar__clear"
+                      onClick={() => {
+                        onChange([])
+                        setPanelOpen(false)
+                      }}
+                    >
+                      Clear all
+                    </button>
+                  </div>
+                </>
+              )}
+            </PopoverContent>
+          </Popover>
+          {count > 0 && (
+            <button type="button" className="toolbar-split__clear" onClick={() => onChange([])} aria-label="Clear filters" title="Clear filters">
+              <X aria-hidden />
+            </button>
+          )}
+        </span>
+        {children}
+      </div>
+    )
   }
 
   return (
@@ -88,18 +182,7 @@ export function FilterBar({
       </Popover>
       {children}
       {filters.length > 0 && <span className="filter-bar__rule" aria-hidden />}
-      {filters.map((raw, index) => (
-        <FilterChip
-          key={`${raw}-${index}`}
-          schema={schema}
-          raw={raw}
-          labels={labels}
-          onLabels={onLabels}
-          onApply={(item) => replace(index, item)}
-          onRemove={() => replace(index, null)}
-          forceOpen={forceEditing === index}
-        />
-      ))}
+      {chips}
       {filters.length > 0 && (
         <button type="button" className="filter-bar__clear" onClick={() => onChange([])}>
           Clear

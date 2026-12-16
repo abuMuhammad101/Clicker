@@ -963,6 +963,7 @@ function ListView({
             labels={filterLabels}
             onLabels={addFilterLabels}
             onChange={(filters) => setListState({ filters })}
+            compact
           >
             <SortControl
               options={visibleColumns.filter((id) => schema.fields[id]).map((id) => ({ id, label: schema.fields[id].label }))}

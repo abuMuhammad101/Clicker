@@ -21,6 +21,7 @@ export function SortControl({
   const current = sort ? options.find((o) => o.id === sort.id) : null
   const Arrow = sort?.desc ? ArrowDown : ArrowUp
   return (
+    <span className={cn('toolbar-split', current && 'toolbar-split--on')}>
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" className={cn('toolbar-control', current && 'toolbar-control--on')}>
@@ -65,6 +66,12 @@ export function SortControl({
         )}
       </PopoverContent>
     </Popover>
+    {current && (
+      <button type="button" className="toolbar-split__clear" onClick={() => onSort(null)} aria-label="Clear sort" title="Clear sort">
+        <X aria-hidden />
+      </button>
+    )}
+    </span>
   )
 }
 
@@ -80,6 +87,7 @@ export function GroupControl({
   if (options.length === 0) return null
   const current = groupBy ? options.find((o) => o.id === groupBy) : null
   return (
+    <span className={cn('toolbar-split', current && 'toolbar-split--on')}>
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" className={cn('toolbar-control', current && 'toolbar-control--on')} aria-pressed={!!groupBy}>
@@ -109,5 +117,11 @@ export function GroupControl({
         </ul>
       </PopoverContent>
     </Popover>
+    {current && (
+      <button type="button" className="toolbar-split__clear" onClick={() => onGroupBy(null)} aria-label="Clear grouping" title="Clear grouping">
+        <X aria-hidden />
+      </button>
+    )}
+    </span>
   )
 }
