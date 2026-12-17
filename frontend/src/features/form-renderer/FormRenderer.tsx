@@ -27,7 +27,7 @@ import { useModelSchema } from '@/lib/useModelSchema'
 import { isVisible } from '@/lib/visibility'
 import type { RecordEnvelope } from '@/types/record'
 import type { ModelSchema, WorkflowTransition } from '@/types/schema'
-import { chooseSteps, WorkflowBar } from '../workflow/WorkflowBar'
+import { chooseSteps } from '../workflow/WorkflowBar'
 import { WorkflowDock } from '../workflow/WorkflowDock'
 import { ActivityTrail } from './ActivityTrail'
 import { RecordView } from './RecordTabs'
@@ -645,6 +645,8 @@ function EditableForm({
   const available = workflow && record?.workflow ? workflow.transitions.filter((t) => record.workflow?.available.includes(t.name)) : []
   const headerStep =
     stageAction === 'header' && tabbed && !isDirty && workflow ? chooseSteps(workflow, workflowState, available).primary : undefined
+  // One open/collapsed choice per person and model, wherever the card is drawn.
+  const dockKey = `workflow-dock.${appLabel}.${model}`.toLowerCase()
   const stageInHeader = stageAction === 'header' && tabbed && !!workflow
 
   const relatedLists =
@@ -773,15 +775,19 @@ function EditableForm({
       {record && <RecordSummaries summaries={record.summaries} />}
 
       {workflow && !(tabbed && record) && (
-        <WorkflowBar
-          workflow={workflow}
-          state={workflowState}
-          status={record?.workflow}
-          verboseName={schema.verbose_name}
-          running={running}
-          dirty={isDirty}
-          onRun={askToRun}
-        />
+        // A new record, or one being edited: the same card as the record's dock, under the header.
+        <div className="form-workflow">
+          <WorkflowDock
+            workflow={workflow}
+            state={workflowState}
+            status={record?.workflow}
+            verboseName={schema.verbose_name}
+            storageKey={dockKey}
+            running={running}
+            dirty={isDirty}
+            onRun={askToRun}
+          />
+        </div>
       )}
 
       {archived && (
@@ -830,7 +836,7 @@ function EditableForm({
                 state={workflowState}
                 status={record.workflow}
                 verboseName={schema.verbose_name}
-                storageKey={`workflow-dock.${appLabel}.${model}`.toLowerCase()}
+                storageKey={dockKey}
                 running={running}
                 dirty={isDirty}
                 primaryElsewhere={stageInHeader}
@@ -840,11 +846,12 @@ function EditableForm({
           }
           bar={
             workflow ? (
-              <WorkflowBar
+              <WorkflowDock
                 workflow={workflow}
                 state={workflowState}
                 status={record.workflow}
                 verboseName={schema.verbose_name}
+                storageKey={dockKey}
                 running={running}
                 dirty={isDirty}
                 primaryElsewhere={stageInHeader}

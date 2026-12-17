@@ -407,9 +407,14 @@
   margin-top: 0;
 }
 
-/* Without room (a drawer), the workflow is the band it always was, above the tabs. */
+/* Without room (a drawer), the same workflow card sits above the tabs instead of at their foot. */
 .record-view__bar {
-  margin: 0 calc(var(--form-pad-x, var(--space-8)) * -1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+/* A new record or one being edited: the workflow card under the header, in the form's own margins. */
+.form-workflow {
+  margin: var(--space-3) var(--form-pad-x, var(--space-8)) 0;
 }
 
 .record-view__details + .record-view__main {
@@ -453,4 +458,9 @@
 /* Editing on a wide sheet keeps a form's width: a field 1200px wide is harder to fill, not easier. */
 .form-sheet:not(.form-sheet--view) > .form-body {
   max-width: var(--form-sheet-width);
+}
+
+/* The workflow card above a form being filled in stays as wide as the fields under it. */
+.form-sheet:not(.form-sheet--view) > .form-workflow {
+  max-width: calc(var(--form-sheet-width) - 2 * var(--form-pad-x, var(--space-8)));
 }

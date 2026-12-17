@@ -65,4 +65,12 @@ describe('WorkflowDock', () => {
   it('is collapsed to the header and the next step until opened', () => {
     expect(render('draft', status({ available: ['request'] }))).not.toContain('aria-label="Progress"')
   })
+
+  it('tells a new record where it starts and what comes after, with no buttons, as the bar did', () => {
+    const html = render('draft', undefined)
+    expect(buttons(html)).toEqual([])
+    expect(html).toContain('Step 1 of 3')
+    expect(html).toContain('Saved as a draft first.')
+    expect(html).toContain('Then: Request approval. This goes to a Manager.')
+  })
 })

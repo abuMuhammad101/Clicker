@@ -2174,3 +2174,11 @@ Hassan's brief: the product looked overloaded with no visual hierarchy or access
 - **Field-type icons.** `FieldShell` draws `typeIcon(type)` (the same glyphs the list's filter bar uses) before the label. The registry provides the type through `FieldTypeContext`; the container decides whether it shows through `--field-type-icon-display`, which only `.record-details` turns on. The peek drawer's stack form and the new-record form are unchanged. Lists still show no type icon on column names ("say a thing once").
 - Not built, by decision: comments, a Files tab.
 - Next single action: Hassan's rehearsal on the demo laptop, then the merge decision on PR 4.
+
+**Addendum, same branch: one stage card everywhere** (Hassan: the new-bill form still showed the old stage band; use the newer widget).
+- `WorkflowDock` is now the only stage widget a record form draws: a new record, a record being edited, and a record read in a narrow sheet (the peek drawer) all get the card the record page docks. `WorkflowBar` stays only for its shared pieces (`NextStep`, `stepsFor`, `chooseSteps`) and the gallery.
+- Same sentences as before: a new bill still reads "Saved as a draft first. Then: Post. Once posted, it can't be edited, only reduced by an approved adjustment.", with "Draft · Step 1 of 2" and the segment rail above it. Open or collapsed is the same per-person, per-model preference wherever the card is drawn.
+- Above a form being filled in, the card is as wide as the fields (not the full sheet). In the drawer it sits above the tabs in the drawer's own margins (the band used to bleed to the edges).
+- No renderer learned a model or a container: `RecordView`'s `dock` and `bar` slots are unchanged, both now hold the card.
+- tsc clean, 58 frontend tests pass (one new: the dock on an unsaved record). Checked on a fresh clearance seed at 1440: new bill, bill in edit, bill peek, job peek.
+- **Next single action:** Hassan opens New bill and a bill's peek and says whether the card reads right above a form.
