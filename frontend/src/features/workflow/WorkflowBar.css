@@ -296,3 +296,15 @@
     text-overflow: clip;
   }
 }
+
+/* A step that ends in a danger-toned state (Cancel, Reject) is offered quietly, never as the lead. */
+.workflow-bar .workflow-action--danger,
+.workflow-dock .workflow-action--danger {
+  color: var(--danger);
+}
+
+.workflow-bar .workflow-action--danger:hover,
+.workflow-dock .workflow-action--danger:hover {
+  background: var(--danger-subtle, var(--surface-hover));
+  color: var(--danger);
+}

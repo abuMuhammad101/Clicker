@@ -25,19 +25,43 @@
 /* A record opened as the page: a sheet centred on the ground with room
    around it. This is the page's choice; the form itself brings none of it. */
 .record-page {
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
-  padding: var(--space-4) var(--page-gutter) var(--space-10);
+  padding: var(--space-4) var(--page-gutter) var(--space-4);
 }
 
 .record-page {
   --form-pad-x: 0px;
   /* A page reads a record as tabs and a details column: it has the room for both. Editing narrows back to a
      form's width inside the form (see FormRenderer.css). */
-  --form-sheet-max-width: 1280px;
+  --form-sheet-max-width: 1360px;
+}
+
+.record-page__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.record-page__icon-glyph {
+  width: 18px;
+  height: 18px;
 }
 
 .record-page .form-sheet {
-  margin-inline: 0;
+  /* The sheet fills the page's height, so the record's columns do and the docked workflow rests at the foot. */
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+  /* Centred, so a wide monitor gets margins on both sides, not one. */
+  margin-inline: auto;
 }
 
 /* ---------- Sidebar ---------- */
@@ -480,4 +504,47 @@
   background: var(--warning-subtle);
   font-size: var(--text-sm);
   color: var(--warning);
+}
+
+/* Previous / next record: page chrome at the left of the bar, before the breadcrumbs, only when the record came
+   from a list. Two outlined buttons; "3 of 42" is their tooltip. */
+.top-bar__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.record-stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.record-stepper__button {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  transition: background-color var(--duration-instant), color var(--duration-instant);
+}
+
+.record-stepper__button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.record-stepper__button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.record-stepper__button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

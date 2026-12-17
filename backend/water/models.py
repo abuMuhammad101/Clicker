@@ -153,10 +153,10 @@ class Connection(ClickerModel):
         }
         summaries = [
             # The story: almost every bulk connection is billed on an average.
-            {'label': 'Billed on averages', 'aggregate': 'count', 'filter': ['billing_basis:in:average']},
-            {'label': 'Connections', 'aggregate': 'count'},
-            {'label': 'Disputed', 'aggregate': 'count', 'filter': ['status:in:disputed']},
-            {'label': 'Assessed (thousand gallons a month)', 'aggregate': 'sum', 'field': 'assessed_monthly_kgal'},
+            {'label': 'Billed on averages', 'icon': 'calculator', 'tone': 'warning', 'aggregate': 'count', 'filter': ['billing_basis:in:average']},
+            {'label': 'Connections', 'icon': 'plug', 'tone': 'accent', 'aggregate': 'count'},
+            {'label': 'Disputed', 'icon': 'message-square-warning', 'tone': 'danger', 'aggregate': 'count', 'filter': ['status:in:disputed']},
+            {'label': 'Assessed (thousand gallons a month)', 'icon': 'droplets', 'tone': 'info', 'aggregate': 'sum', 'field': 'assessed_monthly_kgal'},
         ]
         views = [
             {'key': 'averages', 'label': 'Billed on averages', 'filters': ['billing_basis:in:average']},
@@ -267,8 +267,8 @@ class BillingRun(ClickerModel):
         }
         default_grants = {BILLING_OFFICER: ['view_billingrun', 'add_billingrun', 'change_billingrun', 'generate_billingrun', 'post_all_billingrun']}
         summaries = [
-            {'label': 'Runs', 'aggregate': 'count'},
-            {'label': 'Billed in all', 'aggregate': 'sum', 'field': 'total_billed'},
+            {'label': 'Runs', 'icon': 'repeat', 'tone': 'accent', 'aggregate': 'count'},
+            {'label': 'Billed in all', 'icon': 'receipt', 'tone': 'positive', 'aggregate': 'sum', 'field': 'total_billed'},
         ]
         views = [{'key': 'unposted', 'label': 'Not yet posted', 'filters': ['state:in:draft,generated']}]
 
@@ -485,14 +485,14 @@ class RecoveryCase(ClickerModel):
             BILLING_OFFICER: ['view_recoverycase', 'view_recoverycase_owner'],
         }
         summaries = [
-            {'label': 'Open cases', 'aggregate': 'count', 'filter': ['state:in:open,notice_1,notice_2,legal,instalment,disconnection_ordered']},
+            {'label': 'Open cases', 'icon': 'folder-open', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:open,notice_1,notice_2,legal,instalment,disconnection_ordered']},
             {
-                'label': 'Need an owner',
+                'label': 'Need an owner', 'icon': 'user-x', 'tone': 'warning',
                 'aggregate': 'count',
                 'filter': ['owner:empty', 'state:in:open,notice_1,notice_2,legal,instalment,disconnection_ordered'],
             },
             {
-                'label': 'Owed on open cases',
+                'label': 'Owed on open cases', 'icon': 'wallet', 'tone': 'danger',
                 'aggregate': 'sum',
                 'field': 'outstanding',
                 'filter': ['state:in:open,notice_1,notice_2,legal,instalment,disconnection_ordered'],

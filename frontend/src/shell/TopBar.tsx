@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Eye, LogOut } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Eye, LogOut } from 'lucide-react'
 import { SaveBar } from '@/components/SaveBar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAuth, type User } from '@/features/auth/authContext'
@@ -15,8 +15,17 @@ export interface Crumb {
   to?: string
 }
 
+/** Previous / next record in the list the page was reached from. Page chrome: the form never sees it. */
+export interface Stepper {
+  position: number
+  total: number
+  onPrevious?: () => void
+  onNext?: () => void
+}
+
 interface TopBarProps {
   crumbs: Crumb[]
+  stepper?: Stepper | null
   user: User
   /** The page's form, while it has unsaved changes: the bar becomes a save bar. */
   unsaved?: FormState | null
@@ -27,7 +36,7 @@ interface TopBarProps {
  * space is reserved, not filled. While the page's form is dirty, the whole bar
  * transforms into the save bar and returns to this when the form is clean.
  */
-export function TopBar({ crumbs, user, unsaved }: TopBarProps) {
+export function TopBar({ crumbs, stepper, user, unsaved }: TopBarProps) {
   if (unsaved) {
     return (
       <header className={cn('top-bar', 'header--unsaved')}>
@@ -38,6 +47,31 @@ export function TopBar({ crumbs, user, unsaved }: TopBarProps) {
 
   return (
     <header className="top-bar">
+      <div className="top-bar__lead">
+      {stepper && (
+        <div className="record-stepper" role="group" aria-label={`Record ${stepper.position} of ${stepper.total}`} title={`${stepper.position} of ${stepper.total}`}>
+          <button
+            type="button"
+            className="record-stepper__button"
+            aria-label="Previous record"
+            title="Previous record"
+            disabled={!stepper.onPrevious}
+            onClick={stepper.onPrevious}
+          >
+            <ChevronUp aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="record-stepper__button"
+            aria-label="Next record"
+            title="Next record"
+            disabled={!stepper.onNext}
+            onClick={stepper.onNext}
+          >
+            <ChevronDown aria-hidden />
+          </button>
+        </div>
+      )}
       <nav className="breadcrumbs" aria-label="Breadcrumb">
         <ol>
           {crumbs.map((crumb, index) => {
@@ -63,6 +97,7 @@ export function TopBar({ crumbs, user, unsaved }: TopBarProps) {
           })}
         </ol>
       </nav>
+      </div>
       <UserMenu user={user} />
     </header>
   )

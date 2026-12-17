@@ -198,7 +198,12 @@ async function journeyB() {
   await step('B1 Coordinator opens Jobs by stage', coordinator, async () => {
     await openList(coordinator, 'clearance/job')
     await pickView(coordinator, 'Jobs by stage')
-    const text = await pageText(coordinator)
+    // The pipeline is taller than the screen and its rows are virtual: read it at the top and at the bottom.
+    let text = await pageText(coordinator)
+    await coordinator.page.locator('.list-scroll').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await settle(coordinator.page)
+    text += ' ' + (await pageText(coordinator))
+    await coordinator.page.locator('.list-scroll').evaluate((el) => el.scrollTo(0, 0))
     for (const stage of ['Assessed', 'Duty paid', 'Examined', 'Released']) check(text.includes(stage), `no ${stage} group on the pipeline`)
     check(/Open jobs\s*32/.test(text), 'the strip should say 32 open jobs')
   })

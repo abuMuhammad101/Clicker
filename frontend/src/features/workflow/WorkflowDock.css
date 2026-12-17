@@ -1,0 +1,265 @@
+/* ---------- Workflow dock ----------
+   A bordered card at the foot of the tabs column, no shadow (it docks, it doesn't float). Its wrapper in the
+   record view sticks it to the bottom of the page while the record scrolls (FormRenderer.css). */
+.workflow-dock {
+  padding: var(--space-5) var(--space-5) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.workflow-dock__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.workflow-dock__ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--border-subtle) 0);
+}
+
+.workflow-dock--danger .workflow-dock__ring {
+  background: var(--danger);
+}
+
+.workflow-dock__ring-core {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font-size: 10px;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.workflow-dock--danger .workflow-dock__ring-core {
+  color: var(--danger);
+}
+
+.workflow-dock__ring-core svg {
+  width: 13px;
+  height: 13px;
+}
+
+.workflow-dock__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.workflow-dock__state {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.workflow-dock__sub {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.workflow-dock__toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition: background-color var(--duration-instant) var(--ease);
+}
+
+.workflow-dock__toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.workflow-dock__toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.workflow-dock__toggle svg {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--duration-base) var(--ease);
+}
+
+/* Open, the chevron points the way it will fold. */
+.workflow-dock--open .workflow-dock__toggle svg {
+  transform: rotate(180deg);
+}
+
+.workflow-dock__segments {
+  display: flex;
+  gap: 3px;
+  margin-top: var(--space-5);
+}
+
+.workflow-dock__segments i {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--border-subtle);
+}
+
+.workflow-dock__segments i.is-on {
+  background: var(--accent);
+}
+
+.workflow-dock--danger .workflow-dock__segments i.is-on {
+  background: var(--danger);
+}
+
+/* ---------- The path as a checklist ---------- */
+.workflow-dock__steps {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workflow-dock__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--text-base);
+  color: var(--text-muted);
+}
+
+.workflow-dock__step--done {
+  color: var(--text);
+}
+
+.workflow-dock__step--current,
+.workflow-dock__step--exit {
+  min-height: 36px;
+  border: 1px solid var(--accent-border, var(--border));
+  background: var(--accent-subtle, var(--surface-sunken));
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.workflow-dock__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-control);
+  border-radius: var(--radius-full);
+}
+
+.workflow-dock__mark svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}
+
+.workflow-dock__step--done .workflow-dock__mark {
+  border-color: var(--positive);
+  background: var(--positive);
+  color: var(--surface);
+}
+
+.workflow-dock__step--current .workflow-dock__mark {
+  border-color: var(--accent);
+}
+
+.workflow-dock__step--current .workflow-dock__mark::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.workflow-dock__step--exit .workflow-dock__mark {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+}
+
+.workflow-dock__fold button {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.workflow-dock__fold button:hover {
+  background: var(--surface-hover);
+}
+
+.workflow-dock__fold button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.workflow-dock__fold svg {
+  width: 14px;
+  height: 14px;
+}
+
+.workflow-dock__fold span {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--text-subtle, var(--text-muted));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-dock__fold span::before {
+  content: '· ';
+}
+
+/* ---------- What happens next, and its buttons ---------- */
+.workflow-dock__next {
+  margin-top: var(--space-5);
+}
+
+.workflow-dock .workflow-bar__sentence {
+  max-width: none;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.workflow-dock .workflow-bar__lead {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  color: var(--text-secondary, var(--text));
+}
+
+.workflow-dock .workflow-bar__detail {
+  font-size: var(--text-sm);
+}
+
+.workflow-dock__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.workflow-dock__primary {
+  flex: 1;
+}

@@ -9,39 +9,86 @@
   background: var(--surface);
 }
 
+/* ---------- The list's header: title row, view tabs, toolbar ----------
+   One shape for every list page. The title row says what this is and holds the one primary action; the tabs
+   are the list's views; the toolbar is everything that changes what the table shows. */
+.list-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.list-head__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) 0 var(--space-5);
+}
+
+.list-head__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.list-head__icon-glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.list-head__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+
 .list-toolbar {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  min-height: calc(var(--topbar-height) + var(--space-4));
-  padding: var(--space-5) 0;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) 0;
 }
 
 .list-toolbar__title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
+  overflow: hidden;
+  min-width: 0;
   margin: 0;
   font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tight);
   color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.list-toolbar__count {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-normal);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--tracking-normal);
-  color: var(--text-muted);
+/* Filters read as sentences beside the search; they wrap under it when there are many. */
+.list-toolbar__filters {
+  display: flex;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.list-toolbar__filters .list-filters {
+  margin: 0;
 }
 
 .list-toolbar__actions {
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  margin-left: auto;
 }
 
 /* ---------- Search ----------
@@ -815,6 +862,7 @@
 
 /* A view's part this user can't read: said once, quietly. */
 .list-filterline__note {
+  white-space: nowrap;
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text-muted);
@@ -975,4 +1023,177 @@
 :root[data-theme='dark'] .list-controls__group .list-controls__button--on:hover {
   background: var(--n-100);
   box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+/* ---------- The toolbar's labelled controls: Filter, Sort, Group ----------
+   Quiet text buttons, no outline: they recede beside the search until used. While one is doing something
+   it is accent-tinted and says what. */
+.toolbar-control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-instant) var(--ease),
+    color var(--duration-instant) var(--ease);
+}
+
+.toolbar-control > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+}
+
+.toolbar-control span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.toolbar-control__arrow {
+  width: 13px;
+  height: 13px;
+}
+
+.toolbar-control:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.toolbar-control:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.toolbar-control--on,
+.toolbar-control--on:hover {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+
+.toolbar-control--on > svg {
+  color: var(--accent);
+}
+
+/* Between the controls and the chips they made. */
+.filter-bar__rule {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-2);
+  background: var(--border);
+}
+
+/* A control and the × that undoes it, as one piece. While on, the pair shares the accent tint. */
+.toolbar-split {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.toolbar-split--on {
+  background: var(--accent-subtle);
+}
+
+.toolbar-split--on .toolbar-control {
+  background: transparent;
+  padding-right: var(--space-2);
+}
+
+.toolbar-split__clear {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin-right: var(--space-2);
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  transition: background-color var(--duration-instant) var(--ease);
+}
+
+.toolbar-split__clear svg {
+  width: 13px;
+  height: 13px;
+}
+
+.toolbar-split__clear:hover {
+  background: var(--accent-border);
+}
+
+.toolbar-split__clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* How many filters are on, beside the word. */
+.toolbar-control__count {
+  min-width: 18px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  color: var(--text-on-accent);
+  text-align: center;
+}
+
+/* ---------- The Filter button's popover: the applied filters ---------- */
+.filter-popover.filter-panel {
+  width: 340px;
+  padding: var(--space-4);
+}
+
+.filter-panel__title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+}
+
+.filter-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.filter-panel__chips .filter-chip {
+  max-width: 100%;
+}
+
+.filter-panel__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.filter-panel__add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--accent);
+}
+
+.filter-panel__add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.filter-panel__add:hover {
+  background: var(--accent-subtle);
 }

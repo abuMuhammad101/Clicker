@@ -100,6 +100,8 @@
   justify-content: space-between;
   gap: var(--space-6);
   padding: var(--space-6) var(--form-pad-x, var(--space-8)) var(--space-5);
+  /* The one rule between a record's header and what it holds. */
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .form-header__text {
@@ -357,15 +359,19 @@
 }
 
 /* ---------- Record view: reading a record ----------
-   With room, two columns under the header: what the record has (tabs) and what it is (its fields, as details).
-   The details are a quiet label/value list in a 340px column, set off by a hairline, not a card. Narrower (a
-   drawer), the view measures itself and makes Details the first tab instead (RecordView). */
+   With room, two columns under the header's rule: what the record is (its fields, as details) on the left, what
+   it has (the tabs) on the right, set off by one hairline. Details are label-left rows in two columns that fold
+   to one when their own column is narrow, under a bold section name and no rules. Narrower (a drawer), the view
+   measures itself and makes Details the first tab instead (RecordView). */
+.form-sheet > .record-view {
+  flex: 1 0 auto;
+}
+
 .record-view {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  align-items: start;
-  gap: var(--space-10);
-  padding: var(--space-7) var(--form-pad-x, var(--space-8)) var(--space-10);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: stretch;
+  padding: 0 var(--form-pad-x, var(--space-8));
 }
 
 .record-view--narrow {
@@ -373,29 +379,48 @@
   padding-top: var(--space-4);
 }
 
-.record-view__main {
+.record-view__details {
+  container-type: inline-size;
+  container-name: details;
   min-width: 0;
+  padding: var(--space-8) var(--space-10) var(--space-10) 0;
 }
 
-.record-view__details {
-  position: sticky;
-  top: var(--space-6);
+.record-view__main {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  padding-bottom: var(--space-6);
+}
+
+/* The workflow docked at the foot of the column: it sticks to the bottom of the page while the record scrolls
+   and rests at the foot of the column when the record is short (the column stretches to the page). */
+.record-view__dock {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: var(--space-6) 0 var(--space-4);
+  background: var(--surface);
+}
+
+.record-view__dock > .workflow-dock {
+  margin-top: 0;
+}
+
+/* Without room (a drawer), the workflow is the band it always was, above the tabs. */
+.record-view__bar {
+  margin: 0 calc(var(--form-pad-x, var(--space-8)) * -1) var(--space-4);
+}
+
+.record-view__details + .record-view__main {
   padding-left: var(--space-8);
   border-left: 1px solid var(--border-subtle);
 }
 
-.record-view__heading {
-  margin: 0;
-  padding: var(--space-5) 0 var(--space-3);
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-  color: var(--text);
-}
-
-/* The details, in their column or in their tab: a section's name is a small quiet heading, the fields sit close. */
+/* The details, in their column or in their tab. */
 .record-details {
-  --form-label-width: 112px;
+  --form-label-width: 148px;
+  --field-type-icon-display: block;
 }
 
 .record-details .form-body {
@@ -403,19 +428,28 @@
 }
 
 .record-details .form-section + .form-section {
-  margin-top: var(--space-7);
+  margin-top: var(--space-8);
 }
 
 .record-details .form-section__label {
-  margin: var(--space-5) 0 var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--text-muted);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
 }
 
 .record-details .form-field {
-  padding: var(--space-2) 0;
+  padding: var(--space-3) 0;
 }
+
+@container details (min-width: 640px) {
+  .record-details .form-section__fields {
+    --form-columns: 2;
+    column-gap: var(--space-10);
+  }
+}
+
 /* Editing on a wide sheet keeps a form's width: a field 1200px wide is harder to fill, not easier. */
 .form-sheet:not(.form-sheet--view) > .form-body {
   max-width: var(--form-sheet-width);

@@ -4,3 +4,5 @@ export { isRecordHeld, openRecord, registerSurface, useSurface, DEFAULT_SURFACE 
 export type { OpenOptions, Surface, SurfaceHandler } from './surfaces'
 export { emitRecordChanged, useRecordChanged } from './changes'
 export type { RecordChange } from './changes'
+export { extendSequence, placeInSequence, publishSequence, useSequence } from './sequence'
+export type { RecordSequence } from './sequence'
