@@ -3,151 +3,64 @@
    --form-label-width / --form-field-max-width tokens. Two fields don't need
    a 168px label column, so the card narrows those same tokens locally
    rather than introducing a second field layout. */
-/* Two halves on a white page: the form, and an inset panel carrying the product's own marks. The panel is
-   decoration only (aria-hidden, no data) and goes away below 960px, where the form takes the whole page. */
+/* Two halves, edge to edge: the form on the page's own surface, and the brand panel. The panel is
+   decoration only (aria-hidden, no data) and goes away below 960px, where the form takes the page. */
 .login-page {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-6);
+  grid-template-columns: minmax(520px, 42.5%) minmax(0, 1fr);
   min-height: 100vh;
-  padding: var(--space-6);
   background: var(--surface);
 }
 
 .login-main {
   display: flex;
   flex-direction: column;
-  align-items: center;
   min-width: 0;
-  padding: var(--space-4) var(--space-8) var(--space-6);
+  padding: calc(var(--space-11) * 2) var(--space-8) var(--space-10) calc(var(--space-11) * 2);
 }
 
 .login-brand {
   display: flex;
   align-items: center;
-  align-self: flex-start;
   gap: var(--space-4);
-}
-
-/* The form sits in the optical middle, a little above true centre. */
-.login-main .login-card {
-  margin-block: auto;
-  padding-bottom: 6vh;
-}
-
-.login-foot {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.login-aside {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-11);
-  padding: var(--space-10);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(90% 70% at 85% 0%, var(--accent-subtle), transparent 70%),
-    var(--ground);
-}
-
-.login-aside__stage {
-  width: 100%;
-  max-width: 440px;
-}
-
-/* The pipeline rail, large: done, the stage you are at, what is still ahead. */
-.login-aside__rail {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-.login-aside__segment {
-  flex: 1 1 0;
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--border-strong);
-}
-
-.login-aside__segment--done {
-  background: var(--text-secondary);
-}
-
-.login-aside__segment--current {
-  height: 14px;
-  background: var(--accent);
-}
-
-.login-aside__states {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin: var(--space-9) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.login-aside__states .status-chip {
-  height: 30px;
-  padding: 0 var(--space-6) 0 var(--space-5);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
-  font-size: var(--text-sm);
-}
-
-.login-aside__copy {
-  width: 100%;
-  max-width: 440px;
-}
-
-.login-aside__title {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
-  color: var(--text);
-}
-
-.login-aside__text {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-base);
-  line-height: var(--leading-normal);
-  color: var(--text-secondary);
-}
-
-@media (max-width: 960px) {
-  .login-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .login-aside {
-    display: none;
-  }
 }
 
 .login-brand__name {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
+  letter-spacing: -0.02em;
+  line-height: 1;
   color: var(--text);
 }
 
+/* ---------- The form column ---------- */
 .login-card,
 .session-expired {
   --form-label-width: 72px;
   --form-field-max-width: 240px;
 }
 
-/* Two fields don't want a label column at all: stack the label over the
-   field, full width. Same FieldShell, laid out for a narrow card. */
+.login-card {
+  --form-field-max-width: none;
+  width: 100%;
+  max-width: 452px;
+  margin-top: calc(var(--space-11) * 2);
+}
+
+.login-card__title {
+  margin: 0 0 calc(var(--space-11) + var(--space-6));
+  font-size: 38px;
+  font-weight: var(--weight-normal);
+  letter-spacing: -0.025em;
+  line-height: var(--leading-tight);
+  color: var(--text);
+}
+
+/* Two fields don't want a label column at all: the label sits over the field, full width. Same
+   FieldShell, laid out for a single column. */
 .login-card .field-shell {
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 .login-card .field-shell__label {
@@ -155,8 +68,8 @@
   justify-content: flex-start;
   padding-top: 0;
   text-align: left;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  font-size: 15px;
+  font-weight: var(--weight-normal);
   color: var(--text);
 }
 
@@ -165,38 +78,284 @@
   max-width: none;
 }
 
-.login-card {
-  --form-field-max-width: none;
-  width: 100%;
-  max-width: 360px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+/* The fields and the button are the whole screen, so they are the tallest controls in the product.
+   The fields are filled, as the panel they sit on is white. */
+.login-card [data-slot='input'] {
+  height: var(--control-height-xl);
+  padding-inline: var(--space-6);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font-size: 15px;
 }
 
-/* The sign-in page is a column on a white page: the brand, the one loud title, two fields, one button.
-   The fields and the button are a size up from the app's (40px) because here they are the whole screen. */
-.login-card [data-slot='input'],
-.login-card .sign-in-form__reveal {
-  height: var(--control-height-lg);
+.login-card [data-slot='input']:focus-visible {
+  background: var(--surface);
 }
 
 .login-card .sign-in-form__reveal {
-  width: var(--control-height-lg);
+  width: var(--control-height-xl);
+  height: var(--control-height-xl);
 }
 
+.login-card .sign-in-form__password [data-slot='input'] {
+  padding-right: calc(var(--control-height-xl) + var(--space-1));
+}
+
+.login-card .sign-in-form__fields {
+  gap: var(--space-7);
+}
+
+.login-card .sign-in-form__actions {
+  margin-top: var(--space-9);
+}
+
+/* In the card, the one action is the whole width. In the session-expired dialog the secondary
+   action sits beside it and keeps its own size. */
 .login-card .sign-in-form__submit {
-  height: var(--control-height-lg);
-  font-size: var(--text-base);
+  width: 100%;
+  height: var(--control-height-xl);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: var(--weight-medium);
 }
 
-.login-card__title {
-  margin: 0 0 var(--space-8);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
+.login-foot {
+  margin: var(--space-11) 0 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+/* ---------- The brand panel ---------- */
+.login-aside {
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  padding: 150px 0 0 52px;
+  background:
+    radial-gradient(70% 55% at 0% 0%, color-mix(in srgb, var(--brand-panel-ink) 14%, transparent), transparent 70%),
+    linear-gradient(160deg, var(--brand-panel), var(--brand-panel-deep));
+  color: var(--brand-panel-ink);
+}
+
+/* The dotted texture: a fine dot grid, shown in drifting patches rather than evenly, so it reads as
+   a surface and not as a pattern. */
+.login-aside::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--brand-panel-ink) 40%, transparent) 1.3px, transparent 1.9px);
+  background-size: 8px 8px;
+  -webkit-mask-image:
+    radial-gradient(38% 30% at 22% 18%, #000 0%, transparent 100%),
+    radial-gradient(45% 35% at 82% 10%, #000 0%, transparent 100%),
+    radial-gradient(40% 30% at 60% 42%, #000 0%, transparent 100%),
+    radial-gradient(35% 40% at 8% 70%, #000 0%, transparent 100%),
+    radial-gradient(30% 30% at 95% 60%, #000 0%, transparent 100%);
+  mask-image:
+    radial-gradient(38% 30% at 22% 18%, #000 0%, transparent 100%),
+    radial-gradient(45% 35% at 82% 10%, #000 0%, transparent 100%),
+    radial-gradient(40% 30% at 60% 42%, #000 0%, transparent 100%),
+    radial-gradient(35% 40% at 8% 70%, #000 0%, transparent 100%),
+    radial-gradient(30% 30% at 95% 60%, #000 0%, transparent 100%);
+  opacity: 0.7;
+}
+
+.login-aside__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-normal);
+  letter-spacing: -0.01em;
+  line-height: var(--leading-tight);
+}
+
+.login-aside__points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-aside__points li {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--brand-panel-ink) 45%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--brand-panel-ink) 8%, transparent);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* A list as the app draws one, bleeding off the panel's right and bottom edges. */
+.login-preview {
+  flex: none;
+  height: calc(55vh + var(--space-8));
+  width: calc(100% + var(--space-10));
+  margin-top: auto;
+  margin-bottom: calc(var(--space-8) * -1);
+  padding: var(--space-5) 0 0 var(--space-5);
+  border-radius: var(--radius-lg) 0 0 0;
+  background: var(--surface);
   color: var(--text);
+  overflow: hidden;
+}
+
+.login-preview__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-2);
+  table-layout: fixed;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.login-preview__table th {
+  height: 34px;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.login-preview__table th + th {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.login-preview__table th span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.login-preview__table th svg {
+  width: 11px;
+  height: 11px;
+  color: var(--text-muted);
+}
+
+.login-preview__table td {
+  position: relative;
+  height: 36px;
+  padding: 0 var(--space-5);
+  background: var(--surface-sunken);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.login-preview__table td:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+th.login-preview__index,
+td.login-preview__index {
+  width: 44px;
+  padding: 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.login-preview__created {
+  width: 144px;
+}
+
+.login-preview__job {
+  width: auto;
+}
+
+td.login-preview__job {
+  padding-right: var(--space-3);
+}
+
+.login-preview__job-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.login-preview__job-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.login-preview__tag {
+  flex: none;
+  height: 22px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--accent-subtle);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  line-height: 22px;
+  color: var(--accent);
+}
+
+/* A score: the number, a bar under it, and a tick when it clears the bar. Tinted by verdict, so
+   the column reads at a glance; the tick and the number carry it without the colour. */
+.login-preview__score {
+  width: 104px;
+}
+
+td.login-preview__score {
+  background: var(--positive-subtle);
+  color: var(--text);
+}
+
+td.login-preview__score--low {
+  background: var(--danger-subtle);
+}
+
+.login-preview__check {
+  position: absolute;
+  top: 5px;
+  right: var(--space-5);
+  width: 11px;
+  height: 11px;
+  color: var(--positive);
+}
+
+.login-preview__bar {
+  position: absolute;
+  left: var(--space-5);
+  bottom: 5px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--positive);
+  opacity: 0.7;
+}
+
+.login-preview__score--low .login-preview__bar {
+  background: var(--danger);
+}
+
+@media (max-width: 960px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .login-main {
+    padding: var(--space-10) var(--space-8);
+  }
+
+  .login-aside {
+    display: none;
+  }
 }
 
 .sign-in-form__fields {
@@ -263,12 +422,6 @@
   margin-top: var(--space-8);
 }
 
-/* In the card, the one action is the whole width. In the session-expired
-   dialog the secondary action sits beside it and keeps its own size. */
-.login-card .sign-in-form__submit {
-  width: 100%;
-}
-
 .session-expired.session-expired {
   max-width: calc(var(--form-label-width) + var(--space-6) + var(--form-field-max-width) + 2 * var(--space-6));
   padding: var(--space-6);
@@ -321,13 +474,31 @@
 .login-card__providers {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
+  gap: var(--space-6);
+  margin-top: var(--space-8);
 }
 
+/* "or" on a hairline that runs both ways from it. */
 .login-card__or {
-  margin: var(--space-2) 0 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: var(--space-9);
+  margin: 0;
   font-size: var(--text-sm);
+  text-transform: uppercase;
   color: var(--text-muted);
+}
+
+.login-card__or::before,
+.login-card__or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.login-card__provider.login-card__provider {
+  height: var(--control-height-xl);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
 }

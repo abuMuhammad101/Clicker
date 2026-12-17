@@ -13,6 +13,8 @@ interface SignInFormProps {
   onSubmit: (username: string, password: string) => Promise<void>
   /** Rendered beside the submit button, e.g. "Sign in as someone else". */
   secondaryAction?: ReactNode
+  /** The submit button's words. The sign-in page says "Continue"; the dialog keeps "Sign in". */
+  submitLabel?: string
 }
 
 /**
@@ -21,7 +23,7 @@ interface SignInFormProps {
  * password. Password is not a registry type — no model stores one — so it
  * gets the field chrome without becoming a field component.
  */
-export function SignInForm({ fixedUsername, onSubmit, secondaryAction }: SignInFormProps) {
+export function SignInForm({ fixedUsername, onSubmit, secondaryAction, submitLabel = 'Sign in' }: SignInFormProps) {
   const [username, setUsername] = useState(fixedUsername ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -111,7 +113,7 @@ export function SignInForm({ fixedUsername, onSubmit, secondaryAction }: SignInF
       <div className="sign-in-form__actions">
         {secondaryAction}
         <Button type="submit" disabled={submitting} className="sign-in-form__submit h-[var(--control-height)]">
-          {submitting ? 'Signing in…' : 'Sign in'}
+          {submitting ? 'Signing in…' : submitLabel}
         </Button>
       </div>
     </form>
