@@ -13,3 +13,11 @@ export const WriteOnceNoteContext = createContext<string | null>(null)
  * saved"), or null. A new bill's number is not missing; it's on its way.
  */
 export const AssignedNoteContext = createContext<string | null>(null)
+
+/**
+ * The registry type of the field being rendered ("date", "many_to_one"), so
+ * FieldShell can draw the type's glyph beside the label. Provided by the field
+ * registry, like the notes above; whether it is shown is the container's call
+ * (`--field-type-icon-display`).
+ */
+export const FieldTypeContext = createContext<string | null>(null)

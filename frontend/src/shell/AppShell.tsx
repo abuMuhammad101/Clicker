@@ -11,7 +11,17 @@ import { ViewAsBanner } from '@/features/view-as/ViewAsBanner'
 import { PeekHost } from '@/surfaces/PeekHost'
 import { LIST_STATE_KEYS, listStateFromSearch, listStateToSearch } from '@/lib/listQuery'
 import { navigate, useLocation } from '@/lib/router'
-import { parseListPath, parseRecordPath, recordPath, sameTarget, useSurface } from '@/records'
+import {
+  extendSequence,
+  openRecord,
+  parseListPath,
+  parseRecordPath,
+  placeInSequence,
+  recordPath,
+  sameTarget,
+  useSequence,
+  useSurface,
+} from '@/records'
 import { ArrowLeft, Compass } from 'lucide-react'
 import { StatePanel } from '@/components/StatePanel'
 import { Toaster } from '@/components/Toaster'
@@ -22,7 +32,7 @@ import { useOnline } from '@/lib/useOnline'
 import { RecentsPage } from './RecentsPage'
 import { Sidebar } from './Sidebar'
 import { ModelIcon } from './ModelIcon'
-import { TopBar, type Crumb } from './TopBar'
+import { TopBar, type Crumb, type Stepper } from './TopBar'
 import { usePreference } from '@/lib/usePreference'
 import { findInRegistry, useRegistry, type RegistryApp } from './useRegistry'
 import './shell.css'
@@ -123,6 +133,30 @@ export function AppShell({ user }: { user: User }) {
 
   const apps = registry.status === 'ready' ? registry.apps : null
 
+  // Previous / next, when this record was reached from a list that is still the run it came in. The list
+  // publishes the run; stepping is an ordinary open, so the unsaved-changes guard applies as everywhere.
+  const sequence = useSequence()
+  const here = parseRecordPath(pathname)
+  const place = here && here.id !== 'new' ? placeInSequence(sequence, here, here.id) : null
+  const stepper: Stepper | null =
+    here && sequence && place
+      ? {
+          position: place.position,
+          total: place.total,
+          onPrevious: place.previous != null ? () => openRecord(here, place.previous!) : undefined,
+          onNext:
+            place.next != null
+              ? () => openRecord(here, place.next!)
+              : place.more
+                ? () =>
+                    void extendSequence(sequence).then((run) => {
+                      const next = placeInSequence(run, here, here.id as number)?.next
+                      if (next != null) openRecord(here, next)
+                    })
+                : undefined,
+        }
+      : null
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -138,6 +172,7 @@ export function AppShell({ user }: { user: User }) {
         <ViewAsBanner />
         <TopBar
           crumbs={breadcrumbs(pathname, apps, pageLabel)}
+          stepper={stepper}
           user={user}
           unsaved={pageForm?.dirty ? pageForm : null}
         />

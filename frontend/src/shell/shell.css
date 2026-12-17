@@ -505,3 +505,45 @@
   font-size: var(--text-sm);
   color: var(--warning);
 }
+
+/* Previous / next record: page chrome beside the breadcrumbs, only when the record came from a list. */
+.record-stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-6);
+}
+
+.record-stepper__button {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition: background-color var(--duration-instant), color var(--duration-instant);
+}
+
+.record-stepper__button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.record-stepper__button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.record-stepper__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.record-stepper__count {
+  margin-left: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -2167,3 +2167,10 @@ Hassan's brief: the product looked overloaded with no visual hierarchy or access
 - **The toast after a step** names what happened and what is next for the person: "Job examined. Next: Release." Consequences specific to a model (a draft bill created on gate-out) are not in the toast: nothing generic knows them yet.
 - tsc clean, 53 frontend and 339 backend tests pass, clearance rehearsal 9/10 (B7 as before). Checked in the browser: Duty paid, Gate-out (Cancel only), Booked at 1280 dark.
 - **Next single action:** Hassan tries the header button on a job; then the up/down record arrows, if wanted.
+
+### Addendum: previous / next record, and field-type icons on the record page
+
+- **Previous / next (▲▼ "3 of 42").** A page-variant, flat list publishes the order it shows (`records/sequence.ts`: ids from the first row with no gaps, the total, and the query and ordering to fetch more). The shell reads it and draws the arrows in the top bar, beside the breadcrumbs; stepping is `openRecord(...)`, so unsaved-changes guards apply as everywhere. Past the last loaded row the next arrow fetches the following page first. A record not in the run (Recents, a pasted link, a related list, a grouped list) has no arrows, rather than a wrong pair. Renderers are untouched: it is page chrome, in the container.
+- **Field-type icons.** `FieldShell` draws `typeIcon(type)` (the same glyphs the list's filter bar uses) before the label. The registry provides the type through `FieldTypeContext`; the container decides whether it shows through `--field-type-icon-display`, which only `.record-details` turns on. The peek drawer's stack form and the new-record form are unchanged. Lists still show no type icon on column names ("say a thing once").
+- Not built, by decision: comments, a Files tab.
+- Next single action: Hassan's rehearsal on the demo laptop, then the merge decision on PR 4.

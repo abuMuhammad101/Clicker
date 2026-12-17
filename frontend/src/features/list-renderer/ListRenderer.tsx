@@ -33,7 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { isNumericType, renderListCell } from '@/fields/listRegistry'
 import { typeIcon } from '@/fields/typeIcons'
 import { ListCell } from '@/fields/shared/ListCell'
-import { emitRecordChanged, isRecordHeld, openRecord, RecordRef, useRecordChanged } from '@/records'
+import { emitRecordChanged, isRecordHeld, openRecord, publishSequence, RecordRef, useRecordChanged } from '@/records'
 import { apiGet, apiSend, ApiError } from '@/lib/api'
 import {
   baseParams,
@@ -68,7 +68,7 @@ import { isInlineEditable } from './inlineEditable'
 import { SummaryStrip } from './SummaryStrip'
 import { useAggregate } from './useAggregate'
 import { useGroupedWindow } from './useGroupedWindow'
-import { useRecordWindow } from './useRecordWindow'
+import { PAGE_SIZE, useRecordWindow } from './useRecordWindow'
 import { SaveViewButton } from './SaveViewButton'
 import { GroupControl, SortControl } from './ToolbarControls'
 import { SwitchTab, ViewTabs } from './ViewTabs'
@@ -570,6 +570,18 @@ function ListView({
     }
     return ids
   }, [grouped, total, getRow, flat.state])
+  // Hand the page the order this list shows, so a record opened from it can step to the one before and after.
+  // Only the page list, and only flat: a grouped list's order is its groups', and a related list is not a run.
+  useEffect(() => {
+    if (embedded || grouped || status !== 'ready' || total === 0) return
+    const run: number[] = []
+    for (let index = 0; index < total; index++) {
+      const record = getRow(index)
+      if (!record) break
+      run.push(record.id)
+    }
+    publishSequence({ app_label: appLabel, model, ids: run, total, query, ordering, pageSize: PAGE_SIZE })
+  }, [embedded, grouped, status, total, getRow, flat.state, appLabel, model, query, ordering])
   const toggleSelected = (id: number) =>
     setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
   const [savedCell, setSavedCell] = useState<{ index: number; field: string } | null>(null)

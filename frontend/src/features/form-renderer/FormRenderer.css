@@ -420,6 +420,7 @@
 /* The details, in their column or in their tab. */
 .record-details {
   --form-label-width: 148px;
+  --field-type-icon-display: block;
 }
 
 .record-details .form-body {
