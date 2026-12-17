@@ -202,146 +202,27 @@
   width: calc(100% + var(--space-10));
   margin-top: auto;
   margin-bottom: calc(var(--space-8) * -1);
-  padding: var(--space-5) 0 0 var(--space-5);
+  padding: var(--space-2) 0 0 var(--space-3);
   border-radius: var(--radius-lg) 0 0 0;
   background: var(--surface);
   color: var(--text);
   overflow: hidden;
 }
 
-.login-preview__table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 var(--space-2);
-  table-layout: fixed;
-  font-size: var(--text-base);
-  font-variant-numeric: tabular-nums;
+/* The list inside keeps the app's own row height, hairlines and cells; the card only frames it. */
+.login-preview .list-table {
+  width: max-content;
 }
 
-.login-preview__table th {
-  height: 34px;
-  padding: 0 var(--space-5);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-medium);
-  text-align: left;
-  color: var(--text-secondary);
-  white-space: nowrap;
+.login-preview .list-header {
+  position: static;
 }
 
-.login-preview__table th + th {
-  border-left: 1px solid var(--border-subtle);
-}
-
-.login-preview__table th span {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.login-preview__table th svg {
-  width: 11px;
-  height: 11px;
-  color: var(--text-muted);
-}
-
-.login-preview__table td {
-  position: relative;
-  height: 36px;
-  padding: 0 var(--space-5);
-  background: var(--surface-sunken);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.login-preview__table td:first-child {
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-}
-
-th.login-preview__index,
-td.login-preview__index {
-  width: 44px;
-  padding: 0;
-  text-align: center;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.login-preview__created {
-  width: 144px;
-}
-
-.login-preview__job {
-  width: auto;
-}
-
-td.login-preview__job {
-  padding-right: var(--space-3);
-}
-
-.login-preview__job-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.login-preview__job-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.login-preview__tag {
-  flex: none;
-  height: 22px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-full);
-  background: var(--accent-subtle);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-medium);
-  line-height: 22px;
-  color: var(--accent);
-}
-
-/* A score: the number, a bar under it, and a tick when it clears the bar. Tinted by verdict, so
-   the column reads at a glance; the tick and the number carry it without the colour. */
-.login-preview__score {
-  width: 104px;
-}
-
-td.login-preview__score {
-  background: var(--positive-subtle);
-  color: var(--text);
-}
-
-td.login-preview__score--low {
-  background: var(--danger-subtle);
-}
-
-.login-preview__check {
-  position: absolute;
-  top: 5px;
-  right: var(--space-5);
-  width: 11px;
-  height: 11px;
-  color: var(--positive);
-}
-
-.login-preview__bar {
-  position: absolute;
-  left: var(--space-5);
-  bottom: 5px;
-  height: 2px;
-  border-radius: var(--radius-full);
-  background: var(--positive);
-  opacity: 0.7;
-}
-
-.login-preview__score--low .login-preview__bar {
-  background: var(--danger);
+.login-preview .list-row,
+.login-preview .list-row:hover {
+  cursor: default;
+  background: none;
+  box-shadow: none;
 }
 
 @media (max-width: 960px) {

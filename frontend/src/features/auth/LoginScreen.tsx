@@ -1,8 +1,13 @@
-import { Calendar, Check, CornerDownRight, Percent } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { BrandMark } from '@/components/BrandMark'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { isNumericType, renderListCell } from '@/fields/listRegistry'
+import { ListCell } from '@/fields/shared/ListCell'
+import { typeIcon } from '@/fields/typeIcons'
+import { cn } from '@/lib/utils'
+import type { FieldSchema, FieldType } from '@/types/schema'
+import '@/features/list-renderer/ListRenderer.css'
 import { apiGet, apiUrl } from '@/lib/api'
 import { useAuth } from './authContext'
 import { safeNext } from './redirects'
@@ -118,45 +123,88 @@ export function LoginScreen() {
 }
 
 /**
- * The right half: a headline, three things the product does, and a list the way the app draws one,
- * bleeding off the panel's edges. Decoration only: invented rows, nothing fetched, nothing that
- * could differ by who is about to sign in.
+ * The right half: a headline, three things the product does, and the app's own list, bleeding off
+ * the panel's edges. It is the real list's markup, header and cell components (the same chips,
+ * identifiers, dates and amounts a signed-in user sees), fed invented rows: nothing is fetched,
+ * because nobody is signed in yet, and nothing could differ by who is about to sign in.
  */
 const ASIDE_POINTS = ['Track every job', 'Invoice on approval', 'Know what you’re owed']
 
-interface PreviewRow {
-  created: string
-  job: string
-  tag?: string
-  docs: number
-  collected: number
-  onTime: number
-}
+const field = (type: FieldType, label: string, extra: Partial<FieldSchema> = {}): FieldSchema => ({
+  type,
+  label,
+  required: false,
+  read_only: true,
+  visible_when: null,
+  ...extra,
+})
 
-const PREVIEW_ROWS: PreviewRow[] = [
-  { created: 'Dec 16 2:34 PM', job: 'Clear 2 × 40ft containers, Karachi port', docs: 94, collected: 91, onTime: 96 },
-  { created: 'Dec 16 2:31 PM', job: 'Import permit renewal, textile machinery', docs: 91, collected: 88, onTime: 92 },
-  { created: 'Dec 16 2:28 PM', job: 'Air freight clearance, pharma samples', tag: 'Rush', docs: 88, collected: 86, onTime: 89 },
-  { created: 'Dec 16 2:25 PM', job: 'Re-export bond, auto parts', docs: 96, collected: 93, onTime: 94 },
-  { created: 'Dec 16 2:22 PM', job: 'Bulk cargo survey, edible oil', tag: 'New customer', docs: 89, collected: 87, onTime: 88 },
-  { created: 'Dec 16 2:19 PM', job: 'Duty assessment appeal, solar panels', tag: 'Duty dispute', docs: 92, collected: 84, onTime: 45 },
-  { created: 'Dec 16 2:16 PM', job: 'Port Qasim clearance, steel coils', tag: 'Repeat customer', docs: 97, collected: 92, onTime: 91 },
-  { created: 'Dec 16 2:08 PM', job: 'Detention claim, 3 reefers', tag: 'At risk', docs: 78, collected: 55, onTime: 32 },
-  { created: 'Dec 16 2:01 PM', job: 'Sea freight clearance, cotton yarn', docs: 95, collected: 90, onTime: 97 },
-  { created: 'Dec 16 1:58 PM', job: 'Warehouse release, electronics', docs: 93, collected: 89, onTime: 84 },
-  { created: 'Dec 16 1:55 PM', job: 'Transit clearance to Kabul, tyres', docs: 91, collected: 87, onTime: 81 },
-  { created: 'Dec 16 1:49 PM', job: 'Export documentation, surgical goods', docs: 96, collected: 94, onTime: 93 },
-  { created: 'Dec 16 1:42 PM', job: 'Clear 1 × 20ft container, rice', docs: 90, collected: 91, onTime: 90 },
-  { created: 'Dec 16 1:37 PM', job: 'Import clearance, packaging film', docs: 92, collected: 86, onTime: 88 },
-  { created: 'Dec 16 1:30 PM', job: 'Sea freight clearance, citrus', docs: 95, collected: 90, onTime: 94 },
+/** The clearing agency's Jobs list, as its schema declares it (clearance.Job, list_display). */
+const PREVIEW_COLUMNS: { name: string; field: FieldSchema; width: number }[] = [
+  { name: 'client', field: field('text', 'Client'), width: 210 },
+  { name: 'number', field: field('text', 'Number', { assigned: 'Assigned on save' }), width: 112 },
+  { name: 'goods', field: field('text', 'Goods'), width: 190 },
+  {
+    name: 'state',
+    field: field('selection', 'State', {
+      choices: [
+        { value: 'documents_in', label: 'Documents in' },
+        { value: 'gd_filed', label: 'GD filed' },
+        { value: 'assessed', label: 'Assessed' },
+        { value: 'duty_paid', label: 'Duty paid' },
+        { value: 'examined', label: 'Examined' },
+        { value: 'released', label: 'Released' },
+        { value: 'gate_out', label: 'Gate-out' },
+      ],
+      tones: {
+        documents_in: 'info', gd_filed: 'info', assessed: 'warning', duty_paid: 'warning',
+        examined: 'warning', released: 'positive', gate_out: 'positive',
+      },
+    }),
+    width: 136,
+  },
+  {
+    name: 'demurrage_status',
+    field: field('selection', 'Demurrage', {
+      choices: [
+        { value: 'cleared', label: 'Cleared' },
+        { value: 'comfortable', label: '5+ days' },
+        { value: 'soon', label: '3–5 days' },
+        { value: 'urgent', label: '0–2 days' },
+        { value: 'accruing', label: 'Accruing' },
+      ],
+      tones: { cleared: 'positive', comfortable: 'neutral', soon: 'warning', urgent: 'danger', accruing: 'critical' },
+    }),
+    width: 120,
+  },
+  { name: 'demurrage_next_deadline', field: field('date', 'Deadline'), width: 116 },
+  { name: 'billable_total', field: field('currency', 'To be invoiced', { currency: 'PKR', decimal_places: 2 }), width: 150 },
 ]
 
-/** Below this a score reads as trouble: the cell turns danger-tinted instead of positive. */
-const PREVIEW_LOW = 60
+type PreviewRow = Record<string, string | null>
+
+const PREVIEW_ROWS: PreviewRow[] = [
+  { client: 'Indus Textile Mills', number: 'JOB-0142', goods: 'Ring spinning frames', state: 'assessed', demurrage_status: 'soon', demurrage_next_deadline: '2026-12-21', billable_total: '486500.00' },
+  { client: 'Crescent Agro Foods', number: 'JOB-0141', goods: 'Palm olein, bulk', state: 'duty_paid', demurrage_status: 'urgent', demurrage_next_deadline: '2026-12-18', billable_total: '1240000.00' },
+  { client: 'Kohinoor Steel', number: 'JOB-0140', goods: 'Hot-rolled coils', state: 'examined', demurrage_status: 'accruing', demurrage_next_deadline: '2026-12-14', billable_total: '935250.00' },
+  { client: 'Lahore Solar Works', number: 'JOB-0139', goods: 'Mono PERC panels', state: 'gd_filed', demurrage_status: 'comfortable', demurrage_next_deadline: '2026-12-29', billable_total: '312000.00' },
+  { client: 'Habib Pharma', number: 'JOB-0138', goods: 'API samples, air', state: 'released', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '158400.00' },
+  { client: 'Sialkot Surgical Co.', number: 'JOB-0137', goods: 'Stainless instruments', state: 'documents_in', demurrage_status: 'comfortable', demurrage_next_deadline: '2027-01-02', billable_total: '84000.00' },
+  { client: 'Faisal Auto Parts', number: 'JOB-0136', goods: 'Brake assemblies', state: 'gate_out', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '421750.00' },
+  { client: 'Karachi Packaging', number: 'JOB-0135', goods: 'BOPP film rolls', state: 'assessed', demurrage_status: 'soon', demurrage_next_deadline: '2026-12-20', billable_total: '268900.00' },
+  { client: 'Punjab Rice Exports', number: 'JOB-0134', goods: 'Jute bags, empty', state: 'duty_paid', demurrage_status: 'comfortable', demurrage_next_deadline: '2026-12-27', billable_total: '96500.00' },
+  { client: 'Mehran Electronics', number: 'JOB-0133', goods: 'LED panels, 2 × 40ft', state: 'examined', demurrage_status: 'urgent', demurrage_next_deadline: '2026-12-18', billable_total: '1785000.00' },
+  { client: 'Gulf Tyre Traders', number: 'JOB-0132', goods: 'Truck tyres, transit', state: 'released', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '532300.00' },
+  { client: 'Quetta Dry Fruits', number: 'JOB-0131', goods: 'Cold-store racking', state: 'gd_filed', demurrage_status: 'comfortable', demurrage_next_deadline: '2026-12-31', billable_total: '147600.00' },
+  { client: 'Indus Textile Mills', number: 'JOB-0130', goods: 'Dye chemicals', state: 'gate_out', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '389000.00' },
+  { client: 'Crescent Agro Foods', number: 'JOB-0129', goods: 'Canola seed, bulk', state: 'documents_in', demurrage_status: 'comfortable', demurrage_next_deadline: '2027-01-04', billable_total: '702500.00' },
+  { client: 'Kohinoor Steel', number: 'JOB-0128', goods: 'Galvanised sheet', state: 'assessed', demurrage_status: 'soon', demurrage_next_deadline: '2026-12-21', billable_total: '618000.00' },
+  { client: 'Habib Pharma', number: 'JOB-0127', goods: 'Blister foil', state: 'released', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '74250.00' },
+]
 
 function LoginAside() {
   return (
-    <aside className="login-aside" aria-hidden="true">
+    <aside className="login-aside" aria-hidden="true" inert>
       <div className="login-aside__intro">
         <p className="login-aside__title">Run every job from one record.</p>
         <ul className="login-aside__points">
@@ -166,56 +214,47 @@ function LoginAside() {
         </ul>
       </div>
       <div className="login-preview">
-        <table className="login-preview__table">
-          <thead>
-            <tr>
-              <th className="login-preview__index" />
-              <th className="login-preview__created">
-                <span><Calendar aria-hidden />Created</span>
-              </th>
-              <th className="login-preview__job">
-                <span><CornerDownRight aria-hidden />Job</span>
-              </th>
-              <th className="login-preview__score">
-                <span><Percent aria-hidden />Docs ready</span>
-              </th>
-              <th className="login-preview__score">
-                <span><Percent aria-hidden />Collected</span>
-              </th>
-              <th className="login-preview__score">
-                <span><Percent aria-hidden />On time</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {PREVIEW_ROWS.map((row, index) => (
-              <tr key={row.created}>
-                <td className="login-preview__index">{index + 1}</td>
-                <td className="login-preview__created">{row.created}</td>
-                <td className="login-preview__job">
-                  <div className="login-preview__job-cell">
-                    <span className="login-preview__job-text">{row.job}</span>
-                    {row.tag && <span className="login-preview__tag">{row.tag}</span>}
+        <div className="list-table" role="table">
+          <div className="list-header" role="row">
+            {PREVIEW_COLUMNS.map((column) => {
+              const Icon = typeIcon(column.field.type)
+              return (
+                <div
+                  key={column.name}
+                  role="columnheader"
+                  className={cn('list-header__cell', isNumericType(column.field.type) && 'list-header__cell--numeric')}
+                  style={{ width: column.width }}
+                >
+                  <span className="list-header__sort">
+                    <Icon className="list-header__icon" aria-hidden />
+                    <span className="list-header__label">{column.field.label}</span>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          {PREVIEW_ROWS.map((row) => (
+            <div key={row.number} role="row" className="list-row list-row--static">
+              {PREVIEW_COLUMNS.map((column) => (
+                <div
+                  key={column.name}
+                  role="cell"
+                  className={cn('list-row__cell', isNumericType(column.field.type) && 'list-row__cell--numeric')}
+                  style={{ width: column.width }}
+                >
+                  <div className="list-row__value">
+                    {column.field.assigned ? (
+                      <ListCell className="list-cell--identifier">{row[column.name]}</ListCell>
+                    ) : (
+                      renderListCell({ schema: column.field, value: row[column.name], label: null })
+                    )}
                   </div>
-                </td>
-                <PreviewScore value={row.docs} low={row.docs < PREVIEW_LOW} />
-                <PreviewScore value={row.collected} low={row.collected < PREVIEW_LOW} />
-                <PreviewScore value={row.onTime} low={row.onTime < PREVIEW_LOW} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </aside>
-  )
-}
-
-function PreviewScore({ value, low }: { value: number; low: boolean }) {
-  return (
-    <td className={low ? 'login-preview__score login-preview__score--low' : 'login-preview__score'}>
-      <span className="login-preview__value">{value}%</span>
-      {!low && <Check className="login-preview__check" aria-hidden />}
-      <span className="login-preview__bar" style={{ width: `${Math.max(value * 0.7, 4)}%` }} />
-    </td>
   )
 }
