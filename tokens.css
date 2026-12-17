@@ -121,6 +121,13 @@
   --focus-ring-width: 2px;
   --focus-halo: rgb(74 63 207 / 0.18);
 
+  /* The sign-in page's brand panel: the accent, a step brighter and louder than anywhere
+     in the app, because it is the one place the product introduces itself. Ink on it is
+     always white, in both modes. */
+  --brand-panel: #4637e6;
+  --brand-panel-deep: #3428c2;
+  --brand-panel-ink: #ffffff;
+
   /* ---------- Status ----------
      These carry meaning. They are data, not decoration. Each has a text
      colour that passes contrast on its own subtle background. */
@@ -191,6 +198,7 @@
   --control-height-sm: 28px;
   --control-height: 34px;
   --control-height-lg: 40px;
+  --control-height-xl: 44px; /* the sign-in page only: its two fields and one button are the whole screen */
 
   --control-padding-x: var(--space-4);
   --control-padding-x-sm: var(--space-3);
@@ -307,6 +315,9 @@
   --accent-subtle: #202343;
   --accent-border: #373b76;
   --focus-halo: rgb(137 145 255 / 0.28);
+  --brand-panel: #2c249a;
+  --brand-panel-deep: #1b1666;
+  --brand-panel-ink: #ffffff;
 
   --positive: #68d7a1;
   --positive-subtle: #0e3020;

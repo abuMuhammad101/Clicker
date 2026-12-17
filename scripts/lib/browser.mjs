@@ -71,7 +71,7 @@ export class Person {
     const { page } = this
     await page.getByLabel('Username').fill(this.username)
     await page.locator('input[name="password"]').fill(passwordFor(this.username))
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: /^(Sign in|Continue)$/ }).click()
     await page.getByRole('navigation').first().waitFor({ timeout: 30000 })
   }
 
