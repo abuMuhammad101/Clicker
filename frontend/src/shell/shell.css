@@ -506,13 +506,20 @@
   color: var(--warning);
 }
 
-/* Previous / next record: page chrome beside the breadcrumbs, only when the record came from a list. */
+/* Previous / next record: page chrome at the left of the bar, before the breadcrumbs, only when the record came
+   from a list. Two outlined buttons; "3 of 42" is their tooltip. */
+.top-bar__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
 .record-stepper {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-1);
-  margin-right: var(--space-6);
+  gap: var(--space-2);
 }
 
 .record-stepper__button {
@@ -520,8 +527,10 @@
   place-items: center;
   width: var(--control-height-sm);
   height: var(--control-height-sm);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
-  color: var(--text-muted);
+  background: var(--surface);
+  color: var(--text-secondary);
   transition: background-color var(--duration-instant), color var(--duration-instant);
 }
 
@@ -538,12 +547,4 @@
 .record-stepper__button:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.record-stepper__count {
-  margin-left: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }

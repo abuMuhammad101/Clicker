@@ -47,6 +47,31 @@ export function TopBar({ crumbs, stepper, user, unsaved }: TopBarProps) {
 
   return (
     <header className="top-bar">
+      <div className="top-bar__lead">
+      {stepper && (
+        <div className="record-stepper" role="group" aria-label={`Record ${stepper.position} of ${stepper.total}`} title={`${stepper.position} of ${stepper.total}`}>
+          <button
+            type="button"
+            className="record-stepper__button"
+            aria-label="Previous record"
+            title="Previous record"
+            disabled={!stepper.onPrevious}
+            onClick={stepper.onPrevious}
+          >
+            <ChevronUp aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="record-stepper__button"
+            aria-label="Next record"
+            title="Next record"
+            disabled={!stepper.onNext}
+            onClick={stepper.onNext}
+          >
+            <ChevronDown aria-hidden />
+          </button>
+        </div>
+      )}
       <nav className="breadcrumbs" aria-label="Breadcrumb">
         <ol>
           {crumbs.map((crumb, index) => {
@@ -72,33 +97,7 @@ export function TopBar({ crumbs, stepper, user, unsaved }: TopBarProps) {
           })}
         </ol>
       </nav>
-      {stepper && (
-        <div className="record-stepper" role="group" aria-label="Records in this list">
-          <button
-            type="button"
-            className="record-stepper__button"
-            aria-label="Previous record"
-            title="Previous record"
-            disabled={!stepper.onPrevious}
-            onClick={stepper.onPrevious}
-          >
-            <ChevronUp aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="record-stepper__button"
-            aria-label="Next record"
-            title="Next record"
-            disabled={!stepper.onNext}
-            onClick={stepper.onNext}
-          >
-            <ChevronDown aria-hidden />
-          </button>
-          <span className="record-stepper__count">
-            {stepper.position} of {stepper.total}
-          </span>
-        </div>
-      )}
+      </div>
       <UserMenu user={user} />
     </header>
   )
