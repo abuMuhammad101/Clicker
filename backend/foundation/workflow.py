@@ -326,6 +326,7 @@ def record_status(user, obj, roles_cache=None, checks=False):
 
     - `available`: the transitions they may run on it now;
     - `locked` and `locked_reason`: whether its state refuses edits, and why;
+    - `since`: when it came to its present state (one record only);
     - `waiting`: when they can do nothing, who can and what ("Waiting for a
       Manager to approve or reject this bill."). Never a disabled button with no
       explanation: if a step is someone else's, the sentence says whose.
@@ -352,6 +353,9 @@ def record_status(user, obj, roles_cache=None, checks=False):
         # record only; empty for a list.
         'held_back': _held_back(user, obj) if checks else [],
         'confirms': _confirms(user, obj) if checks else {},
+        # When it came to its present state (the audit entry that last changed the state field), so the
+        # header can say how long it has been there. One record only: a list can't afford the lookup.
+        'since': _state_since(obj, decl) if checks else None,
     }
     if available_now:
         return status
@@ -378,6 +382,24 @@ def record_status(user, obj, roles_cache=None, checks=False):
     else:
         status['waiting'] = f'Waiting for {_a(roles)} to {actions}.'
     return status
+
+
+def _state_since(obj, decl):
+    """The time of the last write that changed the record's state field, from the append-only audit log."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from .models import AuditEntry
+
+    entry = (
+        AuditEntry.objects.filter(
+            content_type=ContentType.objects.get_for_model(type(obj)),
+            record_id=str(obj.pk),
+            changes__has_key=decl['field'],
+        )
+        .order_by('-timestamp', '-id')
+        .first()
+    )
+    return entry.timestamp.isoformat() if entry else None
 
 
 def _confirms(user, obj):

@@ -33,7 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { isNumericType, renderListCell } from '@/fields/listRegistry'
 import { typeIcon } from '@/fields/typeIcons'
 import { ListCell } from '@/fields/shared/ListCell'
-import { emitRecordChanged, isRecordHeld, openRecord, RecordRef, useRecordChanged } from '@/records'
+import { emitRecordChanged, isRecordHeld, openRecord, publishSequence, RecordRef, useRecordChanged } from '@/records'
 import { apiGet, apiSend, ApiError } from '@/lib/api'
 import {
   baseParams,
@@ -68,8 +68,11 @@ import { isInlineEditable } from './inlineEditable'
 import { SummaryStrip } from './SummaryStrip'
 import { useAggregate } from './useAggregate'
 import { useGroupedWindow } from './useGroupedWindow'
-import { useRecordWindow } from './useRecordWindow'
-import { ViewMenu } from './ViewMenu'
+import { PAGE_SIZE, useRecordWindow } from './useRecordWindow'
+import { SaveViewButton } from './SaveViewButton'
+import { GroupControl, SortControl } from './ToolbarControls'
+import { SwitchTab, ViewTabs } from './ViewTabs'
+import { ModelIcon } from '@/shell/ModelIcon'
 import './ListRenderer.css'
 
 /**
@@ -117,6 +120,11 @@ interface ListRendererProps {
    */
   state?: ListState
   onStateChange?: (state: ListState) => void
+  /**
+   * The model's icon (a lucide name), shown beside the page's title. The container knows it (from the
+   * registry); undefined draws no icon, null the generic one.
+   */
+  icon?: string | null
 }
 
 const features = tableFeatures({ rowSortingFeature, columnSizingFeature, columnResizingFeature })
@@ -312,6 +320,7 @@ function ListView({
   onClearFilter,
   state: controlled,
   onStateChange,
+  icon,
 }: {
   schema: ModelSchema
   appLabel: string
@@ -444,6 +453,8 @@ function ListView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeView?.id])
   const changed = activeView ? differsFromView(listState, activeView.state) : false
+  // Something on screen a view could keep: the open view changed, or the unsaved list filtered, sorted or grouped.
+  const unsavedState = changed || (!activeView && (listState.filters.length > 0 || !!listState.ordering || !!listState.groupBy))
   const applyView = (view: SavedView | null) => {
     setSearchInput('')
     setListState(view ? fromViewState(view.state, view.id) : EMPTY_LIST_STATE)
@@ -559,6 +570,18 @@ function ListView({
     }
     return ids
   }, [grouped, total, getRow, flat.state])
+  // Hand the page the order this list shows, so a record opened from it can step to the one before and after.
+  // Only the page list, and only flat: a grouped list's order is its groups', and a related list is not a run.
+  useEffect(() => {
+    if (embedded || grouped || status !== 'ready' || total === 0) return
+    const run: number[] = []
+    for (let index = 0; index < total; index++) {
+      const record = getRow(index)
+      if (!record) break
+      run.push(record.id)
+    }
+    publishSequence({ app_label: appLabel, model, ids: run, total, query, ordering, pageSize: PAGE_SIZE })
+  }, [embedded, grouped, status, total, getRow, flat.state, appLabel, model, query, ordering])
   const toggleSelected = (id: number) =>
     setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
   const [savedCell, setSavedCell] = useState<{ index: number; field: string } | null>(null)
@@ -875,33 +898,103 @@ function ListView({
       }
     >
       {!embedded && (
-      <div className="list-toolbar">
-        <h1 className="list-toolbar__title">
-          {showArchived ? (
-            `${verbs.archived} ${plural}`
-          ) : (
-            <ViewMenu
-              plural={plural}
-              views={views}
-              activeId={listState.view}
-              changed={changed}
-              onApply={applyView}
-              onSave={saveView}
-              onUpdate={updateView}
-              onDelete={deleteView}
-            />
+      <div className="list-head">
+        <div className="list-head__title-row">
+          {icon !== undefined && (
+            <span className="list-head__icon" aria-hidden>
+              <ModelIcon name={icon} className="list-head__icon-glyph" />
+            </span>
           )}
-          {status === 'ready' && (
-            <span className="list-toolbar__count">{recordCount.toLocaleString()}</span>
-          )}
-        </h1>
-        <div className="list-toolbar__actions">
+          <h1 className="list-toolbar__title">
+            {showArchived ? `${verbs.archived} ${plural}` : capitalize(plural)}
+          </h1>
+          <div className="list-head__actions">
+            {schema.actions.create && !showArchived && (
+              <Button asChild className="h-[var(--control-height)]">
+                <RecordRef model={modelRef} id="new">
+                  <Plus className="size-4" aria-hidden />
+                  New {schema.verbose_name}
+                </RecordRef>
+              </Button>
+            )}
+          </div>
+        </div>
+        <ViewTabs
+          plural={plural}
+          views={views}
+          activeId={listState.view}
+          changed={changed}
+          count={status === 'ready' && !showArchived ? recordCount : null}
+          archived={showArchived}
+          onApply={(view) => {
+            setShowArchived(false)
+            applyView(view)
+          }}
+          onSave={saveView}
+          onUpdate={updateView}
+          onDelete={deleteView}
+          trailing={
+            archiveField && (
+              <SwitchTab icon={Archive} on={showArchived} count={status === 'ready' ? recordCount : null} onClick={() => setShowArchived((on) => !on)}>
+                {verbs.archived}
+              </SwitchTab>
+            )
+          }
+        />
+        <div className="list-toolbar">
           <SearchBox
             value={searchInput}
             onChange={setSearchInput}
             placeholder={`Search ${plural}…`}
             inputRef={searchRef}
           />
+          <div className="list-toolbar__filters">
+          {filter && Object.keys(filter).length > 0 && (
+            <div className="list-filters" role="status">
+              {Object.entries(filter).map(([name, value]) => {
+                const field = schema.fields[name]
+                const first = getRow(0)
+                // A link's name, from the rows themselves; otherwise the value.
+                const shown = (field?.type === 'many_to_one' && first?.labels[name]) || String(value)
+                return (
+                  <span key={name} className="list-filters__chip">
+                    <span className="list-filters__label">{field?.label ?? name}</span> is <strong>{shown}</strong>
+                  </span>
+                )
+              })}
+              {onClearFilter && (
+                <button type="button" className="list-filters__clear" onClick={onClearFilter}>
+                  Show all
+                </button>
+              )}
+            </div>
+          )}
+          <FilterBar
+            schema={schema}
+            filters={listState.filters}
+            labels={filterLabels}
+            onLabels={addFilterLabels}
+            onChange={(filters) => setListState({ filters })}
+            compact
+          >
+            <SortControl
+              options={visibleColumns.filter((id) => schema.fields[id]).map((id) => ({ id, label: schema.fields[id].label }))}
+              sort={listState.ordering ? (sorting[0] ?? null) : null}
+              onSort={(next) => setSorting(next ? [next] : [])}
+            />
+            <GroupControl
+              options={groupable}
+              groupBy={groupBy}
+              onGroupBy={(field) => setListState({ groupBy: field, collapsed: [] })}
+            />
+          </FilterBar>
+          {dropped > 0 && (
+            <p className="list-filterline__note" role="status">
+              {dropped === 1 ? '1 filter isn’t available to you' : `${dropped} parts of this view aren’t available to you`}
+            </p>
+          )}
+          </div>
+          <div className="list-toolbar__actions">
           <ListControls
             density={density}
             onDensity={(next) => (listState.view ? setListState({ density: next }) : prefs.set({ density: next, hidden, extra }))}
@@ -934,70 +1027,13 @@ function ListView({
             customised={columnState.hidden.length > 0 || columnState.extra.length > 0}
             onRefresh={retry}
             refreshing={status === 'loading'}
-            groupable={groupable}
-            groupBy={groupBy}
-            onGroupBy={(field) => setListState({ groupBy: field, collapsed: [] })}
           />
-          {archiveField && (
-            <Button
-              type="button"
-              variant="outline"
-              aria-pressed={showArchived}
-              onClick={() => setShowArchived((on) => !on)}
-              className={cn('h-[var(--control-height)]', showArchived && 'list-toolbar__toggle--on')}
-            >
-              <Archive className="size-4" aria-hidden />
-              {verbs.archived}
-            </Button>
-          )}
-          {schema.actions.create && !showArchived && (
-            <Button asChild className="h-[var(--control-height)]">
-              <RecordRef model={modelRef} id="new">
-                <Plus className="size-4" aria-hidden />
-                New {schema.verbose_name}
-              </RecordRef>
-            </Button>
-          )}
+            {unsavedState && (
+              <SaveViewButton plural={plural} active={activeView} changed={changed} onSave={saveView} onUpdate={updateView} />
+            )}
+          </div>
         </div>
       </div>
-
-      )}
-
-      {!embedded && (
-        <div className="list-filterline">
-          {filter && Object.keys(filter).length > 0 && (
-            <div className="list-filters" role="status">
-              {Object.entries(filter).map(([name, value]) => {
-                const field = schema.fields[name]
-                const first = getRow(0)
-                // A link's name, from the rows themselves; otherwise the value.
-                const shown = (field?.type === 'many_to_one' && first?.labels[name]) || String(value)
-                return (
-                  <span key={name} className="list-filters__chip">
-                    <span className="list-filters__label">{field?.label ?? name}</span> is <strong>{shown}</strong>
-                  </span>
-                )
-              })}
-              {onClearFilter && (
-                <button type="button" className="list-filters__clear" onClick={onClearFilter}>
-                  Show all
-                </button>
-              )}
-            </div>
-          )}
-          <FilterBar
-            schema={schema}
-            filters={listState.filters}
-            labels={filterLabels}
-            onLabels={addFilterLabels}
-            onChange={(filters) => setListState({ filters })}
-          />
-          {dropped > 0 && (
-            <p className="list-filterline__note" role="status">
-              {dropped === 1 ? '1 filter isn’t available to you' : `${dropped} parts of this view aren’t available to you`}
-            </p>
-          )}
-        </div>
       )}
 
       {selectable && selected.length > 0 && (

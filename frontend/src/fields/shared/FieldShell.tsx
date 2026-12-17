@@ -2,7 +2,8 @@ import { CircleAlert, LockKeyhole, Sigma, type LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { useContext, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { AssignedNoteContext, WriteOnceNoteContext } from './fieldNotes'
+import { typeIcon } from '../typeIcons'
+import { AssignedNoteContext, FieldTypeContext, WriteOnceNoteContext } from './fieldNotes'
 import './FieldShell.css'
 
 interface FieldShellProps {
@@ -43,6 +44,8 @@ export function FieldShell({
   // and after it isn't: feedforward, so nobody meets the lock by surprise.
   const writeOnce = useContext(WriteOnceNoteContext)
   const assigned = useContext(AssignedNoteContext)
+  const type = useContext(FieldTypeContext)
+  const TypeIcon = type ? typeIcon(type) : null
   return (
     <div className="field-shell">
       <label
@@ -50,6 +53,7 @@ export function FieldShell({
         className={cn('field-shell__label', readOnly && 'field-shell__label--readonly')}
       >
         {dirty && <span className="field-shell__dirty-dot" aria-hidden="true" />}
+        {TypeIcon && <TypeIcon className="field-shell__type" aria-hidden />}
         {label}
         {required && !readOnly && <span className="field-shell__required">*</span>}
         {computed && <CalculatedMark description={computed.description} />}

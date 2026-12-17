@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Layers, Plus, Save, Trash2, User, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -25,6 +25,8 @@ export function ViewMenu({
   onUpdate,
   onDelete,
   forceOpen,
+  trigger: customTrigger,
+  showActions = true,
 }: {
   plural: string
   views: SavedView[] | null
@@ -36,6 +38,10 @@ export function ViewMenu({
   onDelete: (view: SavedView) => Promise<void>
   /** Gallery only. */
   forceOpen?: boolean
+  /** Replaces the default trigger (the view's name as a title): the header's "More views". */
+  trigger?: ReactNode
+  /** Update / Save as at the foot. Off where a Save view button elsewhere offers them. */
+  showActions?: boolean
 }) {
   const [openState, setOpen] = useState(false)
   const open = forceOpen || openState
@@ -54,7 +60,7 @@ export function ViewMenu({
     setOpen(false)
   }
 
-  const trigger = (
+  const trigger = customTrigger ?? (
     <button type="button" className={cn('view-menu__trigger', active && 'view-menu__trigger--active')}>
       <span className="view-menu__name">{active ? active.label : all}</span>
       {changed && <span className="view-menu__edited" title="Changed since this view was opened">Edited</span>}
@@ -110,6 +116,7 @@ export function ViewMenu({
               Filter, sort or group the list, then save it as a view to come back to it.
             </p>
           )}
+          {showActions && (
           <div className="view-menu__actions">
             {active?.editable && changed && (
               <button
@@ -136,6 +143,7 @@ export function ViewMenu({
               Save as view…
             </button>
           </div>
+          )}
     </>
   )
 
@@ -166,7 +174,7 @@ export function ViewMenu({
   )
 }
 
-function SaveViewDialog({
+export function SaveViewDialog({
   open,
   plural,
   suggestion,

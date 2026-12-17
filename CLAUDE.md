@@ -199,7 +199,8 @@ Tokens live in `tokens.css` and are the source of truth. Never hardcode a colour
 ### Density is the thesis, legibility is how it is delivered
 ERP users are power users in this software all day, so a screen still carries a lot. But *dense* is not *uniform*: every screen has one thing it is about, and it must read first. Mercury is the model for how.
 
-- **One loud thing per screen**: the title. Under it, at most four **figures** (a small label over a large number, set on the page, never in boxes). Then the work.
+- **One loud thing per screen**: the title. Under it, at most four **figures** (a small label over a large number). On a list they sit in one bordered card split by hairlines (no shadow, never a card per figure); on a record they are set on the page. Then the work.
+- **Every list page has the same header**: a title row (model icon, title, the one primary action), the view tabs (All, module views, your own views, More views, Add view, the archived switch at the right), then the toolbar (search, filters as sentences, table controls, Save view when there is something to keep).
 - **A row is about its lead column** (a client, a consumer, a job): it is the strongest text in the row and is read whole (never truncated before anything beside it). Identifiers, ids and dates are quiet tags beside it.
 - **Say a thing once.** A column the list is grouped by is omitted (the group header says it); a state that is the same on every row is a filter, not a column; a type icon beside a column name is not shown.
 - **Navigation is tinted, pages are white.** The page is a flat white surface: no card inside a card, no outer table border. Whitespace separates sections; a hairline separates rows.

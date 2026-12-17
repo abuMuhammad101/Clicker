@@ -184,3 +184,14 @@
   padding-left: var(--control-padding-x);
   text-align: left;
 }
+
+/* The type's glyph before the label. Off unless the container turns it on (--field-type-icon-display). */
+.field-shell__type {
+  display: var(--field-type-icon-display, none);
+  flex: none;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--space-1);
+  color: var(--text-muted);
+}

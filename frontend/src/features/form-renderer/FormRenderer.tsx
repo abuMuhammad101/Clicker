@@ -27,7 +27,8 @@ import { useModelSchema } from '@/lib/useModelSchema'
 import { isVisible } from '@/lib/visibility'
 import type { RecordEnvelope } from '@/types/record'
 import type { ModelSchema, WorkflowTransition } from '@/types/schema'
-import { WorkflowBar } from '../workflow/WorkflowBar'
+import { chooseSteps, WorkflowBar } from '../workflow/WorkflowBar'
+import { WorkflowDock } from '../workflow/WorkflowDock'
 import { ActivityTrail } from './ActivityTrail'
 import { RecordView } from './RecordTabs'
 import { RecordSummaries } from './RecordSummaries'
@@ -104,6 +105,12 @@ interface FormRendererProps {
    * nothing unsaved) and asks for it through this event. The container owns the mode, as it does `mode`.
    */
   onModeChange?: (mode: 'edit' | 'view') => void
+  /**
+   * `header`: while reading a record, the workflow's leading step is a button in the header, beside Edit, where
+   * the eye already is, and the workflow card keeps the path, the sentence and the quieter steps. Unset (a
+   * drawer): the workflow shows its own button. The container chooses.
+   */
+  stageAction?: 'header'
 }
 
 export function FormRenderer(props: FormRendererProps) {
@@ -131,6 +138,7 @@ function FormSheet({
   actions,
   layout,
   onModeChange,
+  stageAction,
   onRetry,
 }: FormRendererProps & { onRetry: () => void }) {
   const schemaState = useModelSchema(appLabel, model)
@@ -236,6 +244,7 @@ function FormSheet({
       actions={actions}
       layout={layout}
       onModeChange={onModeChange}
+      stageAction={stageAction}
     />
   )
 }
@@ -311,6 +320,7 @@ function EditableForm({
   actions = 'inline',
   layout = 'stack',
   onModeChange,
+  stageAction,
 }: {
   schema: ModelSchema
   record: RecordEnvelope | null
@@ -326,6 +336,7 @@ function EditableForm({
   actions?: 'inline' | 'external'
   layout?: 'stack' | 'tabs'
   onModeChange?: (mode: 'edit' | 'view') => void
+  stageAction?: 'header'
 }) {
   // A new record's prefilled values start it and stay locked: the form was
   // opened *for* that parent, so changing it here would be a different act.
@@ -532,7 +543,11 @@ function EditableForm({
       )
       accept(saved)
       const to = workflow.states.find((s) => s.value === transition.to)?.label ?? transition.to
-      toast({ message: `${capitalize(schema.verbose_name)} ${to.toLowerCase()}` })
+      // What happened, then what is next for this person (if anything is): the moment after a step is the one
+      // that is remembered.
+      const left = workflow.transitions.filter((t) => saved.workflow?.available.includes(t.name))
+      const next = chooseSteps(workflow, transition.to, left).primary
+      toast({ message: `${capitalize(schema.verbose_name)} ${to.toLowerCase()}.${next ? ` Next: ${next.label}.` : ''}` })
     } catch (error) {
       // 409/403: someone else moved it first, or it's no longer this user's
       // to move. Say so, and show where it actually is now.
@@ -622,6 +637,16 @@ function EditableForm({
   const documentId = record ? (documentNumber(schema, record) ?? `#${record.id}`) : null
   const displayCarriesId = !!record && !!documentId && record.display.includes(documentId)
 
+  const workflowState = workflow
+    ? String(values[workflow.field] ?? schema.fields[workflow.field]?.default ?? workflow.path[0])
+    : ''
+
+  // The leading step as a header button (the page), only while reading and with nothing unsaved.
+  const available = workflow && record?.workflow ? workflow.transitions.filter((t) => record.workflow?.available.includes(t.name)) : []
+  const headerStep =
+    stageAction === 'header' && tabbed && !isDirty && workflow ? chooseSteps(workflow, workflowState, available).primary : undefined
+  const stageInHeader = stageAction === 'header' && tabbed && !!workflow
+
   const relatedLists =
     record && schema.related_lists && schema.related_lists.length > 0 ? (
       <RelatedLists
@@ -701,9 +726,24 @@ function EditableForm({
               Edit when the record can be changed, Done once there is nothing unsaved (the save bar has Save
               and Discard until then). */}
           {record && onModeChange && mode === 'view' && canUpdate && !locked && !archived && (
-            <Button type="button" variant="outline" onClick={() => onModeChange('edit')} className="h-[var(--control-height)]">
+            <Button
+              type="button"
+              variant={headerStep ? 'outline' : 'default'}
+              onClick={() => onModeChange('edit')}
+              className="h-[var(--control-height)]"
+            >
               <Pencil className="size-4" aria-hidden />
               Edit
+            </Button>
+          )}
+          {headerStep && (
+            <Button
+              type="button"
+              disabled={running != null}
+              onClick={() => askToRun(headerStep)}
+              className="h-[var(--control-height)]"
+            >
+              {running === headerStep.name ? `${headerStep.label}…` : headerStep.label}
             </Button>
           )}
           {record && onModeChange && mode === 'edit' && !isDirty && !saving && (
@@ -732,10 +772,10 @@ function EditableForm({
 
       {record && <RecordSummaries summaries={record.summaries} />}
 
-      {workflow && (
+      {workflow && !(tabbed && record) && (
         <WorkflowBar
           workflow={workflow}
-          state={String(values[workflow.field] ?? schema.fields[workflow.field]?.default ?? workflow.path[0])}
+          state={workflowState}
           status={record?.workflow}
           verboseName={schema.verbose_name}
           running={running}
@@ -781,6 +821,37 @@ function EditableForm({
           key={record.meta?.updated_at ?? record.id}
           parent={{ app_label: appLabel, model, id: record.id }}
           lists={schema.related_lists ?? []}
+          // The workflow is part of reading a record: docked at the foot of the tabs when there is room, a band
+          // above them when there isn't (the view measures itself, so the container is never named here).
+          dock={
+            workflow ? (
+              <WorkflowDock
+                workflow={workflow}
+                state={workflowState}
+                status={record.workflow}
+                verboseName={schema.verbose_name}
+                storageKey={`workflow-dock.${appLabel}.${model}`.toLowerCase()}
+                running={running}
+                dirty={isDirty}
+                primaryElsewhere={stageInHeader}
+                onRun={askToRun}
+              />
+            ) : undefined
+          }
+          bar={
+            workflow ? (
+              <WorkflowBar
+                workflow={workflow}
+                state={workflowState}
+                status={record.workflow}
+                verboseName={schema.verbose_name}
+                running={running}
+                dirty={isDirty}
+                primaryElsewhere={stageInHeader}
+                onRun={askToRun}
+              />
+            ) : undefined
+          }
           activity={
             <ActivityTrail
               appLabel={appLabel}

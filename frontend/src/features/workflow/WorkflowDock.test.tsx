@@ -1,0 +1,68 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import type { RecordWorkflow } from '@/types/record'
+import type { WorkflowSchema } from '@/types/schema'
+import { WorkflowDock } from './WorkflowDock'
+
+const REQUEST = { name: 'request', label: 'Request approval', from: ['draft'], to: 'requested', hint: 'This goes to a Manager.' }
+const REJECT = { name: 'reject', label: 'Reject', from: ['requested'], to: 'rejected' }
+
+const workflow: WorkflowSchema = {
+  field: 'state',
+  states: [
+    { value: 'draft', label: 'Draft', tone: 'neutral' },
+    { value: 'requested', label: 'Requested', tone: 'warning' },
+    { value: 'approved', label: 'Approved', tone: 'positive' },
+    { value: 'rejected', label: 'Rejected', tone: 'danger', after: 'requested' },
+  ],
+  path: ['draft', 'requested', 'approved'],
+  locked: ['requested', 'approved', 'rejected'],
+  transitions: [REQUEST, REJECT],
+}
+
+const status = (overrides: Partial<RecordWorkflow>): RecordWorkflow => ({
+  available: [],
+  locked: false,
+  locked_reason: null,
+  waiting: null,
+  ...overrides,
+})
+
+const render = (state: string, s: RecordWorkflow | undefined, dirty = false) =>
+  renderToStaticMarkup(
+    <WorkflowDock workflow={workflow} state={state} status={s} verboseName="adjustment" storageKey="workflow-dock.test" dirty={dirty} />,
+  )
+
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]).filter(Boolean)
+
+describe('WorkflowDock', () => {
+  it('names the step, its place on the path and the next action', () => {
+    const html = render('draft', status({ available: ['request'] }))
+    expect(html).toContain('Draft')
+    expect(html).toContain('Step 1 of 3')
+    expect(html).toContain('Ready to request approval.')
+    expect(buttons(html)).toContain('Request approval')
+  })
+
+  it('offers nothing to press while there are unsaved edits, and says why', () => {
+    const html = render('draft', status({ available: ['request'] }), true)
+    expect(html).toContain('Save your changes before you request approval.')
+    expect(buttons(html)).not.toContain('Request approval')
+  })
+
+  it('says whose step it is instead of showing a disabled button', () => {
+    const html = render('requested', status({ waiting: 'Waiting for a Manager to approve or reject this adjustment.' }))
+    expect(html).toContain('Waiting for a Manager')
+    expect(buttons(html)).not.toContain('Reject')
+  })
+
+  it('shows where an exit left the path', () => {
+    const html = render('rejected', status({}))
+    expect(html).toContain('Rejected')
+    expect(html).toContain('Left after Requested')
+  })
+
+  it('is collapsed to the header and the next step until opened', () => {
+    expect(render('draft', status({ available: ['request'] }))).not.toContain('aria-label="Progress"')
+  })
+})
