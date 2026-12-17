@@ -305,9 +305,9 @@ class Contact(ClickerModel):
         list_filter_defaults = {'active': True}
         search_fields = ['name', 'email', 'phone', 'tax_id']
         summaries = [
-            {'label': 'Contacts', 'aggregate': 'count'},
-            {'label': 'Customers', 'aggregate': 'count', 'filter': ['is_customer:is:true']},
-            {'label': 'Credit extended', 'aggregate': 'sum', 'field': 'credit_limit', 'filter': ['is_customer:is:true']},
+            {'label': 'Contacts', 'icon': 'users', 'tone': 'accent', 'aggregate': 'count'},
+            {'label': 'Customers', 'icon': 'user-check', 'tone': 'positive', 'aggregate': 'count', 'filter': ['is_customer:is:true']},
+            {'label': 'Credit extended', 'icon': 'credit-card', 'tone': 'info', 'aggregate': 'sum', 'field': 'credit_limit', 'filter': ['is_customer:is:true']},
         ]
         views = [
             {'key': 'customers', 'label': 'Customers', 'filters': ['is_customer:is:true']},

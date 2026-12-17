@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { RecordWorkflow } from '@/types/record'
 import type { WorkflowSchema } from '@/types/schema'
-import { stepsFor, WorkflowBar } from './WorkflowBar'
+import { chooseSteps, stepsFor, WorkflowBar } from './WorkflowBar'
 
 const REQUEST = { name: 'request', label: 'Request approval', from: ['draft'], to: 'requested', hint: 'This goes to a Manager for approval.' }
 const APPROVE = { name: 'approve', label: 'Approve', from: ['requested'], to: 'approved' }
@@ -104,5 +104,23 @@ describe('stepsFor', () => {
       ['requested', 'done'],
       ['rejected', 'exit'],
     ])
+  })
+})
+
+
+describe('chooseSteps', () => {
+  const wf = workflow([REQUEST, APPROVE, REJECT])
+
+  it('leads with the next step forward', () => {
+    const { primary, secondary } = chooseSteps(wf, 'requested', [APPROVE, REJECT])
+    expect(primary?.name).toBe('approve')
+    expect(secondary.map((t) => t.name)).toEqual(['reject'])
+  })
+
+  it('never leads with a step that leaves the path, even when it is the only one', () => {
+    const { primary, secondary, destructive } = chooseSteps(wf, 'requested', [REJECT])
+    expect(primary).toBeUndefined()
+    expect(secondary.map((t) => t.name)).toEqual(['reject'])
+    expect(destructive(REJECT)).toBe(true)
   })
 })

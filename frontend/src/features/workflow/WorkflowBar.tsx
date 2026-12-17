@@ -16,6 +16,19 @@ import './WorkflowBar.css'
  * never a disabled button; it's a sentence saying whose it is ("Waiting for
  * a Manager to approve or reject this adjustment.").
  */
+/**
+ * Which of the available transitions leads, and which wait. The lead is the next step forward; a step that ends
+ * that leaves the path or ends in a danger-toned state (Cancelled, Rejected) never leads, even when it is the only one left: it is offered, but
+ * quietly. Exported so the bar, the dock and the header's action all pick the same one.
+ */
+export function chooseSteps(workflow: WorkflowSchema, state: string, available: WorkflowTransition[]) {
+  const ahead = (t: WorkflowTransition) => workflow.path.indexOf(t.to) > workflow.path.indexOf(state)
+  // Leaving the main line (Cancelled, Rejected) or ending in a danger tone: never the lead.
+  const destructive = (t: WorkflowTransition) => !workflow.path.includes(t.to) || stateOf(workflow, t.to).tone === 'danger'
+  const primary = available.find((t) => ahead(t) && !destructive(t)) ?? available.find((t) => !destructive(t))
+  return { primary, secondary: available.filter((t) => t !== primary), destructive }
+}
+
 export function WorkflowBar({
   workflow,
   state,
@@ -23,6 +36,7 @@ export function WorkflowBar({
   verboseName,
   running = null,
   dirty = false,
+  primaryElsewhere = false,
   onRun,
 }: {
   workflow: WorkflowSchema
@@ -35,14 +49,14 @@ export function WorkflowBar({
   running?: string | null
   /** Unsaved edits: transitions wait until they're saved. */
   dirty?: boolean
+  /** The container shows the leading step as a button of its own (the page's header): the bar keeps the rest. */
+  primaryElsewhere?: boolean
   onRun?: (transition: WorkflowTransition) => void
 }) {
   const available = status
     ? workflow.transitions.filter((t) => status.available.includes(t.name))
     : []
-  const ahead = (t: WorkflowTransition) => workflow.path.indexOf(t.to) > workflow.path.indexOf(state)
-  const primary = available.find(ahead) ?? available[0]
-  const secondary = available.filter((t) => t !== primary)
+  const { primary, secondary, destructive } = chooseSteps(workflow, state, available)
 
   return (
     <div className="workflow-bar">
@@ -63,15 +77,15 @@ export function WorkflowBar({
               <Button
                 key={t.name}
                 type="button"
-                variant="outline"
+                variant={destructive(t) ? 'ghost' : 'outline'}
                 disabled={running != null}
                 onClick={() => onRun?.(t)}
-                className="h-[var(--control-height)]"
+                className={cn('h-[var(--control-height)]', destructive(t) && 'workflow-action--danger')}
               >
                 {running === t.name ? `${t.label}…` : t.label}
               </Button>
             ))}
-            {primary && (
+            {primary && !primaryElsewhere && (
               <Button
                 type="button"
                 disabled={running != null}
@@ -88,7 +102,7 @@ export function WorkflowBar({
   )
 }
 
-function NextStep({
+export function NextStep({
   workflow,
   state,
   status,
@@ -236,7 +250,7 @@ function Stepper({ workflow, state }: { workflow: WorkflowSchema; state: string 
   )
 }
 
-function stateOf(workflow: WorkflowSchema, value: string): WorkflowState {
+export function stateOf(workflow: WorkflowSchema, value: string): WorkflowState {
   return workflow.states.find((s) => s.value === value) ?? { value, label: value, tone: 'neutral' }
 }
 

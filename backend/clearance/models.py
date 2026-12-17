@@ -173,10 +173,10 @@ class Job(ClickerModel):
             },
         }
         summaries = [
-            {'label': 'Open jobs', 'aggregate': 'count', 'filter': ['state:in:booked,documents_in,gd_filed,assessed,duty_paid,examined,released,gate_out']},
-            {'label': 'At risk', 'aggregate': 'count', 'filter': ['demurrage_status:in:urgent,accruing']},
-            {'label': 'To be invoiced', 'aggregate': 'sum', 'field': 'billable_total', 'filter': ['state:in:released,gate_out'], 'ignore_view_filters': True},
-            {'label': 'Paid out, open jobs', 'aggregate': 'sum', 'field': 'disbursements_total', 'filter': ['state:in:booked,documents_in,gd_filed,assessed,duty_paid,examined,released,gate_out']},
+            {'label': 'Open jobs', 'icon': 'briefcase', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:booked,documents_in,gd_filed,assessed,duty_paid,examined,released,gate_out']},
+            {'label': 'At risk', 'icon': 'triangle-alert', 'tone': 'danger', 'aggregate': 'count', 'filter': ['demurrage_status:in:urgent,accruing']},
+            {'label': 'To be invoiced', 'icon': 'file-text', 'tone': 'positive', 'aggregate': 'sum', 'field': 'billable_total', 'filter': ['state:in:released,gate_out'], 'ignore_view_filters': True},
+            {'label': 'Paid out, open jobs', 'icon': 'hand-coins', 'tone': 'info', 'aggregate': 'sum', 'field': 'disbursements_total', 'filter': ['state:in:booked,documents_in,gd_filed,assessed,duty_paid,examined,released,gate_out']},
         ]
         views = [
             {
@@ -413,9 +413,9 @@ class Container(ClickerModel):
             },
         }
         summaries = [
-            {'label': 'Containers inside', 'aggregate': 'count', 'filter': ['gate_out_on:empty']},
-            {'label': 'Accruing', 'aggregate': 'count', 'filter': ['deadline_status:in:accruing']},
-            {'label': 'Demurrage so far', 'aggregate': 'sum', 'field': 'demurrage_accrued', 'filter': ['gate_out_on:empty']},
+            {'label': 'Containers inside', 'icon': 'container', 'tone': 'accent', 'aggregate': 'count', 'filter': ['gate_out_on:empty']},
+            {'label': 'Accruing', 'icon': 'timer', 'tone': 'danger', 'aggregate': 'count', 'filter': ['deadline_status:in:accruing']},
+            {'label': 'Demurrage so far', 'icon': 'coins', 'tone': 'danger', 'aggregate': 'sum', 'field': 'demurrage_accrued', 'filter': ['gate_out_on:empty']},
         ]
         views = [
             {
@@ -493,9 +493,9 @@ class Disbursement(ClickerModel):
             {'label': 'The payment', 'fields': ['job', 'kind', 'amount', 'paid_on', 'receipt_ref', 'billable', 'recorded_by']},
         ]
         summaries = [
-            {'label': 'Waiting for approval', 'aggregate': 'count', 'filter': ['state:in:recorded']},
-            {'label': 'Waiting, in rupees', 'aggregate': 'sum', 'field': 'amount', 'filter': ['state:in:recorded']},
-            {'label': 'Approved, not yet billed', 'aggregate': 'sum', 'field': 'amount', 'filter': ['state:in:approved']},
+            {'label': 'Waiting for approval', 'icon': 'hourglass', 'tone': 'warning', 'aggregate': 'count', 'filter': ['state:in:recorded']},
+            {'label': 'Waiting, in rupees', 'icon': 'wallet', 'tone': 'warning', 'aggregate': 'sum', 'field': 'amount', 'filter': ['state:in:recorded']},
+            {'label': 'Approved, not yet billed', 'icon': 'check-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'amount', 'filter': ['state:in:approved']},
         ]
         views = [
             {'key': 'to_approve', 'label': 'Waiting for approval', 'filters': ['state:in:recorded'], 'ordering': 'paid_on'},

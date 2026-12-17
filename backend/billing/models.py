@@ -203,10 +203,10 @@ class Bill(ClickerModel):
             },
         }
         summaries = [
-            {'label': 'Outstanding', 'aggregate': 'sum', 'field': 'balance', 'filter': ['state:in:posted']},
-            {'label': 'Overdue', 'aggregate': 'sum', 'field': 'balance', 'filter': ['payment_status:in:overdue']},
-            {'label': 'Collected this month', 'aggregate': 'sum', 'field': 'paid_this_month'},
-            {'label': 'Bills', 'aggregate': 'count', 'filter': ['state:in:posted']},
+            {'label': 'Outstanding', 'icon': 'wallet', 'tone': 'info', 'aggregate': 'sum', 'field': 'balance', 'filter': ['state:in:posted']},
+            {'label': 'Overdue', 'icon': 'alarm-clock', 'tone': 'danger', 'aggregate': 'sum', 'field': 'balance', 'filter': ['payment_status:in:overdue']},
+            {'label': 'Collected this month', 'icon': 'circle-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'paid_this_month'},
+            {'label': 'Bills', 'icon': 'receipt', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:posted']},
         ]
         views = [
             {
@@ -482,13 +482,13 @@ class Payment(ClickerModel):
         }
         summaries = [
             {
-                'label': 'Posted this month',
+                'label': 'Posted this month', 'icon': 'banknote', 'tone': 'positive',
                 'aggregate': 'sum',
                 'field': 'amount',
                 'filter': ['state:in:posted', 'payment_date:preset:this_month'],
             },
-            {'label': 'Held as advance', 'aggregate': 'sum', 'field': 'advance'},
-            {'label': 'Payments', 'aggregate': 'count', 'filter': ['state:in:posted']},
+            {'label': 'Held as advance', 'icon': 'piggy-bank', 'tone': 'info', 'aggregate': 'sum', 'field': 'advance'},
+            {'label': 'Payments', 'icon': 'receipt-text', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:posted']},
         ]
         views = [
             {'key': 'this_month', 'label': 'Posted this month', 'filters': ['state:in:posted', 'payment_date:preset:this_month']},
@@ -709,13 +709,13 @@ class Adjustment(ClickerModel):
         }
         summaries = [
             {
-                'label': 'Waiting for approval',
+                'label': 'Waiting for approval', 'icon': 'hourglass', 'tone': 'warning',
                 'aggregate': 'sum',
                 'field': 'amount',
                 'filter': ['state:in:requested,approved_once'],
             },
-            {'label': 'Approved', 'aggregate': 'sum', 'field': 'amount', 'filter': ['state:in:approved']},
-            {'label': 'Adjustments', 'aggregate': 'count'},
+            {'label': 'Approved', 'icon': 'check-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'amount', 'filter': ['state:in:approved']},
+            {'label': 'Adjustments', 'icon': 'sliders-horizontal', 'tone': 'accent', 'aggregate': 'count'},
         ]
         views = [
             {
