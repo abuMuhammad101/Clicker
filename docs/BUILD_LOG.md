@@ -2174,3 +2174,22 @@ Hassan's brief: the product looked overloaded with no visual hierarchy or access
 - **Field-type icons.** `FieldShell` draws `typeIcon(type)` (the same glyphs the list's filter bar uses) before the label. The registry provides the type through `FieldTypeContext`; the container decides whether it shows through `--field-type-icon-display`, which only `.record-details` turns on. The peek drawer's stack form and the new-record form are unchanged. Lists still show no type icon on column names ("say a thing once").
 - Not built, by decision: comments, a Files tab.
 - Next single action: Hassan's rehearsal on the demo laptop, then the merge decision on PR 4.
+
+**Addendum, same branch: one stage card everywhere** (Hassan: the new-bill form still showed the old stage band; use the newer widget).
+- `WorkflowDock` is now the only stage widget a record form draws: a new record, a record being edited, and a record read in a narrow sheet (the peek drawer) all get the card the record page docks. `WorkflowBar` stays only for its shared pieces (`NextStep`, `stepsFor`, `chooseSteps`) and the gallery.
+- Same sentences as before: a new bill still reads "Saved as a draft first. Then: Post. Once posted, it can't be edited, only reduced by an approved adjustment.", with "Draft · Step 1 of 2" and the segment rail above it. Open or collapsed is the same per-person, per-model preference wherever the card is drawn.
+- Above a form being filled in, the card is as wide as the fields (not the full sheet). In the drawer it sits above the tabs in the drawer's own margins (the band used to bleed to the edges).
+- No renderer learned a model or a container: `RecordView`'s `dock` and `bar` slots are unchanged, both now hold the card.
+- tsc clean, 58 frontend tests pass (one new: the dock on an unsaved record). Checked on a fresh clearance seed at 1440: new bill, bill in edit, bill peek, job peek.
+- **Next single action:** Hassan opens New bill and a bill's peek and says whether the card reads right above a form.
+
+**Addendum, same branch: the stage card as one row on the edit view** (Hassan: expand it to full width, buttons on the right, the description inline with the title).
+- `WorkflowDock` takes `layout="row"` (the new-record and edit form passes it). With 720px or more of the card's own width (a container query on a frame the dock draws for itself, so no page or drawer is named) the card is one line: ring, stage and "Step N of M · since today", a hairline, what happens next (the same sentences), the step buttons, the chevron; the rail runs full width beneath. Open, the path checklist still drops below the rail. Narrower (the drawer) it is the card as before.
+- Hierarchy is unchanged: the stage is the semibold first read, the sentence is secondary and wraps to as many lines as it needs (three at 1024), the one primary button is the only filled thing in the row. The full-width rule I added earlier for the new-record card is gone; it spans the sheet like the header's rule.
+- tsc clean, 59 frontend tests pass (one new). Checked at 1440 (bill, job, new bill, open), 1280 dark, 1024, and the bill's peek in edit.
+- **Next single action:** Hassan looks at New bill and a bill in edit and says whether the row reads right.
+
+**Addendum, same branch: editing a record gets a quiet line, not the card** (Hassan agreed: moving a record along is done from reading it, not from editing it).
+- `WorkflowDock` takes `layout="line"`: the stage, its place on the path and what the next step means for this record ("Once posted, it can't be edited…"), one line of text, no buttons, no rail, no chevron. A locked record's reason replaces the note. The form passes `line` for an existing record and `row` for a new one, so New keeps the full card (where it starts, what comes next); the step is taken from the read view's header and dock, unchanged.
+- tsc clean, 60 frontend tests pass (one new). Checked at 1440 (edit, new) and 1280 dark.
+- **Next single action:** Hassan looks at a bill in Edit and says whether the line is enough.

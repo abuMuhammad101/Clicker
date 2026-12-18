@@ -407,9 +407,14 @@
   margin-top: 0;
 }
 
-/* Without room (a drawer), the workflow is the band it always was, above the tabs. */
+/* Without room (a drawer), the same workflow card sits above the tabs instead of at their foot. */
 .record-view__bar {
-  margin: 0 calc(var(--form-pad-x, var(--space-8)) * -1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+/* A new record or one being edited: the workflow card under the header, in the form's own margins. */
+.form-workflow {
+  margin: var(--space-3) var(--form-pad-x, var(--space-8)) 0;
 }
 
 .record-view__details + .record-view__main {
