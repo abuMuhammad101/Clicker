@@ -1,3 +1,4 @@
+import { useWorkspace } from '@/features/setup/workspace'
 import { useCallback, useEffect, useState } from 'react'
 import { CloudOff, History } from 'lucide-react'
 import { StatePanel } from '@/components/StatePanel'
@@ -62,7 +63,10 @@ export function RecentsPage({
     }
   }, [attempt])
 
-  const firstModel = apps?.[0]?.models[0]
+  // The pack's own first list (a clearing agency's Jobs), else the first one the registry lists.
+  const home = useWorkspace()?.home
+  const models = apps?.flatMap((app) => app.models) ?? []
+  const firstModel = models.find((model) => model.route === home) ?? models[0]
 
   const retry = useCallback(() => {
     setState({ status: 'loading' })

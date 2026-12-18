@@ -1,0 +1,111 @@
+"""
+Choosing a pack: once, by someone who may run everything, and after that the
+other packs' apps are not here at all. Each test proves a denial.
+"""
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from foundation.models import AuditEntry, Workspace
+from foundation.packs import forget, running_pack
+from foundation.roles import CLERK, MANAGER, seed_roles
+
+User = get_user_model()
+
+
+def client_for(username, *roles, superuser=False):
+    maker = User.objects.create_superuser if superuser else User.objects.create_user
+    user = maker(username, password='not-a-real-password-1')
+    for role in roles:
+        user.groups.add(Group.objects.get_or_create(name=role)[0])
+    client = APIClient()
+    client.force_login(user)
+    return user, client
+
+
+class PackSetupTests(TestCase):
+    def setUp(self):
+        forget()
+        # Another test's chosen pack must never outlive its rolled-back transaction.
+        self.addCleanup(forget)
+        self.addCleanup(seed_roles)
+        self.manager, self.manager_client = client_for('manager', MANAGER)
+
+    def choose(self, client=None, **data):
+        return (client or self.manager_client).post('/api/workspace/', data, format='json')
+
+    def test_a_fresh_company_needs_setting_up_and_lists_the_packs(self):
+        body = self.manager_client.get('/api/workspace/').json()
+        self.assertTrue(body['needs_setup'])
+        self.assertTrue(body['can_set_up'])
+        self.assertEqual([p['key'] for p in body['packs']], ['jobs', 'recurring', 'trading', 'spend'])
+        self.assertNotIn('journey', body['packs'][0])
+
+    def test_choosing_a_pack_sets_the_company_up_and_audits_it(self):
+        response = self.choose(name='Harbour Gate', pack='jobs')
+        self.assertEqual(response.status_code, 201)
+        body = response.json()
+        self.assertEqual((body['name'], body['pack'], body['needs_setup']), ('Harbour Gate', 'jobs', False))
+        self.assertEqual(body['home'], '/clearance/job')
+        self.assertEqual(running_pack(), 'jobs')
+        entry = AuditEntry.objects.get(record_id='1', summary='Set up as Jobs and projects')
+        self.assertEqual(entry.actor, self.manager)
+        # The person who chose it holds the pack's top role.
+        self.assertTrue(self.manager.groups.filter(name='Owner').exists())
+
+    def test_after_choosing_another_packs_models_are_not_here(self):
+        self.choose(name='Harbour Gate', pack='jobs')
+        self.assertEqual(self.manager_client.get('/api/schema/water/connection/').status_code, 404)
+        self.assertEqual(self.manager_client.get('/api/data/water/recoverycase/').status_code, 404)
+        apps = {entry['app_label'] for entry in self.manager_client.get('/api/registry/').json()['apps']}
+        self.assertIn('clearance', apps)
+        self.assertNotIn('water', apps)
+
+    def test_a_shared_record_does_not_mention_another_packs_models(self):
+        self.choose(name='Harbour Gate', pack='jobs')
+        _, admin = client_for('root', superuser=True)
+        fields = admin.get('/api/schema/core/contact/').json()['fields']
+        self.assertNotIn('open_recovery_cases', fields)
+        schema = admin.get('/api/schema/core/contact/').json()
+        related = [entry['target']['model'] for entry in schema['related_lists']]
+        self.assertIn('bill', related)
+        self.assertNotIn('Open recovery cases', [s['label'] for s in schema['list']['summaries']])
+        self.assertNotIn('Open recovery cases', [s['label'] for s in schema['record_summaries']])
+        self.assertNotIn('recoverycase', related)
+
+    def test_a_pack_is_chosen_only_once(self):
+        self.choose(name='Harbour Gate', pack='jobs')
+        response = self.choose(name='Other', pack='recurring')
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(Workspace.objects.get().pack, 'jobs')
+
+    def test_someone_without_a_top_role_cannot_set_the_company_up(self):
+        _, clerk = client_for('clerk', CLERK)
+        self.assertFalse(clerk.get('/api/workspace/').json()['can_set_up'])
+        self.assertEqual(self.choose(clerk, name='Mine', pack='jobs').status_code, 403)
+        self.assertFalse(Workspace.objects.exists())
+
+    def test_a_pack_that_is_not_ready_is_refused(self):
+        response = self.choose(name='Shop', pack='trading')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('pack', response.json())
+        self.assertEqual(self.choose(name='Shop', pack='nonsense').status_code, 400)
+
+    def test_a_name_is_needed_and_nothing_else_is_accepted(self):
+        self.assertIn('name', self.choose(name='  ', pack='jobs').json())
+        response = self.choose(name='Shop', pack='jobs', chosen_by=1)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('chosen_by', response.json())
+        self.assertFalse(Workspace.objects.exists())
+
+    @override_settings(CLICKER_JOURNEY='water')
+    def test_a_pack_fixed_by_the_server_cannot_be_chosen_here(self):
+        body = self.manager_client.get('/api/workspace/').json()
+        self.assertEqual(body['pack'], 'recurring')
+        self.assertFalse(body['can_set_up'])
+        self.assertEqual(self.choose(name='Board', pack='jobs').status_code, 409)
+
+    def test_signed_out_is_401(self):
+        self.assertEqual(APIClient().get('/api/workspace/').status_code, 401)
+        self.assertEqual(APIClient().post('/api/workspace/', {}, format='json').status_code, 401)

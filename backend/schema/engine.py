@@ -202,7 +202,9 @@ def is_exposed(model):
 def _other_journeys_apps():
     from django.conf import settings
 
-    running = settings.CLICKER_JOURNEY
+    from foundation.packs import running_journey
+
+    running = running_journey()
     return {
         app
         for name, journey in settings.CLICKER_JOURNEYS.items()
@@ -371,7 +373,8 @@ def _may_read_required(user, label):
 
     parts = label.split('.')
     model = apps.get_model('.'.join(parts[:2]))
-    if not can(user, model, 'view'):
+    # Another pack's model isn't here at all, whoever is asking (a superuser included).
+    if not is_exposed(model) or not can(user, model, 'view'):
         return False
     if len(parts) == 3:
         if parts[2] not in field_access(user, model, [parts[2]]):

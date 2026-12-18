@@ -2193,3 +2193,15 @@ Hassan's brief: the product looked overloaded with no visual hierarchy or access
 - `WorkflowDock` takes `layout="line"`: the stage, its place on the path and what the next step means for this record ("Once posted, it can't be edited…"), one line of text, no buttons, no rail, no chevron. A locked record's reason replaces the note. The form passes `line` for an existing record and `row` for a new one, so New keeps the full card (where it starts, what comes next); the step is taken from the read view's header and dock, unchanged.
 - tsc clean, 60 frontend tests pass (one new). Checked at 1440 (edit, new) and 1280 dark.
 - **Next single action:** Hassan looks at a bill in Edit and says whether the line is enough.
+
+## 2026-12-18 | cloud container | Packs, part 1: a company picks its pack (branch `claude/project-thread-7bj9i6`)
+
+Hassan's decision: the demo journeys become generic **packs** a company chooses at setup, then (in order) its own words, a spreadsheet importer, invitations and password reset, a Ctrl K command bar with "Waiting for you", and plain-language questions. This is part 1.
+
+- **`foundation/packs.py`**: four packs, named after how work runs, not an industry: *Jobs and projects* (runs the clearance apps), *Recurring billing and collections* (water), *Trading and distribution* and *Purchases and expenses* (listed, not available yet). Which pack runs: `CLICKER_JOURNEY` if set (the demo machines, unchanged), else the company's stored choice, else everything (tests, development). Cached per process for 30 s and cleared on choose.
+- **`foundation.Workspace`** (one row: one database is one company): name, pack, who chose it and when. `GET /api/workspace/` says whether setup is needed and lists the packs; `POST` chooses once (Owner, Manager or superuser; 403 otherwise, 409 a second time or when the server fixes the pack, 400 for an unready or unknown pack and for any other key). The choice is audited ("Set up as Jobs and projects"), seeds the pack's roles and gives the chooser its top role, in one transaction.
+- **Pack boundary:** a computed field whose `requires` names a model of another pack is dropped for everyone, superusers included (`_may_read_required` checks `is_exposed`). Contact's "Open recovery cases" no longer reaches a clearing agency. Related lists already checked exposure.
+- **Frontend:** a `SetupGate` in `App.tsx` shows `features/setup/SetupPage` (name + pack cards from the server, unready packs shown as "Coming soon") to someone who may set up while nothing is chosen; then reloads into the pack's home list. Recents' empty state now offers the pack's home list (`WorkspaceContext`), not the first app.
+- Tests: 10 new in `foundation/test_packs.py` (each proves a denial); backend 349 OK, `tsc -b` clean, vitest green. Seen in the browser: setup page, its errors, choose Jobs and projects → lands on Jobs, water gone from the sidebar.
+- Not yet: the sidebar still says "Clearing agency" and "Jobs": the customer's own words are part 2.
+- **Next single action:** part 2, the customer's own words: record and stage names and on/off parts stored as settings and merged into the schema.
