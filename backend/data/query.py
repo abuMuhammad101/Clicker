@@ -68,7 +68,7 @@ from django.db.models import Avg, Case, Count, F, IntegerField, Q, Sum, Value, W
 from django.db.models.functions import TruncMonth
 from rest_framework.exceptions import ValidationError
 
-from foundation import computed
+from foundation import computed, words
 
 TEXT_TYPES = ('text', 'longtext', 'email', 'phone', 'url')
 NUMBER_TYPES = ('integer', 'decimal', 'currency')
@@ -506,7 +506,7 @@ def summaries(queryset, model, fields, today=None, specs=None, keep_empty=False,
             value = decimal.Decimal(value or 0).quantize(decimal.Decimal(1).scaleb(-places))
         result.append({
             'key': str(index),
-            'label': spec['label'],
+            'label': words.reword(model, spec['label']),
             'aggregate': kind,
             'type': field_type,
             'value': str(value if value is not None else 0) if not (keep_empty and value is None) else None,
@@ -514,7 +514,7 @@ def summaries(queryset, model, fields, today=None, specs=None, keep_empty=False,
             # Presentation only: a lucide icon name and a tone for its tile, and a sentence for its tooltip.
             'icon': spec.get('icon'),
             'tone': spec.get('tone', 'accent'),
-            'help': spec.get('help'),
+            'help': words.reword(model, spec['help']) if spec.get('help') else None,
         })
     return result
 

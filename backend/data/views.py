@@ -18,6 +18,7 @@ Every path gets its rows from `data.access` (the one enforcement point) and
 its field set from the schema built for the requesting user. Nothing here
 reaches for a model's manager directly.
 """
+from foundation import words
 from django.db import models as djm
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Value
@@ -474,7 +475,7 @@ class ModelRecordDetailView(APIView):
         if workflow.is_locked(obj):
             # A posted document is reversed, never edited.
             raise Conflict(
-                f'This {model._meta.verbose_name} is {workflow.state_label(model, workflow.state_of(obj))}, '
+                f'This {words.singular(model)} is {workflow.state_label(model, workflow.state_of(obj))}, '
                 'so it can’t be edited.'
             )
         writable = writable_fields(request.user, model, 'change')
@@ -483,7 +484,7 @@ class ModelRecordDetailView(APIView):
             # Archived means read-only until restored: the only write is the restore.
             if not (set(request.data) == {archive_field} and request.data[archive_field] is True):
                 raise actions.Refused(
-                    f'This {model._meta.verbose_name} is archived, so it can’t be edited. Restore it first.'
+                    f'This {words.singular(model)} is archived, so it can’t be edited. Restore it first.'
                 )
         serializer = serializer_for(model, writable, request.user)(obj, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)

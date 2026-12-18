@@ -10,6 +10,7 @@ per-module hook this engine has; if a screen needs something the `Schema`
 class can't say, that's a gap in this file, not a reason to special-case a
 model in the frontend.
 """
+from foundation import words
 import datetime
 import decimal
 import re
@@ -81,6 +82,13 @@ def _base_type_for_field(field):
     return 'text'
 
 
+def _is_state_field(model, name):
+    from foundation import workflow
+
+    decl = workflow.declaration(model)
+    return bool(decl) and decl['field'] == name
+
+
 def _field_schema(field, overrides):
     name = field.name
     base_type = overrides['field_types'].get(name, _base_type_for_field(field))
@@ -134,7 +142,12 @@ def _field_schema(field, overrides):
         entry['default'] = json_safe(field.get_default())
 
     if field.choices:
-        entry['choices'] = [{'value': value, 'label': label} for value, label in field.choices]
+        model = field.model
+        entry['choices'] = [
+            # A workflow's states read in the company's own words ('Received', not 'Booked').
+            {'value': value, 'label': words.state_name(model, value, label) if _is_state_field(model, field.name) else label}
+            for value, label in field.choices
+        ]
         provider = overrides.get('field_choices', {}).get(name)
         if provider:
             # The model narrows its own choices at run time (the roles that exist in this journey).
@@ -196,6 +209,8 @@ def is_exposed(model):
     """
     if not hasattr(model, 'Schema'):
         return False
+    if words.is_off(model):
+        return False  # a part this company switched off
     return model._meta.app_label not in _other_journeys_apps()
 
 
@@ -251,8 +266,8 @@ def build_registry(user):
         models = [
             {
                 'model': model._meta.model_name,
-                'label': _sentence_case(model._meta.verbose_name_plural),
-                'label_singular': _sentence_case(model._meta.verbose_name),
+                'label': _sentence_case(words.plural(model)),
+                'label_singular': _sentence_case(words.singular(model)),
                 'route': f'/{app_config.label}/{model._meta.model_name}',
                 # Optional: a lucide icon name from the model's Schema. Absent
                 # means the frontend uses its generic icon — icon design is
@@ -270,7 +285,7 @@ def build_registry(user):
         models.sort(key=lambda entry: entry['label'].lower())
         registry.append({
             'app_label': app_config.label,
-            'label': _sentence_case(app_config.verbose_name),
+            'label': _sentence_case(words.app_name(app_config)),
             'models': models,
         })
     return registry
@@ -435,7 +450,7 @@ def related_lists(model, user):
         shown = set(target_access) | set(readable_computed(target, set(target_access), user))
         entries.append({
             'name': declared['relation'],
-            'label': declared.get('label') or _sentence_case(target_meta.verbose_name_plural),
+            'label': words.reword(target, declared.get('label')) or _sentence_case(words.plural(target)),
             'target': {'app_label': target_meta.app_label, 'model': target_meta.model_name},
             'field': link,
             'columns': [c for c in declared.get('columns', []) if c in shown],
@@ -508,7 +523,7 @@ def _list_tools(model, fields):
             continue
         if query._filter_problems(spec.get('filter', []), fields, ''):
             continue
-        summaries.append({'key': str(index), 'label': spec['label'], 'aggregate': spec['aggregate'], 'icon': spec.get('icon'), 'tone': spec.get('tone', 'accent')})
+        summaries.append({'key': str(index), 'label': words.reword(model, spec['label']), 'aggregate': spec['aggregate'], 'icon': spec.get('icon'), 'tone': spec.get('tone', 'accent')})
     return {
         'groupable': [name for name, entry in fields.items() if query.groupable(entry)],
         'summaries': summaries,
@@ -532,7 +547,7 @@ def _bulk_actions(model, user, fields):
         return []
     writable = writable_fields(user, model, 'change')
     return [
-        {'key': spec['key'], 'label': spec['label'], 'field': spec['field']}
+        {'key': spec['key'], 'label': words.reword(model, spec['label']), 'field': spec['field']}
         for spec in declared
         if spec['field'] in writable and spec['field'] in fields
     ]
@@ -563,7 +578,7 @@ def _record_summary_labels(model, fields):
         if query._filter_problems(spec.get('filter', []), fields, ''):
             continue
         field_type = 'integer' if spec['aggregate'] == 'count' else fields[spec['field']]['type']
-        labels.append({'key': str(index), 'label': spec['label'], 'type': field_type})
+        labels.append({'key': str(index), 'label': words.reword(model, spec['label']), 'type': field_type})
     return labels
 
 
@@ -672,10 +687,10 @@ def build_schema(model, user, mode=None):
     return {
         'model': meta.model_name,
         'app_label': meta.app_label,
-        'verbose_name': str(meta.verbose_name),
-        'verbose_name_plural': str(meta.verbose_name_plural),
+        'verbose_name': words.singular(model),
+        'verbose_name_plural': words.plural(model),
         'display_field': getattr(schema_cls, 'display_field', None),
-        'groups': groups,
+        'groups': [{**group, 'label': words.reword(model, group['label'])} for group in groups],
         'list': {
             'columns': [c for c in getattr(schema_cls, 'list_display', all_names) if c in fields],
             'sort': [s for s in getattr(schema_cls, 'list_sort', []) if s['field'] in fields],
@@ -690,7 +705,7 @@ def build_schema(model, user, mode=None):
         'related_lists': related_lists(model, user),
         # Where the related lists sit among the groups: after the group with this label
         # (the statement of a customer leads with its bills, not its phone numbers).
-        'related_lists_after': _related_lists_after(schema_cls, groups),
+        'related_lists_after': words.reword(model, _related_lists_after(schema_cls, groups)),
         # Computed chips shown beside the state in the record's header (the countdown on a job).
         'header_fields': [name for name in getattr(schema_cls, 'header_fields', []) or [] if name in fields],
         # Up to four figures under the title, scoped to the record (values ride on the record).

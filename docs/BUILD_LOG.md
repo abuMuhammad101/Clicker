@@ -2205,3 +2205,11 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 - Tests: 10 new in `foundation/test_packs.py` (each proves a denial); backend 349 OK, `tsc -b` clean, vitest green. Seen in the browser: setup page, its errors, choose Jobs and projects → lands on Jobs, water gone from the sidebar.
 - Not yet: the sidebar still says "Clearing agency" and "Jobs": the customer's own words are part 2.
 - **Next single action:** part 2, the customer's own words: record and stage names and on/off parts stored as settings and merged into the schema.
+
+## 2026-12-18 | cloud container | Packs, part 2: the company's own words
+
+**Done.** `Workspace.words` holds the company's words: what one piece of work is called (from the pack's noun list), renamed steps, and parts switched off. `foundation/words.py` applies them, server side, everywhere a label is born: registry, schema, workflow buttons and sentences, list views, summaries (labels and help), recents and refusals. A switched-off model is not exposed (404, off the sidebar). Setup is now two steps: name and pack, then "Put it in your words" with a live preview. `PATCH /api/workspace/` changes the words later (top role only, audited). 16 pack tests; 355 backend tests pass; tsc and vitest clean; checked in the browser (Project noun, containers off: sidebar reads Operations / Projects, no Containers).
+
+**Half-finished.** No settings screen for the PATCH yet (the API exists). A module view that only makes sense with a switched-off part (Jobs "Demurrage at risk") still shows; views should be able to name the model they depend on.
+
+**Next single action.** Part 3: the spreadsheet importer (match columns, dry run, row-by-row checks, audited as imported).

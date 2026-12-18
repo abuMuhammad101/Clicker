@@ -31,6 +31,12 @@ PACKS = {
         'home': 'clearance.job',
         'icon': 'briefcase',
         'available': True,
+        # What the company calls one piece of work: renames the home model everywhere.
+        'nouns': [['job', 'jobs'], ['project', 'projects'], ['work order', 'work orders'], ['case', 'cases']],
+        # The sidebar group the pack's own models sit in.
+        'group': 'Operations',
+        # Parts a company can switch off: the model and the question that decides it.
+        'optional': {'clearance.container': 'Do you track shipping containers and their free days?'},
     },
     'recurring': {
         'label': 'Recurring billing and collections',
@@ -40,6 +46,9 @@ PACKS = {
         'home': 'water.connection',
         'icon': 'repeat',
         'available': True,
+        'nouns': [['account', 'accounts'], ['member', 'members'], ['student', 'students'], ['subscriber', 'subscribers'], ['connection', 'connections']],
+        'group': 'Accounts',
+        'optional': {'water.recoverycase': 'Do you chase overdue accounts through recovery cases?'},
     },
     'trading': {
         'label': 'Trading and distribution',
@@ -65,7 +74,7 @@ PACKS = {
 # is chosen once, so this only matters in the minute after setup, and only for
 # the other workers of a multi-process server (the one that saved it is cleared).
 _TTL_SECONDS = 30
-_cache = {'at': 0.0, 'value': None, 'loaded': False}
+_cache = {'at': 0.0, 'value': None, 'words': {}, 'loaded': False}
 
 
 def pack_for_journey(journey):
@@ -74,24 +83,38 @@ def pack_for_journey(journey):
 
 def forget():
     """Drop the cached choice; the next question reads the database again."""
-    _cache.update(at=0.0, value=None, loaded=False)
+    _cache.update(at=0.0, value=None, words={}, loaded=False)
+
+
+def _load():
+    now = time.monotonic()
+    if _cache['loaded'] and now - _cache['at'] < _TTL_SECONDS:
+        return
+    from .models import Workspace
+
+    try:
+        row = Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('pack', 'words').first()
+    except DatabaseError:
+        # Before the first migrate (and while the post-migrate seed runs on a fresh
+        # database) there is no table: nothing has been chosen.
+        _cache.update(value=None, words={}, loaded=False)
+        return
+    pack, words = row or (None, {})
+    _cache.update(at=now, value=pack or None, words=words or {}, loaded=True)
 
 
 def chosen_pack():
     """The pack the company chose (stored), or None. Never raises: no table yet means none."""
-    now = time.monotonic()
-    if _cache['loaded'] and now - _cache['at'] < _TTL_SECONDS:
-        return _cache['value']
-    from .models import Workspace
+    _load()
+    return _cache['value']
 
-    try:
-        row = Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('pack', flat=True).first()
-    except DatabaseError:
-        # Before the first migrate (and while the post-migrate seed runs on a fresh
-        # database) there is no table: nothing has been chosen.
-        return None
-    _cache.update(at=now, value=row or None, loaded=True)
-    return row or None
+
+def chosen_words():
+    """The company's own words and switched-off parts (see foundation.words); {} when none."""
+    if settings.CLICKER_JOURNEY:
+        return {}
+    _load()
+    return _cache['words']
 
 
 def running_journey():

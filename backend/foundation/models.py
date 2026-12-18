@@ -161,6 +161,8 @@ class Workspace(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=SINGLETON, editable=False)
     name = models.CharField(max_length=150)
     pack = models.CharField(max_length=24)
+    # The company's own words and switched-off parts: see foundation.words.
+    words = models.JSONField(default=dict, blank=True)
     chosen_at = models.DateTimeField(default=timezone.now, editable=False)
     chosen_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+', editable=False

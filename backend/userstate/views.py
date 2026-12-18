@@ -1,3 +1,4 @@
+from foundation import words
 import json
 import re
 
@@ -46,7 +47,7 @@ class RecentsView(APIView):
                 'app_label': model._meta.app_label,
                 'app': _sentence_case(app_config.verbose_name),
                 'model': model._meta.model_name,
-                'model_label': _sentence_case(model._meta.verbose_name),
+                'model_label': _sentence_case(words.singular(model)),
                 'id': obj.pk,
                 'display': display_label(obj),
                 'viewed_at': view.viewed_at,

@@ -9,6 +9,12 @@ export interface PackOption {
   fits: string[]
   icon: string
   available: boolean
+  /** What one piece of work can be called (the first is the pack's own word). */
+  nouns: string[]
+  /** Parts a company can switch off, with the question that decides each. */
+  optional: { model: string; question: string }[]
+  /** The home record's steps, to rename. */
+  steps: { value: string; label: string }[]
 }
 
 /** The company this database belongs to, and whether it still needs setting up. */
@@ -21,6 +27,7 @@ export interface Workspace {
   fixed: boolean
   needs_setup: boolean
   can_set_up: boolean
+  words: Record<string, unknown>
   packs: PackOption[]
 }
 

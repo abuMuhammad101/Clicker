@@ -109,3 +109,65 @@ class PackSetupTests(TestCase):
     def test_signed_out_is_401(self):
         self.assertEqual(APIClient().get('/api/workspace/').status_code, 401)
         self.assertEqual(APIClient().post('/api/workspace/', {}, format='json').status_code, 401)
+
+
+class OwnWordsTests(TestCase):
+    """The company's own words reach every name a person reads; only the pack's options are accepted."""
+
+    def setUp(self):
+        forget()
+        self.addCleanup(forget)
+        self.addCleanup(seed_roles)
+        self.manager, self.client_ = client_for('manager', MANAGER)
+
+    def setup(self, **extra):
+        return self.client_.post('/api/workspace/', {'name': 'Harbour Gate', 'pack': 'jobs', **extra}, format='json')
+
+    def test_the_chosen_noun_renames_the_model_everywhere(self):
+        self.assertEqual(self.setup(noun='project').status_code, 201)
+        registry = self.client_.get('/api/registry/').json()['apps']
+        clearance = next(app for app in registry if app['app_label'] == 'clearance')
+        self.assertEqual(clearance['label'], 'Operations')
+        job = next(m for m in clearance['models'] if m['model'] == 'job')
+        self.assertEqual((job['label'], job['label_singular']), ('Projects', 'Project'))
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertEqual((schema['verbose_name'], schema['verbose_name_plural']), ('project', 'projects'))
+        labels = [t['label'] for t in schema['workflow']['transitions']]
+        self.assertIn('Close project', labels)
+        self.assertNotIn('Close job', labels)
+        self.assertIn('Open projects', [s['label'] for s in schema['list']['summaries']])
+        views = [v['label'] for v in self.client_.get('/api/views/clearance/job/').json()['views']]
+        self.assertIn('Projects by stage', views)
+
+    def test_steps_can_be_renamed_and_read_back_everywhere(self):
+        self.setup()
+        response = self.client_.patch('/api/workspace/', {'states': {'booked': 'Received'}}, format='json')
+        self.assertEqual(response.status_code, 200)
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertIn('Received', [s['label'] for s in schema['workflow']['states']])
+        self.assertIn('Received', [c['label'] for c in schema['fields']['state']['choices']])
+        self.assertTrue(AuditEntry.objects.filter(summary='Changed the company’s words').exists())
+
+    def test_a_part_switched_off_is_not_here(self):
+        self.setup(off=['clearance.container'])
+        self.assertEqual(self.client_.get('/api/schema/clearance/container/').status_code, 404)
+        self.assertEqual(self.client_.get('/api/schema/clearance/job/').status_code, 200)
+        self.client_.patch('/api/workspace/', {'off': []}, format='json')
+        self.assertEqual(self.client_.get('/api/schema/clearance/container/').status_code, 200)
+
+    def test_only_the_packs_own_options_are_accepted(self):
+        self.assertIn('noun', self.setup(noun='widget').json())
+        self.assertIn('off', self.setup(off=['clearance.job']).json())
+        self.assertFalse(Workspace.objects.exists())
+        self.setup()
+        self.assertIn('states', self.client_.patch('/api/workspace/', {'states': {'nope': 'X'}}, format='json').json())
+        self.assertIn('states', self.client_.patch('/api/workspace/', {'states': {'booked': ''}}, format='json').json())
+        self.assertIn('pack', self.client_.patch('/api/workspace/', {'pack': 'recurring'}, format='json').json())
+
+    def test_someone_without_a_top_role_cannot_change_the_words(self):
+        self.setup()
+        _, clerk = client_for('clerk', CLERK)
+        self.assertEqual(clerk.patch('/api/workspace/', {'noun': 'case'}, format='json').status_code, 403)
+
+    def test_words_cannot_be_changed_before_setup(self):
+        self.assertEqual(self.client_.patch('/api/workspace/', {'noun': 'case'}, format='json').status_code, 409)
