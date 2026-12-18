@@ -332,3 +332,42 @@
     grid-row: 3;
   }
 }
+
+/* ---------- Line layout: a record being edited ---------- */
+.workflow-dock--line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-sm);
+}
+
+.workflow-dock--line p {
+  margin: 0;
+}
+
+.workflow-dock__line-state {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+
+.workflow-dock--danger .workflow-dock__line-state {
+  color: var(--danger);
+}
+
+.workflow-dock__line-sub,
+.workflow-dock__line-note {
+  color: var(--text-muted);
+}
+
+.workflow-dock__line-sub::after {
+  content: '·';
+  margin-left: var(--space-4);
+}
+
+.workflow-dock__line-sub:last-child::after {
+  content: none;
+}

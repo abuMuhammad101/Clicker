@@ -2188,3 +2188,8 @@ Hassan's brief: the product looked overloaded with no visual hierarchy or access
 - Hierarchy is unchanged: the stage is the semibold first read, the sentence is secondary and wraps to as many lines as it needs (three at 1024), the one primary button is the only filled thing in the row. The full-width rule I added earlier for the new-record card is gone; it spans the sheet like the header's rule.
 - tsc clean, 59 frontend tests pass (one new). Checked at 1440 (bill, job, new bill, open), 1280 dark, 1024, and the bill's peek in edit.
 - **Next single action:** Hassan looks at New bill and a bill in edit and says whether the row reads right.
+
+**Addendum, same branch: editing a record gets a quiet line, not the card** (Hassan agreed: moving a record along is done from reading it, not from editing it).
+- `WorkflowDock` takes `layout="line"`: the stage, its place on the path and what the next step means for this record ("Once posted, it can't be edited…"), one line of text, no buttons, no rail, no chevron. A locked record's reason replaces the note. The form passes `line` for an existing record and `row` for a new one, so New keeps the full card (where it starts, what comes next); the step is taken from the read view's header and dock, unchanged.
+- tsc clean, 60 frontend tests pass (one new). Checked at 1440 (edit, new) and 1280 dark.
+- **Next single action:** Hassan looks at a bill in Edit and says whether the line is enough.

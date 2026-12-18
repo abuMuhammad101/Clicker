@@ -775,7 +775,8 @@ function EditableForm({
       {record && <RecordSummaries summaries={record.summaries} />}
 
       {workflow && !(tabbed && record) && (
-        // A new record, or one being edited: the same card as the record's dock, under the header.
+        // A new record gets the whole card (where it starts, what comes next). A record being edited gets one quiet
+        // line, no buttons: the step is taken from reading the record, not from editing it.
         <div className="form-workflow">
           <WorkflowDock
             workflow={workflow}
@@ -785,7 +786,7 @@ function EditableForm({
             storageKey={dockKey}
             running={running}
             dirty={isDirty}
-            layout="row"
+            layout={record ? 'line' : 'row'}
             onRun={askToRun}
           />
         </div>

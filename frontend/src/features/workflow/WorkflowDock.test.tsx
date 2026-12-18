@@ -90,4 +90,21 @@ describe('WorkflowDock', () => {
     expect(buttons(html)).toContain('Request approval')
     expect(html).toContain('Ready to request approval.')
   })
+
+  it('the line layout (editing) names the stage and what the next step means, with no buttons', () => {
+    const html = renderToStaticMarkup(
+      <WorkflowDock
+        workflow={workflow}
+        state="draft"
+        status={status({ available: ['request'] })}
+        verboseName="adjustment"
+        storageKey="workflow-dock.test"
+        layout="line"
+      />,
+    )
+    expect(html).not.toContain('<button')
+    expect(html).toContain('Draft')
+    expect(html).toContain('Step 1 of 3')
+    expect(html).toContain('This goes to a Manager.')
+  })
 })
