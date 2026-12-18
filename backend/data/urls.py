@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .importer import ModelImportView
 from .views import (
     ModelAggregateView,
     ModelBulkActionView,
@@ -13,6 +14,7 @@ from .views import (
 urlpatterns = [
     path('<str:app_label>/<str:model_name>/', ModelRecordListView.as_view(), name='model-records'),
     path('<str:app_label>/<str:model_name>/search/', ModelSearchView.as_view(), name='model-search'),
+    path('<str:app_label>/<str:model_name>/import/', ModelImportView.as_view(), name='model-import'),
     path('<str:app_label>/<str:model_name>/aggregate/', ModelAggregateView.as_view(), name='model-aggregate'),
     path('<str:app_label>/<str:model_name>/bulk/<str:key>/', ModelBulkActionView.as_view(), name='model-bulk'),
     path(

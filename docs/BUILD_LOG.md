@@ -2213,3 +2213,11 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 **Half-finished.** No settings screen for the PATCH yet (the API exists). A module view that only makes sense with a switched-off part (Jobs "Demurrage at risk") still shows; views should be able to name the model they depend on.
 
 **Next single action.** Part 3: the spreadsheet importer (match columns, dry run, row-by-row checks, audited as imported).
+
+## 2026-12-18 | cloud container | Packs, part 3: spreadsheet import
+
+**Done.** `POST /api/data/<app>/<model>/import/` (data/importer.py), one endpoint for every model. The browser reads the CSV (features/import/csv.ts: quotes, line breaks in cells, `;` and tab sheets); the server proposes the column match (name, label, a few cross-business aliases, word overlap), converts cells by field type (Rs and commas, several date formats, yes/no, choice by value or label, pickers by display name within what the user can see), and checks each row with the same serializer a create uses. Dry run writes nothing; a commit is one transaction, all or nothing unless "import the ones that pass", each record audited "Imported from <file>, row N". A row may name a record an earlier row of the same sheet adds (a person under a company in the same file). Only the create allowlist is importable. An Import button sits beside New on every list the user may add to. 11 import tests; 366 backend tests pass; tsc and vitest clean; checked in the browser with `gtm/sample-sheets/contacts-messy.csv`.
+
+**Half-finished.** CSV only (Excel files must be saved as CSV). Missing linked records (a client that doesn't exist yet) are reported, not created.
+
+**Next single action.** Part 4: invitations, set password, forgot password.
