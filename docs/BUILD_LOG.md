@@ -2237,3 +2237,11 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 **Half-finished.** Record search fans out to up to 10 list endpoints per keystroke pause; one cross-model search endpoint would be cheaper when data grows.
 
 **Next single action.** Part 6: plain-language questions.
+
+## 2026-12-18 | cloud container | Packs, part 6: plain-language questions
+
+**Done.** `POST /api/ask/` (data/ask.py) reads a question into the list query grammar (model, filters, count or sum) and runs it exactly as the list does: `scoped_queryset`, filters checked against readable fields, archived left out. It knows the company's own words (record and step names), "open", yes/no fields, amounts with k/lakh/crore/million, date presets and "older than N days", a linked record by name ("for Bolan") and a listed text value ("in Quetta"). Every answer shows how it was read (chips) and links to the list with those filters, so it can be checked by eye. Rule-based and on this server: no question or record goes to an outside service. In the command bar, a question offers "Ask"; the answer appears in place. 7 ask tests; 388 backend tests pass; checked in the browser.
+
+**Half-finished.** No language model yet: `interpret()` is the seam where one (a free tier, or Claude) can turn freer questions into the same query, which keeps the permission story intact because the model never sees records. Questions it can't read get a sentence on how to ask.
+
+**Next single action.** Hassan judges PR 7 in the browser (setup, import, invite, Ctrl K); then merge into redesign/mercury and decide the email provider for invites in production.
