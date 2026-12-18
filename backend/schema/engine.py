@@ -276,6 +276,8 @@ def build_registry(user):
                 # False for a model that is reached through the records that point at it
                 # (a bill's lines, a payment's allocations), not from the sidebar.
                 'nav': bool(getattr(getattr(model, 'Schema', None), 'nav', True)),
+                # Whether this user may add one: the command bar offers "New <thing>" only then.
+                'can_create': can(user, model, 'add'),
             }
             for model in app_config.get_models()
             if is_exposed(model) and can(user, model, 'view')

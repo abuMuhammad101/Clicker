@@ -2229,3 +2229,11 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 **Half-finished.** Production needs an email provider (EMAIL_HOST etc. and CLICKER_APP_URL on Render); until then links only reach the server log. The sign-in panel's copy ("Run every job…") is still the Jobs pack's.
 
 **Next single action.** Part 5: Ctrl K command bar and "Waiting for you".
+
+## 2026-12-18 | cloud container | Packs, part 5: command bar and "Waiting for you"
+
+**Done.** `GET /api/waiting/` (userstate/waiting.py) lists, across every module, the records whose next step forward is this user's: in a state the step starts from, granted, its `when` applies, not barred to its maker (`not_by`), from `scoped_queryset`. Exits (Cancel, Reject: targets off the path) are never a to-do. Home shows it under the greeting; nothing draws when nothing waits. Ctrl K / ⌘K (and Search at the top of the sidebar) opens the command bar: waiting steps, records found through each model's own search endpoint, Go to, and New <thing> for models the user may add (`can_create` now in the registry). 6 waiting tests; 381 backend tests pass; checked in the browser.
+
+**Half-finished.** Record search fans out to up to 10 list endpoints per keystroke pause; one cross-model search endpoint would be cheaper when data grows.
+
+**Next single action.** Part 6: plain-language questions.

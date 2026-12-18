@@ -1,0 +1,69 @@
+.command-bar {
+  max-width: 640px;
+}
+.command-bar__list {
+  max-height: min(460px, 60vh);
+}
+.command-bar__icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  flex: none;
+}
+.command-bar__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-bar__hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.command-bar__enter {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  opacity: 0;
+}
+[data-selected='true'] .command-bar__enter {
+  opacity: 1;
+}
+.command-bar__count {
+  min-width: 24px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.command-bar__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.sidebar__search-key {
+  margin-left: auto;
+  font-family: inherit;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+button.sidebar__link {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}

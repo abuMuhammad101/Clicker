@@ -34,6 +34,7 @@ import { Sidebar } from './Sidebar'
 import { ModelIcon } from './ModelIcon'
 import { TopBar, type Crumb, type Stepper } from './TopBar'
 import { usePreference } from '@/lib/usePreference'
+import { CommandBar } from './CommandBar'
 import { findInRegistry, useRegistry, type RegistryApp } from './useRegistry'
 import './shell.css'
 
@@ -189,6 +190,7 @@ export function AppShell({ user }: { user: User }) {
         </main>
       </div>
       <PeekHost apps={apps} />
+      <CommandBar apps={apps} />
       <Toaster />
     </div>
   )
