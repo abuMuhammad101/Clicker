@@ -12,6 +12,7 @@ reader can't read is dropped, and `dropped` says how many parts were. The
 list endpoint enforces the same rules again on whatever is applied, so a view
 can never widen anyone's access.
 """
+from foundation import words
 import json
 
 from django.db import IntegrityError
@@ -94,7 +95,7 @@ class SavedViewListView(APIView):
             state, dropped = query.narrow_view(declared, fields)
             views.append({
                 'id': f'module:{declared["key"]}',
-                'label': declared['label'],
+                'label': words.reword(model, declared['label']),
                 'kind': 'module',
                 'owner': None,
                 'shared': True,

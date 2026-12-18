@@ -1,4 +1,5 @@
-import { ChevronDown, ChevronRight, Clock, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { COMMAND_SHORTCUT, openCommandBar } from './commandBar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BrandMark } from '@/components/BrandMark'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
@@ -72,6 +73,21 @@ export function Sidebar({
 
       <div className="sidebar__body">
         <ul className="sidebar__list">
+          <li>
+            {collapsed ? (
+              <Tooltip label={`Search (${COMMAND_SHORTCUT})`}>
+                <button type="button" className="sidebar__link" onClick={openCommandBar} aria-label="Search">
+                  <Search className="sidebar__icon" aria-hidden />
+                </button>
+              </Tooltip>
+            ) : (
+              <button type="button" className="sidebar__link" onClick={openCommandBar}>
+                <Search className="sidebar__icon" aria-hidden />
+                <span className="sidebar__label">Search</span>
+                <kbd className="sidebar__search-key">{COMMAND_SHORTCUT}</kbd>
+              </button>
+            )}
+          </li>
           <li>
             <NavLink to="/" label="Recent" active={pathname === '/'} collapsed={collapsed}>
               <Clock className="sidebar__icon" aria-hidden />

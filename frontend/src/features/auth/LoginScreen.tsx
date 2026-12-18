@@ -11,7 +11,9 @@ import '@/features/list-renderer/ListRenderer.css'
 import { apiGet, apiUrl } from '@/lib/api'
 import { useAuth } from './authContext'
 import { safeNext } from './redirects'
+import { ForgotForm, SetPasswordForm } from './PasswordForms'
 import { SignInForm } from './SignInForm'
+import { Link } from '@/lib/Link'
 import './auth.css'
 
 /** One way to sign in, as GET /api/auth/providers/ lists it. */
@@ -30,15 +32,16 @@ type ProvidersState =
  * is only "password"; a single sign-on provider added on the backend shows up
  * here as a button with no change to this screen.
  */
-export function LoginScreen() {
+export function LoginScreen({ mode = 'sign-in' }: { mode?: 'sign-in' | 'forgot' | 'set' }) {
   const { login } = useAuth()
   const next = safeNext(new URLSearchParams(window.location.search).get('next'))
   const [state, setState] = useState<ProvidersState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
+  const [title, setTitle] = useState(mode === 'forgot' ? 'Forgot your password?' : mode === 'set' ? 'Set your password' : 'Sign in to Clicker')
   useEffect(() => {
-    document.title = 'Sign in · Clicker'
-  }, [])
+    document.title = `${mode === 'sign-in' ? 'Sign in' : 'Password'} · Clicker`
+  }, [mode])
 
   useEffect(() => {
     let cancelled = false
@@ -66,7 +69,11 @@ export function LoginScreen() {
           <span className="login-brand__name">Clicker</span>
         </div>
         <div className="login-card">
-          <h1 className="login-card__title">Sign in to Clicker</h1>
+          <h1 className="login-card__title">{title}</h1>
+          {mode === 'forgot' && <ForgotForm />}
+          {mode === 'set' && <SetPasswordForm onTitle={setTitle} />}
+          {mode === 'sign-in' && (
+          <>
 
           {state.status === 'loading' && (
             <div className="login-card__loading" aria-busy="true">
@@ -86,6 +93,11 @@ export function LoginScreen() {
 
           {password && (
             <SignInForm
+              secondaryAction={
+                <Link to="/forgot-password" className="login-card__link">
+                  Forgot password?
+                </Link>
+              }
               submitLabel="Continue"
               onSubmit={async (username, password) => {
                 await login(username, password)
@@ -114,7 +126,9 @@ export function LoginScreen() {
             </div>
           )}
 
-          <p className="login-foot">Accounts are created by your administrator.</p>
+          <p className="login-foot">New here? Ask whoever runs your team in Clicker to invite you.</p>
+          </>
+          )}
         </div>
       </section>
       <LoginAside />

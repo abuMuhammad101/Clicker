@@ -146,3 +146,27 @@ class Sequence(models.Model):
 
     def __str__(self):
         return f'{self.key} = {self.last}'
+
+
+class Workspace(models.Model):
+    """
+    The company this database belongs to, as it set itself up: its name and the
+    pack it runs (see foundation.packs). One row, because one database is one
+    company. Chosen once, on the setup page, by someone who may run everything;
+    the choice is audited like any write and is not changed from the app.
+    """
+
+    SINGLETON = 1
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=SINGLETON, editable=False)
+    name = models.CharField(max_length=150)
+    pack = models.CharField(max_length=24)
+    # The company's own words and switched-off parts: see foundation.words.
+    words = models.JSONField(default=dict, blank=True)
+    chosen_at = models.DateTimeField(default=timezone.now, editable=False)
+    chosen_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+', editable=False
+    )
+
+    def __str__(self):
+        return f'{self.name} ({self.pack})'

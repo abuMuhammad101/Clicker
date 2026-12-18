@@ -319,6 +319,11 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Clicker <no-reply@localhost>')
+# Where the app's screens live, for links in emails (invitations, new passwords).
+CLICKER_APP_URL = env('CLICKER_APP_URL', default='http://localhost:5173')
+# A set-password link lasts three days.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 
 
 # Production

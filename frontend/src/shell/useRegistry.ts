@@ -11,6 +11,8 @@ export interface RegistryModel {
   icon?: string | null
   /** False: reached through the records that point at it, not listed in the sidebar. */
   nav?: boolean
+  /** Whether this user may add one. */
+  can_create?: boolean
 }
 
 export interface RegistryApp {

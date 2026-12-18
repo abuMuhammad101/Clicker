@@ -1,0 +1,119 @@
+.command-bar {
+  max-width: 640px;
+}
+.command-bar__list {
+  max-height: min(460px, 60vh);
+}
+.command-bar__icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  flex: none;
+}
+.command-bar__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-bar__hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.command-bar__enter {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  opacity: 0;
+}
+[data-selected='true'] .command-bar__enter {
+  opacity: 1;
+}
+.command-bar__count {
+  min-width: 24px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.command-bar__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.sidebar__search-key {
+  margin-left: auto;
+  font-family: inherit;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+button.sidebar__link {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.command-bar__answer {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: var(--space-2);
+}
+.command-bar__figure {
+  margin: 0;
+  font-size: var(--text-figure-sm, 24px);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.command-bar__muted {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.command-bar__chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.command-bar__chips li {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.command-bar__open {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.command-bar__open:hover {
+  text-decoration: underline;
+}

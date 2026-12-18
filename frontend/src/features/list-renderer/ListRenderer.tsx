@@ -24,7 +24,9 @@ import {
   Pencil,
   Plus,
   SearchX,
+  Upload,
 } from 'lucide-react'
+import { ImportDialog } from '@/features/import/ImportDialog'
 import { StatePanel } from '@/components/StatePanel'
 import { PersonMark } from '@/components/PersonMark'
 import { StatusChip } from '@/components/StatusChip'
@@ -523,6 +525,7 @@ function ListView({
     flat.retry()
     aggregate.retry()
   }
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     if (status === 'ready') onTotal?.(recordCount)
@@ -909,6 +912,26 @@ function ListView({
             {showArchived ? `${verbs.archived} ${plural}` : capitalize(plural)}
           </h1>
           <div className="list-head__actions">
+            {schema.actions.create && !showArchived && (
+              <>
+                <Button variant="outline" className="h-[var(--control-height)]" onClick={() => setImporting(true)}>
+                  <Upload className="size-4" aria-hidden />
+                  Import
+                </Button>
+                <ImportDialog
+                  open={importing}
+                  onOpenChange={setImporting}
+                  appLabel={appLabel}
+                  model={modelRef.model}
+                  singular={schema.verbose_name}
+                  plural={plural}
+                  onImported={(count) => {
+                    toast({ kind: 'success', message: `Imported ${count.toLocaleString()} ${count === 1 ? schema.verbose_name : plural}` })
+                    retry()
+                  }}
+                />
+              </>
+            )}
             {schema.actions.create && !showArchived && (
               <Button asChild className="h-[var(--control-height)]">
                 <RecordRef model={modelRef} id="new">
