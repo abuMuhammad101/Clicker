@@ -2221,3 +2221,11 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 **Half-finished.** CSV only (Excel files must be saved as CSV). Missing linked records (a client that doesn't exist yet) are reported, not created.
 
 **Next single action.** Part 4: invitations, set password, forgot password.
+
+## 2026-12-18 | cloud container | Packs, part 4: invitations and passwords
+
+**Done.** A team member added with an email gets an account at once (signed in with that email, no password, their role as their group) and an invitation email with a set-password link (`accounts/passwords.py`; Django's reset token: works once, dies on deactivation, 3 days). The Team list shows a computed "Sign-in" column: Invited, Can sign in, Deactivated, No account. Public `/forgot-password` and `/set-password` screens share the sign-in layout; asking for a link answers the same whether or not the email exists, and is throttled (5 an hour per address). Setting a password ends the person's other sessions. Sign-in accepts an email in any case. 9 invite tests; 375 backend tests pass; checked in the browser end to end.
+
+**Half-finished.** Production needs an email provider (EMAIL_HOST etc. and CLICKER_APP_URL on Render); until then links only reach the server log. The sign-in panel's copy ("Run every job…") is still the Jobs pack's.
+
+**Next single action.** Part 5: Ctrl K command bar and "Waiting for you".

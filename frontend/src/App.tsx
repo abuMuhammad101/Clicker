@@ -35,6 +35,10 @@ function App() {
     )
   }
 
+  // Password links work signed in or not: the link names whose password it is.
+  if (pathname === '/set-password') return <LoginScreen mode="set" />
+  if (pathname === '/forgot-password' && state.status !== 'authenticated') return <LoginScreen mode="forgot" />
+
   if (pathname === '/login') {
     if (state.status === 'authenticated') {
       return <Redirect to={safeNext(new URLSearchParams(search).get('next'))} />
