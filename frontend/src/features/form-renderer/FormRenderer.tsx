@@ -785,6 +785,7 @@ function EditableForm({
             storageKey={dockKey}
             running={running}
             dirty={isDirty}
+            layout="row"
             onRun={askToRun}
           />
         </div>

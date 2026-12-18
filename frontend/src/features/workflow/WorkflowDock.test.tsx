@@ -73,4 +73,21 @@ describe('WorkflowDock', () => {
     expect(html).toContain('Saved as a draft first.')
     expect(html).toContain('Then: Request approval. This goes to a Manager.')
   })
+
+  it('the row layout is the same card with the same words and buttons, in a frame that measures itself', () => {
+    const html = renderToStaticMarkup(
+      <WorkflowDock
+        workflow={workflow}
+        state="draft"
+        status={status({ available: ['request'] })}
+        verboseName="adjustment"
+        storageKey="workflow-dock.test"
+        layout="row"
+      />,
+    )
+    expect(html).toContain('workflow-dock-frame')
+    expect(html).toContain('workflow-dock--row')
+    expect(buttons(html)).toContain('Request approval')
+    expect(html).toContain('Ready to request approval.')
+  })
 })

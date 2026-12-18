@@ -2182,3 +2182,9 @@ Hassan's brief: the product looked overloaded with no visual hierarchy or access
 - No renderer learned a model or a container: `RecordView`'s `dock` and `bar` slots are unchanged, both now hold the card.
 - tsc clean, 58 frontend tests pass (one new: the dock on an unsaved record). Checked on a fresh clearance seed at 1440: new bill, bill in edit, bill peek, job peek.
 - **Next single action:** Hassan opens New bill and a bill's peek and says whether the card reads right above a form.
+
+**Addendum, same branch: the stage card as one row on the edit view** (Hassan: expand it to full width, buttons on the right, the description inline with the title).
+- `WorkflowDock` takes `layout="row"` (the new-record and edit form passes it). With 720px or more of the card's own width (a container query on a frame the dock draws for itself, so no page or drawer is named) the card is one line: ring, stage and "Step N of M · since today", a hairline, what happens next (the same sentences), the step buttons, the chevron; the rail runs full width beneath. Open, the path checklist still drops below the rail. Narrower (the drawer) it is the card as before.
+- Hierarchy is unchanged: the stage is the semibold first read, the sentence is secondary and wraps to as many lines as it needs (three at 1024), the one primary button is the only filled thing in the row. The full-width rule I added earlier for the new-record card is gone; it spans the sheet like the header's rule.
+- tsc clean, 59 frontend tests pass (one new). Checked at 1440 (bill, job, new bill, open), 1280 dark, 1024, and the bill's peek in edit.
+- **Next single action:** Hassan looks at New bill and a bill in edit and says whether the row reads right.

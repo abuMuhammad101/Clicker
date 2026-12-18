@@ -459,8 +459,3 @@
 .form-sheet:not(.form-sheet--view) > .form-body {
   max-width: var(--form-sheet-width);
 }
-
-/* The workflow card above a form being filled in stays as wide as the fields under it. */
-.form-sheet:not(.form-sheet--view) > .form-workflow {
-  max-width: calc(var(--form-sheet-width) - 2 * var(--form-pad-x, var(--space-8)));
-}
