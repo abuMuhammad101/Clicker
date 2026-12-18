@@ -34,6 +34,7 @@ export function WorkflowDock({
   running = null,
   dirty = false,
   primaryElsewhere = false,
+  layout = 'card',
   onRun,
 }: {
   workflow: WorkflowSchema
@@ -46,6 +47,14 @@ export function WorkflowDock({
   dirty?: boolean
   /** The container shows the leading step as a button of its own (the page's header): the dock keeps the rest. */
   primaryElsewhere?: boolean
+  /**
+   * `row`: with room (the card's own width, not the screen's) the card is one line: the stage and its place on
+   * the path, what happens next beside it, the buttons at the right, the rail under all of it. Without room it
+   * is the card. The card measures itself; it is never told where it is.
+   * `line`: a record being edited. The stage and its place on the path in one quiet line, with what the next
+   * step means for this record, and no buttons: moving a record along is done from reading it, not editing it.
+   */
+  layout?: 'card' | 'row' | 'line'
   onRun?: (transition: WorkflowTransition) => void
 }) {
   const { value: open, set: setOpen } = usePreference<boolean>(storageKey, false)
@@ -82,6 +91,17 @@ export function WorkflowDock({
     .filter(Boolean)
     .join(' · ')
 
+  if (layout === 'line') {
+    const note = status?.locked_reason ?? primary?.hint ?? null
+    return (
+      <section className={cn('workflow-dock workflow-dock--line', exited && `workflow-dock--${here.tone}`)} aria-label="Workflow">
+        <p className="workflow-dock__line-state">{here.label}</p>
+        <p className="workflow-dock__line-sub">{sub}</p>
+        {note && <p className="workflow-dock__line-note">{note}</p>}
+      </section>
+    )
+  }
+
   const actions =
     status && !dirty && available.length > 0 ? (
       <div className="workflow-dock__actions">
@@ -110,9 +130,14 @@ export function WorkflowDock({
       </div>
     ) : null
 
-  return (
+  const card = (
     <section
-      className={cn('workflow-dock', open && 'workflow-dock--open', exited && `workflow-dock--${here.tone}`)}
+      className={cn(
+        'workflow-dock',
+        layout === 'row' && 'workflow-dock--row',
+        open && 'workflow-dock--open',
+        exited && `workflow-dock--${here.tone}`,
+      )}
       aria-label="Workflow"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) setOpen(false)
@@ -197,4 +222,5 @@ export function WorkflowDock({
       {actions}
     </section>
   )
+  return layout === 'row' ? <div className="workflow-dock-frame">{card}</div> : card
 }
