@@ -1,0 +1,313 @@
+/* ---------- Board: a grouped list as columns of cards ----------
+   Columns are sunken lanes with no border; cards are paper on them with a hairline. No shadows at rest (cards
+   don't float); the one being carried is the browser's own drag image. The board scrolls sideways, each column
+   scrolls down inside itself, and a folded or empty stage keeps its place on the path as a slim lane. */
+.list-board {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.board-column {
+  display: flex;
+  flex: 1 0 var(--board-column-width);
+  flex-direction: column;
+  max-width: 360px;
+  min-height: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  transition:
+    opacity var(--duration-instant) var(--ease),
+    background-color var(--duration-instant) var(--ease);
+}
+
+.board-column__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--row-height);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.board-column__head:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* The tone's class sets the dot's colour; this is only what a neutral one falls back to. */
+:where(.board-column__glyph) {
+  --chip-dot: var(--text-muted);
+}
+
+.board-column__glyph {
+  display: inline-flex;
+  flex: none;
+}
+
+.board-column__name {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-column__count,
+.board-column__sum {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.board-column__sum {
+  margin-left: auto;
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}
+
+.board-column__cards {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  overflow-y: auto;
+}
+
+/* Folded, or nothing in it: the name runs down the lane, the count stays upright. */
+.board-column--slim {
+  flex: 0 0 var(--row-height);
+}
+
+.board-column--slim .board-column__head {
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: auto;
+  padding: var(--space-5) 0;
+}
+
+.board-column--slim .board-column__head:hover:not(:disabled) {
+  background: var(--border-subtle);
+}
+
+.board-column--slim .board-column__name {
+  order: 1;
+  writing-mode: vertical-rl;
+}
+
+.board-column--slim .board-column__sum {
+  display: none;
+}
+
+.board-column--empty .board-column__name {
+  font-weight: var(--weight-normal);
+  color: var(--text-muted);
+}
+
+/* While a card is held, the columns it may go to come forward and the others step back. */
+.board-column--open {
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.board-column--over {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.board-column--shut {
+  opacity: 0.5;
+}
+
+.board-column__more {
+  flex: none;
+  height: var(--control-height-sm);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}
+
+.board-column__more:hover {
+  background: var(--border-subtle);
+  color: var(--text);
+}
+
+.board-column__more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.board-column__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-5);
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.board-column__error p {
+  margin: 0;
+}
+
+.board-column__error svg {
+  width: 18px;
+  height: 18px;
+  color: var(--danger);
+}
+
+.board-column__error .board-column__more {
+  padding: 0 var(--space-5);
+}
+
+/* ---------- Card ---------- */
+.board-card {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color var(--duration-instant) var(--ease);
+}
+
+.board-card[data-movable] {
+  cursor: grab;
+}
+
+.board-card:hover {
+  border-color: var(--border-control);
+}
+
+.board-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.board-card--open,
+.board-card--open:hover {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+}
+
+.board-card--dragged {
+  opacity: 0.45;
+}
+
+.board-card--loading {
+  gap: var(--space-4);
+}
+
+.board-card--loading:hover {
+  border-color: var(--border-subtle);
+}
+
+.board-card__top {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+
+.board-card__id {
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.board-card__person {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.board-card__person .person-mark {
+  margin: 0;
+}
+
+.board-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.board-card__subtitle {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.board-card__date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.board-card__date svg {
+  width: 13px;
+  height: 13px;
+  color: var(--text-muted);
+}
+
+.board-card__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.board-card__amount {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* A phone shows one column and the edge of the next, and stops on each. */
+@media (max-width: 720px) {
+  .list-board {
+    scroll-snap-type: x proximity;
+  }
+
+  .board-column:not(.board-column--slim) {
+    flex-basis: 82vw;
+    scroll-snap-align: start;
+  }
+}

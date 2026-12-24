@@ -87,7 +87,7 @@ describe('WorkflowBar', () => {
   it('tells a new record where it starts and what comes after, before it is saved', () => {
     const html = renderToStaticMarkup(<WorkflowBar workflow={workflow([REQUEST])} state="draft" verboseName="adjustment" />)
     expect(buttons(html)).toEqual([])
-    expect(html).toContain('Saved as a draft first.')
+    expect(html).toContain('Starts as Draft.')
     expect(html).toContain('Then: Request approval. This goes to a Manager for approval.')
   })
 })

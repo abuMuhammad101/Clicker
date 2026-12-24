@@ -141,3 +141,18 @@ button.summary-strip__item:focus-visible {
   margin-left: var(--space-2);
   color: var(--text-disabled);
 }
+
+/* On a phone, two by two: four figures stacked would push the work off the first screen. */
+@media (max-width: 720px) {
+  .summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-strip__item {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .summary-strip__value {
+    font-size: var(--text-figure-sm);
+  }
+}

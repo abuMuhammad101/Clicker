@@ -112,3 +112,22 @@
 .status-chip {
   letter-spacing: 0.005em;
 }
+
+/* Along a pipeline the glyph is a ring that fills with the path, so a column of stages reads as distance
+   travelled before any label is read. The label still names the stage: the ring is never the only sign. */
+.status-chip__ring {
+  position: relative;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--chip-dot);
+  border-radius: var(--radius-full);
+}
+
+.status-chip__ring::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: var(--radius-full);
+  background: conic-gradient(var(--chip-dot) calc(var(--p) * 1%), transparent 0);
+}
