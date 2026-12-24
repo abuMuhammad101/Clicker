@@ -63,7 +63,11 @@ def build_words(pack_key, data, current=None):
         'models': dict((current or {}).get('models') or {}),
         'states': dict((current or {}).get('states') or {}),
         'off': list((current or {}).get('off') or []),
+        'fields': {home: dict((spec.get('neutral') or {}).get('fields') or {})},
+        'look': {home: dict((current or {}).get('look', {}).get(home) or {})},
     }
+    if (spec.get('neutral') or {}).get('icon'):
+        words['look'][home]['icon'] = spec['neutral']['icon']
     errors = {}
     if 'noun' in data:
         nouns = {singular: plural for singular, plural in spec['nouns']}
@@ -72,6 +76,8 @@ def build_words(pack_key, data, current=None):
             errors['noun'] = [f'Choose one of: {", ".join(nouns)}.']
         else:
             words['models'][home] = {'singular': noun, 'plural': nouns[noun]}
+            if noun in (spec.get('prefixes') or {}):
+                words['look'][home]['prefix'] = spec['prefixes'][noun]
     if 'off' in data:
         off = data.get('off') or []
         if not isinstance(off, list) or any(item not in spec['optional'] for item in off):

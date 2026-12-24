@@ -37,6 +37,13 @@ PACKS = {
         'group': 'Operations',
         # Parts a company can switch off: the model and the question that decides it.
         'optional': {'clearance.container': 'Do you track shipping containers and their free days?'},
+        # Words that make a pack born in a clearing agency read right for any business.
+        'neutral': {
+            'fields': {'goods': 'Description', 'assigned_to': 'Assigned to'},
+            'icon': 'briefcase',
+        },
+        # Each noun's document-number prefix: PRJ-2026-0001 for a project.
+        'prefixes': {'job': 'JOB', 'project': 'PRJ', 'work order': 'WO', 'case': 'CASE'},
     },
     'recurring': {
         'label': 'Recurring billing and collections',
