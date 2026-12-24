@@ -2270,7 +2270,7 @@ Hassan's "command center" is Mercury's Command: a chat that helps with the day's
 - **Third law:** rows through `scoped_queryset`, writes through the same allowlist, serializer, workflow and audit as the API (`data/writes.py`, taken out of the views so there is one path). Effects on records a person can't open are counted, never named. Conversations are private to their owner. Read-only while viewing as a role.
 - **Screens** (`frontend/src/features/command/`): Command in the sidebar, `/command` and `/command/<id>`, and the same conversation in a panel beside any page (Ctrl J), which knows the open record, so "set the vessel to…" needs no name. The page behind updates at once. Ctrl K hands any sentence to it. This replaces `/api/ask/` from part 6.
 - **Renderer change, said plainly:** `FormRenderer` now takes in a change to its own record made elsewhere on the screen (it already listened, but only for linked names). Unsaved edits are kept.
-- 36 command tests, each permission rule with a denial; 417 backend tests; 72 frontend tests; `tsc -b` clean.
+- 36 command tests, each permission rule with a denial; 420 backend tests; 72 frontend tests; `tsc -b` clean.
 
 **Half-finished / known limits.**
 - Undo covers field changes and new records that can be archived. A workflow step has no undo: the workflow's own way back applies.
