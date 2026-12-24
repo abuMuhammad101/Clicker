@@ -580,7 +580,11 @@ def _record_summary_labels(model, fields):
         if query._filter_problems(spec.get('filter', []), fields, ''):
             continue
         field_type = 'integer' if spec['aggregate'] == 'count' else fields[spec['field']]['type']
-        labels.append({'key': str(index), 'label': words.reword(model, spec['label']), 'type': field_type})
+        label = {'key': str(index), 'label': words.reword(model, spec['label']), 'type': field_type}
+        # The figure is this field, unfiltered: a record that leads with it need not list it again.
+        if spec.get('field') is not None and not spec.get('filter'):
+            label['field'] = spec['field']
+        labels.append(label)
     return labels
 
 

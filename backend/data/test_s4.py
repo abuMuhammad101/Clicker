@@ -312,6 +312,20 @@ class SavedViewTests(S4TestCase):
         self.assertEqual(mine['state']['filters'], ['is_customer:is:true'])
         self.assertEqual(mine['state']['density'], 'compact')
 
+    def test_a_board_is_kept_with_its_grouping_and_never_without_one(self):
+        for state, kept in (
+            ({'group_by': 'type', 'layout': 'board'}, 'board'),
+            ({'group_by': 'type', 'layout': 'gallery'}, None),
+            ({'group_by': None, 'layout': 'board'}, None),
+            # Not a field this list may be grouped by: the grouping goes, and the board with it.
+            ({'group_by': 'credit_limit', 'layout': 'board'}, None),
+        ):
+            with self.subTest(state=state):
+                response = self.manager_client.post(self.VIEWS, {'label': str(state)[:60], 'state': state}, format='json')
+                self.assertEqual(response.status_code, 201, response.content)
+                listed = {v['id']: v for v in self.manager_client.get(self.VIEWS).json()['views']}
+                self.assertEqual(listed[response.json()['id']]['state'].get('layout'), kept)
+
     def test_a_clerk_applying_a_managers_view_gets_only_what_a_clerk_may_read(self):
         Contact.objects.create(name='Acme', type='company', credit_limit=Decimal('900000'))
         Contact.objects.create(name='Beta', type='company', credit_limit=Decimal('10'))
