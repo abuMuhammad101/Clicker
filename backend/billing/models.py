@@ -137,6 +137,8 @@ class Bill(ClickerModel):
     class Schema:
         icon = 'receipt'
         display_field = 'label'
+        # What people call a bill when they ask Command for one.
+        also_called = ['invoice', 'invoices']
         archive_field = None
         field_types = {'amount_total': 'currency', 'amount_paid': 'currency', 'amount_adjusted': 'currency'}
         domains = {'customer': {'is_customer': True}}
