@@ -98,6 +98,9 @@ def build_words(pack_key, data, current=None):
             errors['states'] = [f'Rename only this pack’s steps, each in {STATE_LABEL_MAX} characters or fewer.']
         else:
             words['states'][home] = {key: label.strip() for key, label in states.items()}
+    neutral_roles = spec.get('neutral_roles') or {}
+    if neutral_roles.get('when_off') in words['off']:
+        words['roles'] = dict(neutral_roles['names'])
     return words, errors
 
 
@@ -155,6 +158,7 @@ def _preview(key, spec):
         'group': spec.get('group'),
         'roles': list(journey.get('roles', [])),
         'top_role': journey.get('top_role'),
+        'neutral_roles': spec.get('neutral_roles'),
     }
 
 

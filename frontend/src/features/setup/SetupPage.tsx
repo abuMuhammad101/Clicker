@@ -136,7 +136,17 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
         `Naming the workspace ${company}`,
         `Adding ${[capital(many ?? pack.label), ...(pack.parts ?? []).filter((p) => !p.home && !off.includes(p.model)).map((p) => p.label)].join(', ')}`,
         ...(pack.steps.length ? [`Setting the ${pack.steps.length} steps a ${one} moves through`] : []),
-        ...(pack.roles?.length ? [`Creating roles: ${pack.roles.join(', ')}`] : []),
+        ...(pack.roles?.length
+          ? [
+              `Creating roles: ${pack.roles
+                .map((role) =>
+                  pack.neutral_roles && off.includes(pack.neutral_roles.when_off)
+                    ? (pack.neutral_roles.names[role] ?? role)
+                    : role,
+                )
+                .join(', ')}`,
+            ]
+          : []),
         ...(pack.top_role ? [`Making you the ${pack.top_role}`] : []),
       ]
     : []

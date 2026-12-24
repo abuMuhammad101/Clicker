@@ -72,6 +72,11 @@ def reword(model, text):
     return text
 
 
+def role_name(role):
+    """A role as this company calls it ('Field agent' → 'Field staff'). The role's key never changes."""
+    return (chosen_words().get('roles') or {}).get(role) or role
+
+
 def field_label(model, name, default):
     """A field's label in this company's words ('Goods' → 'Description'), else `default`."""
     return ((chosen_words().get('fields') or {}).get(_model_key(model)) or {}).get(name) or default

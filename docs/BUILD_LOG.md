@@ -2260,6 +2260,8 @@ Backend: each available pack in GET /api/workspace/ now also lists `plurals`, `p
 
 **Same day: the Jobs pack reads neutral.** A pack can declare neutral words (`PACKS[...]['neutral']`: field labels and the home icon) and a number prefix per noun (`prefixes`); setup stores them in `Workspace.words` (`fields`, `look`), so a company that chose the pack sees "Description" and "Assigned to", a briefcase, and PRJ-2026-0001 for projects. The demo machines (CLICKER_JOURNEY) are untouched: chosen words don't apply there. Two generic rules: a form group may declare `requires: ['app.model']` and is left out (with its optional fields) when that part is off (Job's consignment group needs containers); a module view whose filter can't apply here is not offered (Demurrage at risk with containers off). Records numbered before keep their old numbers.
 
+**Same day: role names.** A pack may declare `neutral_roles` ({when_off, names}). When the company switches that part off, `Workspace.words.roles` renames the roles a person reads (Documentation → Office, Field agent → Field staff) on the Team page, invites and View as; the Group names, grants and record rules keep the original keys. Containers on, or the demo machines: unchanged.
+
 ## 2026-12-24 | cloud container | Command: say what you need, see exactly what will change, confirm (branch `claude/project-thread-bodn8x`, on PR 7)
 
 Hassan's "command center" is Mercury's Command: a chat that helps with the day's work. Clicker's runs on its own engine, with no AI model and no running cost.

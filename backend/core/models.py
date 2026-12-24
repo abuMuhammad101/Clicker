@@ -506,8 +506,12 @@ class Staff(ClickerModel):
         """The roles that exist in this deployment (the running journey's), as choices."""
         from foundation.roles import active_roles
 
+        from foundation.words import role_name
+
         allowed = active_roles()
-        return [c for c in ROLE_CHOICES if allowed is None or c['value'] in allowed]
+        return [
+            {**c, 'label': role_name(c['value'])} for c in ROLE_CHOICES if allowed is None or c['value'] in allowed
+        ]
 
     def clean(self):
         if self.role and self.role not in {c['value'] for c in self.journey_roles()}:
