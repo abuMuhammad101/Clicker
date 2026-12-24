@@ -264,11 +264,11 @@ def run_import(request, model, schema):
     own = {name: lookup for name, lookup in lookups.items() if lookup.target is model}
     file_name = str(request.data.get('file_name') or 'a spreadsheet')[:120]
     ctx = actions.Context(user, client_ip(request))
-    from .views import _audited_fields, _server_owned, _unique_as_conflict
+    from .writes import audited_fields, server_owned, unique_as_conflict
 
     results = []
     created = 0
-    with _unique_as_conflict(), transaction.atomic():
+    with unique_as_conflict(), transaction.atomic():
         for number, row in enumerate(rows, start=2):  # row 1 is the header, as in the sheet
             if not any(cell.strip() for cell in row):
                 continue
@@ -292,12 +292,12 @@ def run_import(request, model, schema):
             if errors:
                 continue
             if commit:
-                obj = serializer.save(**_server_owned(user, model, creating=True), **numbering.assigned_values(model))
+                obj = serializer.save(**server_owned(user, model, creating=True), **numbering.assigned_values(model))
                 actions.after_save(obj, ctx, created=True)
                 obj.refresh_from_db()
                 record_change(
                     actor=user, ip_address=client_ip(request), obj=obj, action=AuditEntry.ACTION_CREATE,
-                    before=None, after=snapshot(obj, _audited_fields(model)),
+                    before=None, after=snapshot(obj, audited_fields(model)),
                     summary=f'Imported from {file_name}, row {number}',
                 )
                 created += 1

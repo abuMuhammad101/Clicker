@@ -5,6 +5,8 @@ per-record timeline reads (S-4/S-6), already narrowed to what the reader may
 see.
 """
 import json
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
@@ -12,6 +14,22 @@ from django.core.exceptions import FieldDoesNotExist
 from django.core.serializers.json import DjangoJSONEncoder
 
 from .models import AuditEntry
+
+
+# The entries written inside a `collecting()` block, in order, for code that needs to say what
+# an operation did, side effects included (Command's rehearsal). None: nobody is listening.
+_collected = ContextVar('clicker_collected_audit_entries', default=None)
+
+
+@contextmanager
+def collecting():
+    """Every audit entry this request writes inside the block, side effects included, as a list."""
+    entries = []
+    token = _collected.set(entries)
+    try:
+        yield entries
+    finally:
+        _collected.reset(token)
 
 
 def _json_safe(value):
@@ -68,7 +86,7 @@ def record_change(*, actor, ip_address, obj, action, before, after, summary=''):
             for name, value in after.items()
             if before.get(name) != value
         }
-    return AuditEntry.objects.create(
+    entry = AuditEntry.objects.create(
         actor=actor,
         actor_username=actor.get_username() if actor else '',
         ip_address=ip_address,
@@ -78,6 +96,10 @@ def record_change(*, actor, ip_address, obj, action, before, after, summary=''):
         changes=changes,
         summary=summary,
     )
+    listening = _collected.get()
+    if listening is not None:
+        listening.append(entry)
+    return entry
 
 
 def history_for(obj, readable_fields, labels_for=None):
