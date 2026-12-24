@@ -209,3 +209,10 @@
   font-weight: var(--weight-normal);
   color: var(--text-muted);
 }
+
+/* On a phone the tabs have the row to themselves; a view is still saved from the toolbar's Save view. */
+@media (max-width: 720px) {
+  .view-tabs__add {
+    display: none;
+  }
+}

@@ -161,6 +161,8 @@ export interface ListState {
   /** Null: the person's own column choice (their list preference). */
   columns: string[] | null
   density: 'compact' | 'default' | 'comfortable' | null
+  /** A grouped list as columns of cards; null is the table. Means nothing without a grouping. */
+  layout: 'board' | null
   q: string
   /** The saved view this state started from (`module:aging`, `12`), if any. */
   view: string | null
@@ -173,12 +175,13 @@ export const EMPTY_LIST_STATE: ListState = {
   collapsed: [],
   columns: null,
   density: null,
+  layout: null,
   q: '',
   view: null,
 }
 
 /** The query keys a list state owns in a URL; anything else is someone else's. */
-export const LIST_STATE_KEYS = ['filter', 'sort', 'group', 'collapsed', 'view', 'q'] as const
+export const LIST_STATE_KEYS = ['filter', 'sort', 'group', 'collapsed', 'layout', 'view', 'q'] as const
 
 export function listStateFromSearch(params: URLSearchParams): ListState {
   return {
@@ -187,6 +190,7 @@ export function listStateFromSearch(params: URLSearchParams): ListState {
     ordering: params.get('sort') ?? '',
     groupBy: params.get('group') || null,
     collapsed: (params.get('collapsed') ?? '').split(',').filter(Boolean),
+    layout: params.get('layout') === 'board' ? 'board' : null,
     q: params.get('q') ?? '',
     view: params.get('view') || null,
   }
@@ -199,6 +203,7 @@ export function listStateToSearch(state: ListState, into = new URLSearchParams()
   if (state.ordering) into.set('sort', state.ordering)
   if (state.groupBy) into.set('group', state.groupBy)
   if (state.groupBy && state.collapsed.length) into.set('collapsed', state.collapsed.join(','))
+  if (state.groupBy && state.layout) into.set('layout', state.layout)
   if (state.q) into.set('q', state.q)
   return into
 }
@@ -211,6 +216,7 @@ export interface ViewState {
   collapsed: string[]
   columns: string[] | null
   density: ListState['density']
+  layout?: ListState['layout']
 }
 
 export function toViewState(state: ListState): ViewState {
@@ -221,6 +227,7 @@ export function toViewState(state: ListState): ViewState {
     collapsed: state.groupBy ? state.collapsed : [],
     columns: state.columns,
     density: state.density,
+    layout: state.groupBy ? state.layout : null,
   }
 }
 
@@ -232,6 +239,7 @@ export function fromViewState(view: ViewState, id: string): ListState {
     collapsed: view.collapsed ?? [],
     columns: view.columns ?? null,
     density: view.density ?? null,
+    layout: view.layout ?? null,
     q: '',
     view: id,
   }
@@ -248,6 +256,7 @@ export function differsFromView(state: ListState, view: ViewState) {
     !same([...a.collapsed].sort(), [...(view.collapsed ?? [])].sort()) ||
     (a.columns !== null && !same(a.columns, view.columns ?? null)) ||
     (a.density !== null && !same(a.density, view.density ?? null)) ||
+    !same(a.layout, view.layout ?? null) ||
     state.q !== ''
   )
 }

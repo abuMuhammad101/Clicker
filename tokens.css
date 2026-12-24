@@ -215,6 +215,7 @@
 
   --column-min-width: 80px;
   --column-default-width: 180px;
+  --board-column-width: 228px; /* four open stages and the folded ones fit a 1440 screen */
 
   --row-border: var(--border-subtle);
   --row-hover: var(--surface-hover);
@@ -358,6 +359,20 @@
 }
 
 /* Movement goes; a short fade stays, so a state change still reads. */
+/* A small laptop (1280, 1366): the frame gives up its slack before the work does. */
+@media (max-width: 1439px) {
+  :root {
+    --sidebar-width: 224px;
+    --page-gutter: var(--space-8);
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --page-gutter: var(--space-6);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;

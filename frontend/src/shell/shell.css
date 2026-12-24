@@ -548,3 +548,73 @@
   opacity: 0.4;
   cursor: default;
 }
+
+/* ---------- On a phone ----------
+   The sidebar is a drawer over the page, opened from the top bar, so the page has the whole width. The bar keeps
+   the way back up and where you are; the account is its initial. */
+.sidebar-slot--drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 45;
+  width: min(300px, 84vw);
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    visibility 0s;
+}
+
+.sidebar-slot--drawer .sidebar {
+  width: 100%;
+}
+
+/* Out of the way, and out of reach of the keyboard, but only once it has slid off. */
+.sidebar-slot--closed {
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition-delay: 0s, var(--duration-slow);
+}
+
+.sidebar-scrim {
+  position: fixed;
+  inset: 0 -100vw 0 0;
+  background: var(--scrim);
+}
+
+.top-bar__menu {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  margin-left: calc(var(--space-3) * -1);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+}
+
+.top-bar__menu svg {
+  width: 20px;
+  height: 20px;
+}
+
+.top-bar__menu:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.top-bar__menu:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+@media (max-width: 720px) {
+  .top-bar {
+    gap: var(--space-4);
+  }
+
+  .user-menu__name {
+    display: none;
+  }
+
+  .breadcrumbs__item:not(:nth-last-child(-n + 2)) {
+    display: none;
+  }
+}

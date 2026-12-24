@@ -19,6 +19,8 @@ interface SidebarProps {
   /** App labels whose section is folded shut. Per user, kept on the server. */
   foldedSections: string[]
   onToggleSection: (appLabel: string) => void
+  /** On a phone the sidebar is a drawer over the page: whether it is open. Null where it has a place of its own. */
+  drawer?: 'open' | 'closed' | null
 }
 
 /**
@@ -40,14 +42,21 @@ export function Sidebar({
   onToggle,
   foldedSections,
   onToggleSection,
+  drawer = null,
 }: SidebarProps) {
   // The rail floats open over the page when the pointer rests on it (or focus
   // moves into it); the persisted choice (`collapsedChoice`) never changes.
-  const { open: floating, handlers } = useHoverIntent(collapsedChoice)
-  const collapsed = collapsedChoice && !floating
+  const { open: floating, handlers } = useHoverIntent(collapsedChoice && !drawer)
+  const collapsed = collapsedChoice && !floating && !drawer
   return (
     <TooltipProvider>
-    <div className={cn('sidebar-slot', collapsedChoice && 'sidebar-slot--collapsed')}>
+    <div
+      className={cn(
+        'sidebar-slot',
+        drawer ? `sidebar-slot--drawer sidebar-slot--${drawer}` : collapsedChoice && 'sidebar-slot--collapsed',
+      )}
+    >
+    {drawer === 'open' && <button type="button" className="sidebar-scrim" aria-label="Close menu" onClick={onToggle} />}
     <nav
       className={cn('sidebar', collapsed && 'sidebar--collapsed', floating && 'sidebar--floating')}
       aria-label="Modules"
@@ -64,10 +73,10 @@ export function Sidebar({
           type="button"
           className="sidebar__toggle"
           onClick={onToggle}
-          aria-label={collapsedChoice ? 'Pin sidebar open' : 'Collapse sidebar'}
-          aria-expanded={!collapsedChoice}
+          aria-label={drawer ? 'Close menu' : collapsedChoice ? 'Pin sidebar open' : 'Collapse sidebar'}
+          aria-expanded={drawer ? drawer === 'open' : !collapsedChoice}
         >
-          {collapsedChoice ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          {collapsedChoice && !drawer ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
         </button>
       </div>
 

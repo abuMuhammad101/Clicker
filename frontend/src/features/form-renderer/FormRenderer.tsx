@@ -13,6 +13,7 @@ import { archiveVerbs } from '@/lib/archiveVerbs'
 import { Archive, ArchiveRestore, CloudOff, FileQuestion, LockKeyhole, Pencil } from 'lucide-react'
 import { StatePanel } from '@/components/StatePanel'
 import { StatusChip } from '@/components/StatusChip'
+import { stageProgress } from '@/components/stageProgress'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
@@ -635,6 +636,15 @@ function EditableForm({
 
   // The record's name already carries its document number ("JOB-2026-0041 · Karachi…"): say it once.
   const documentId = record ? (documentNumber(schema, record) ?? `#${record.id}`) : null
+  const assignedField = Object.values(schema.fields).find((field) => field.assigned)
+  // A figure over the record is not said again among its details.
+  const asFigures = new Set(
+    viewing && record?.summaries
+      ? (schema.record_summaries ?? [])
+          .filter((figure) => figure.field && record.summaries?.some((shown) => shown.key === figure.key))
+          .map((figure) => figure.field as string)
+      : [],
+  )
   const displayCarriesId = !!record && !!documentId && record.display.includes(documentId)
 
   const workflowState = workflow
@@ -674,7 +684,7 @@ function EditableForm({
         <div className="form-header__text">
           <div className="form-header__headline">
             <h1 className="form-header__title" title={record?.display}>
-              {record ? record.display : `New ${schema.verbose_name}`}
+              {record ? <RecordTitle display={record.display} number={documentNumber(schema, record)} /> : `New ${schema.verbose_name}`}
             </h1>
             {record && workflow && <StateChip schema={schema} value={values[workflow.field]} />}
             {record &&
@@ -695,7 +705,8 @@ function EditableForm({
           {/* What kind of record this is, the breadcrumb or the drawer's bar already says: the meta line
               carries only what is particular to this one. */}
           <p className="form-header__meta">
-            {!record && <span className="form-header__model">{schema.verbose_name_plural}</span>}
+            {/* The number is the system's to give: say so once, quietly, instead of showing a field to skip. */}
+            {!record && assignedField && <span>{assignedField.label} is assigned when you save</span>}
             {record && !displayCarriesId && (
               <span className="form-header__id">{documentNumber(schema, record) ?? `#${record.id}`}</span>
             )}
@@ -878,6 +889,7 @@ function EditableForm({
               errors={fieldErrors}
               readOnly
               title={record.display}
+              omit={asFigures}
               restricted={record.restricted}
             />
           }
@@ -892,6 +904,8 @@ function EditableForm({
             dirtyFields={dirtyFields}
             readOnly={viewing}
             title={viewing ? record?.display : undefined}
+            omit={asFigures}
+            creating={!record}
             locked={prefilled}
             restricted={record?.restricted}
             onChange={setValue}
@@ -1047,6 +1061,8 @@ function FormBody({
   loading,
   between,
   title,
+  omit,
+  creating,
 }: {
   schema: ModelSchema
   values: Record<string, unknown>
@@ -1056,6 +1072,10 @@ function FormBody({
   readOnly?: boolean
   /** Read-only only: the record's name as the header shows it. A field that says exactly that is not said again. */
   title?: string
+  /** Fields said elsewhere on the record (its figures): not repeated here. */
+  omit?: Set<string>
+  /** A new record: a field its person can't fill is not shown to be skipped over (a prefilled one is what it is for). */
+  creating?: boolean
   /** Prefilled on a new record: shown, never editable here. */
   locked?: Set<string>
   /** Links whose target this user can't see. */
@@ -1077,7 +1097,9 @@ function FormBody({
             name !== schema.workflow?.field &&
             (loading || isVisible(schema.fields[name], values)) &&
             // Say it once: the title already reads "Air Maintenance Depot", so a Name row saying the same is noise.
-            !(title && values[name] === title),
+            !(title && (values[name] === title || (schema.fields[name].assigned && title.includes(String(values[name]))))) &&
+            !omit?.has(name) &&
+            !(creating && schema.fields[name].read_only && !locked?.has(name)),
         )
         const after = between && group.label === between.after ? between.node : null
         if (visible.length === 0) return after
@@ -1151,6 +1173,25 @@ function documentNumber(schema: ModelSchema, record: RecordEnvelope): string | n
   return typeof value === 'string' && value ? value : null
 }
 
+/**
+ * The record's name, its document number quiet beside it: "JOB-2026-0041" is how you cite the record, the
+ * client is how you know it. A name that is only its number is left as it is.
+ */
+function RecordTitle({ display, number }: { display: string; number: string | null }) {
+  const rest = number && display.startsWith(number) ? display.slice(number.length) : ''
+  if (!rest) return display
+  return (
+    <>
+      <span className="form-header__number">
+        {number}
+        {/* The separator stays in the text (it is the record's name) and is drawn as space. */}
+        <span className="form-header__separator">{rest.match(/^[\s·—-]*/)?.[0]}</span>
+      </span>
+      {rest.replace(/^[\s·—-]*/, '')}
+    </>
+  )
+}
+
 /** What archiving does, said before it's done. Shared with the gallery. */
 export function archiveConsequence(schema: Pick<ModelSchema, 'verbose_name' | 'verbose_name_plural'>) {
   return (
@@ -1162,7 +1203,9 @@ export function archiveConsequence(schema: Pick<ModelSchema, 'verbose_name' | 'v
 /** The record's workflow state as a chip, in the tone the schema gives it. */
 function StateChip({ schema, value }: { schema: ModelSchema; value: unknown }) {
   const state = schema.workflow?.states.find((s) => s.value === value)
-  return state ? <StatusChip label={state.label} tone={state.tone} /> : null
+  return state ? (
+    <StatusChip label={state.label} tone={state.tone} progress={stageProgress(schema.workflow, state.value)} />
+  ) : null
 }
 
 function NotAvailable({ back }: { back: { to: string; plural: string } | null }) {

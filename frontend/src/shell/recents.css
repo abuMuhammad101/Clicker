@@ -160,3 +160,20 @@
 .waiting__all {
   font-size: var(--text-sm);
 }
+
+/* On a phone: what it is and when you opened it. Its type is in its name's shape and one tap away. */
+@media (max-width: 720px) {
+  .recents {
+    padding-top: var(--space-8);
+  }
+
+  .recents__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0;
+  }
+
+  .recents__muted,
+  .recents__head [role='columnheader']:not(:first-child, :last-child) {
+    display: none;
+  }
+}
