@@ -2255,3 +2255,5 @@ Research: Mobbin flows from Mercury (one question per screen, hairline progress)
 Backend: each available pack in GET /api/workspace/ now also lists `plurals`, `parts` (its own models, home first, from the app registry), `group`, `roles` and `top_role`, for the preview. No change to what POST accepts. Test: `test_the_preview_names_only_the_packs_own_lists_home_first`.
 
 **Next single action:** Hassan reviews the journey screenshots in /mnt/project-files/design/onboarding/ and says where it should be harder on craft.
+
+**Same day, after Hassan's review ("too bulky"):** restyled after Cofounder (Mobbin). One tinted canvas, no split panel. The company sits in a small card at the centre of a hairline ring and its lists arrive on the ring as answers come in (renamed by the noun, removed when switched off). One small question below (15px title, 13px muted lead), compact controls, dots for progress. Steps are a wrap of small editable tags. Setting up shows one line of real work at a time; the ready screen is one sentence and one button.
