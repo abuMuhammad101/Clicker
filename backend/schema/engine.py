@@ -474,6 +474,30 @@ def related_lists(model, user):
     return entries
 
 
+def document_for(model, user, fields):
+    """
+    `Schema.document` (see data.document) when `user` may read every part of
+    it: the facts and totals among `fields` (their own), the addressee's model,
+    and every line column. None otherwise: a document with a part missing would
+    be a wrong one, so it isn't offered.
+    """
+    declared = getattr(getattr(model, 'Schema', None), 'document', None)
+    if not declared:
+        return None
+    needed = [*declared['facts'], declared['to'], *(total['field'] for total in declared['totals'])]
+    if any(name not in fields for name in needed):
+        return None
+    if not can(user, model._meta.get_field(declared['to']).related_model, 'view'):
+        return None
+    lines = next((entry for entry in related_lists(model, user) if entry['name'] == declared['lines']), None)
+    if lines is None:
+        return None
+    target = model._meta.get_field(declared['lines']).related_model
+    access = set(field_access(user, target, schema_field_names(target)))
+    readable = access | set(readable_computed(target, access, user))
+    return declared if readable.issuperset(declared['line_columns']) else None
+
+
 def _computed_entry(model, spec):
     entry = {
         'type': spec['type'],
@@ -713,6 +737,8 @@ def build_schema(model, user, mode=None):
         if visible:
             groups.append({'label': group['label'], 'fields': visible})
 
+    document = document_for(model, user, fields)
+
     return {
         'model': meta.model_name,
         'app_label': meta.app_label,
@@ -741,6 +767,8 @@ def build_schema(model, user, mode=None):
         'record_summaries': _record_summary_labels(model, fields),
         # States and the transitions this user holds a grant for (none others).
         'workflow': workflow.schema_for(user, model),
+        # What this record prints as ("Invoice"), or None (see data.document).
+        'document': {'title': document['title']} if document else None,
         'archive_field': archive_field if archive_field in fields else None,
         'archive_verbs': _archive_verbs(schema_cls) if archive_field in fields else None,
         # Each record is a person (the team): a list leads each row with their initials.

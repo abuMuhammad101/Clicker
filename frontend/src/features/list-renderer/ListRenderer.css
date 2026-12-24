@@ -1226,7 +1226,7 @@
     font-size: var(--text-lg);
   }
 
-  .list-head__import-label {
+  .list-head__quiet-label {
     position: absolute;
     width: 1px;
     height: 1px;
