@@ -356,8 +356,7 @@ class LanguageTests(SimpleTestCase):
 class OwnWordsTests(TestCase):
     """A company that calls its work projects, and ships nothing, is spoken to in its own words."""
 
-    # Stage and step names are the company's to rename, so they are not looked for here.
-    TRADE = r'(?i)clearing agen|consignment|container|demurrage|vessel|\bjobs?\b|\bJOB-'
+    TRADE = r'(?i)clearing|consignment|container|demurrage|vessel|customs|disburse|gate|\bGD\b|duty|field agent|\bjobs?\b|\bJOB-'
 
     def setUp(self):
         from foundation.packs import forget
@@ -389,8 +388,6 @@ class OwnWordsTests(TestCase):
     def test_what_it_offers_is_in_their_words(self):
         home = self.person.get(URL).json()
         for said in [*home['starters'], *home['phrases'], self.read(self.ask('what can you do'))]:
-            if said == 'Disbursements by job':
-                continue  # a link's label is the schema's to reword, not Command's
             self.assertNotRegex(said, self.TRADE)
 
     def test_its_questions_and_examples_are_in_their_words(self):

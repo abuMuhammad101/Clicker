@@ -66,6 +66,7 @@ def build_words(pack_key, data, current=None):
         'fields': {home: dict((spec.get('neutral') or {}).get('fields') or {})},
         'look': {home: dict((current or {}).get('look', {}).get(home) or {})},
     }
+    words['models'] = {key: names for key, names in words['models'].items() if key == home}
     if (spec.get('neutral') or {}).get('icon'):
         words['look'][home]['icon'] = spec['neutral']['icon']
     errors = {}
@@ -101,6 +102,17 @@ def build_words(pack_key, data, current=None):
     neutral_roles = spec.get('neutral_roles') or {}
     if neutral_roles.get('when_off') in words['off']:
         words['roles'] = dict(neutral_roles['names'])
+    neutral = spec.get('neutral_words') or {}
+    if neutral.get('when_off') in words['off']:
+        # The pack's neutral language underneath; the company's own renames on top.
+        words['base_states'] = {home: dict(neutral.get('states', {}))}
+        words['phrases'] = {key: dict(value) for key, value in neutral.get('phrases', {}).items()}
+        words['choices'] = {key: dict(value) for key, value in neutral.get('choices', {}).items()}
+        for key, names in neutral.get('models', {}).items():
+            words['models'].setdefault(key, dict(names))
+    else:
+        for key in neutral.get('models', {}):
+            words['models'].pop(key, None)
     return words, errors
 
 
@@ -150,6 +162,10 @@ def _preview(key, spec):
                     'label': str(model._meta.verbose_name_plural)[:1].upper() + str(model._meta.verbose_name_plural)[1:],
                     'icon': getattr(model.Schema, 'icon', None),
                     'home': label == spec['home'],
+                    'neutral_label': (((spec.get('neutral_words') or {}).get('models') or {}).get(label) or {})
+                    .get('plural', '')
+                    .capitalize()
+                    or None,
                 }
             )
     parts.sort(key=lambda part: not part['home'])  # the list the pack opens on comes first
@@ -159,6 +175,8 @@ def _preview(key, spec):
         'roles': list(journey.get('roles', [])),
         'top_role': journey.get('top_role'),
         'neutral_roles': spec.get('neutral_roles'),
+        'neutral_states': (spec.get('neutral_words') or {}).get('states'),
+        'neutral_when_off': (spec.get('neutral_words') or {}).get('when_off'),
     }
 
 

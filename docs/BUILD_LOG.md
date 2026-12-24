@@ -2262,6 +2262,8 @@ Backend: each available pack in GET /api/workspace/ now also lists `plurals`, `p
 
 **Same day: role names.** A pack may declare `neutral_roles` ({when_off, names}). When the company switches that part off, `Workspace.words.roles` renames the roles a person reads (Documentation → Office, Field agent → Field staff) on the Team page, invites and View as; the Group names, grants and record rules keep the original keys. Containers on, or the demo machines: unchanged.
 
+**Same day: generic language.** `PACKS[...]["neutral_words"]` ({when_off, states, phrases, models, choices}) applies when the company switches that part off: steps start as Received, Documents in, Planned, Quoted, Approved, In progress, Completed, Delivered, Closed (stored as `base_states`, under the company's own renames); actions and sentences (File GD → Plan, Gate out → Deliver…) through `phrases`, which `words.reword` applies first (transition hints and waiting verbs now go through reword too); Disbursements read as Costs and their kinds as Government fees, Site charges, Third-party fees, Handling, Labour, Late fees. A link to a renamed model reads in its new name (Cost → Project). Setup asks about the optional part before the steps, so the steps start in the right words.
+
 ## 2026-12-24 | cloud container | Command: say what you need, see exactly what will change, confirm (branch `claude/project-thread-bodn8x`, on PR 7)
 
 Hassan's "command center" is Mercury's Command: a chat that helps with the day's work. Clicker's runs on its own engine, with no AI model and no running cost.

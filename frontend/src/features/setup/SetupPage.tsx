@@ -54,8 +54,9 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
     const list: Question[] = ['name', 'pack']
     if (!pack) return [...list, 'noun', 'steps']
     if (pack.nouns.length > 1) list.push('noun')
-    if (pack.steps.length) list.push('steps')
+    // Parts first: saying no to the pack's industry part changes the steps' starting names.
     if (pack.optional.length) list.push('parts')
+    if (pack.steps.length) list.push('steps')
     return list
   }, [pack])
   const index = questions.indexOf(at)
@@ -71,11 +72,15 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const one = noun ?? 'piece of work'
   const many = (pack?.plurals?.[nounIndex] ?? (noun ? `${noun}s` : null)) || null
 
+  // A step's name before the company renames it: the pack's neutral one when its industry part is off.
+  const neutral = Boolean(pack?.neutral_when_off && off.includes(pack.neutral_when_off))
+  const startName = (s: { value: string; label: string }) => (neutral && pack?.neutral_states?.[s.value]) || s.label
+
   function choosePack(option: PackOption) {
     setPackKey(option.key)
     setNoun(option.nouns[0] ?? null)
     setOff([])
-    setSteps(Object.fromEntries(option.steps.map((s) => [s.value, s.label])))
+    setSteps({})
     setErrors({})
   }
 
@@ -103,7 +108,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
     if (!pack) return
     const renamed = Object.fromEntries(
       pack.steps
-        .filter((s) => (steps[s.value] ?? '').trim() && steps[s.value].trim() !== s.label)
+        .filter((s) => (steps[s.value] ?? '').trim() && steps[s.value].trim() !== startName(s))
         .map((s) => [s.value, steps[s.value].trim()]),
     )
     setPhase('building')
@@ -134,7 +139,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const work = pack
     ? [
         `Naming the workspace ${company}`,
-        `Adding ${[capital(many ?? pack.label), ...(pack.parts ?? []).filter((p) => !p.home && !off.includes(p.model)).map((p) => p.label)].join(', ')}`,
+        `Adding ${[capital(many ?? pack.label), ...(pack.parts ?? []).filter((p) => !p.home && !off.includes(p.model)).map((p) => (neutral && p.neutral_label) || p.label)].join(', ')}`,
         ...(pack.steps.length ? [`Setting the ${pack.steps.length} steps a ${one} moves through`] : []),
         ...(pack.roles?.length
           ? [
@@ -187,7 +192,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
         )}
       </header>
 
-      <Orbit company={company} named={Boolean(name.trim())} pack={pack} many={many} off={off} phase={phase} ticked={ticked} />
+      <Orbit company={company} named={Boolean(name.trim())} pack={pack} many={many} off={off} phase={phase} ticked={ticked} neutral={neutral} />
 
       {phase === 'asking' && (
         <form className="setup__form" onSubmit={forward} noValidate>
@@ -290,7 +295,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
                 <p className="setup__lead">Its steps, in order. Click one to rename it.</p>
                 <ol className="setup__steps">
                   {pack.steps.map((s, i) => {
-                    const value = steps[s.value] ?? ''
+                    const value = steps[s.value] ?? startName(s)
                     return (
                       <li key={s.value}>
                         <input
@@ -298,11 +303,11 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
                             if (i === 0) firstField.current = el
                           }}
                           className="setup-step"
-                          aria-label={`Step ${i + 1}, now called ${s.label}`}
+                          aria-label={`Step ${i + 1}, now called ${startName(s)}`}
                           value={value}
                           maxLength={40}
-                          placeholder={s.label}
-                          size={Math.max(4, (value || s.label).length)}
+                          placeholder={startName(s)}
+                          size={Math.max(4, (value || startName(s)).length)}
                           onChange={(event) => setSteps((all) => ({ ...all, [s.value]: event.target.value }))}
                         />
                       </li>
@@ -416,6 +421,7 @@ function Orbit({
   off,
   phase,
   ticked,
+  neutral,
 }: {
   company: string
   named: boolean
@@ -424,6 +430,7 @@ function Orbit({
   off: string[]
   phase: Phase
   ticked: number
+  neutral: boolean
 }) {
   const parts = (pack?.parts ?? []).filter((part) => !off.includes(part.model))
   const size = 300
@@ -455,7 +462,9 @@ function Orbit({
           style={{ left: x, top: y }}
         >
           <ModelIcon name={part.icon} />
-          <span key={part.home ? many ?? '' : ''}>{part.home && many ? capital(many) : part.label}</span>
+          <span key={part.home ? many ?? '' : ''}>
+            {part.home && many ? capital(many) : (neutral && part.neutral_label) || part.label}
+          </span>
         </span>
       ))}
     </div>
