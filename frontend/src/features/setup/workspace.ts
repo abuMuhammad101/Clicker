@@ -15,6 +15,15 @@ export interface PackOption {
   optional: { model: string; question: string }[]
   /** The home record's steps, to rename. */
   steps: { value: string; label: string }[]
+  /** The plural of each noun, in the same order. */
+  plurals?: string[]
+  /** The pack's own lists, home first: what the setup preview draws as the sidebar. */
+  parts?: { model: string; label: string; icon: string | null; home: boolean }[]
+  /** The sidebar group those lists sit in. */
+  group?: string | null
+  /** The roles the pack creates, and the one the person setting up receives. */
+  roles?: string[]
+  top_role?: string | null
 }
 
 /** The company this database belongs to, and whether it still needs setting up. */

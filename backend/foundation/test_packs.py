@@ -42,6 +42,14 @@ class PackSetupTests(TestCase):
         self.assertEqual([p['key'] for p in body['packs']], ['jobs', 'recurring', 'trading', 'spend'])
         self.assertNotIn('journey', body['packs'][0])
 
+    def test_the_preview_names_only_the_packs_own_lists_home_first(self):
+        jobs = self.manager_client.get('/api/workspace/').json()['packs'][0]
+        models = [part['model'] for part in jobs['parts']]
+        self.assertEqual(models[0], 'clearance.job')
+        self.assertTrue(all(model.startswith('clearance.') for model in models))
+        self.assertIn('Owner', jobs['roles'])
+        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][2])
+
     def test_choosing_a_pack_sets_the_company_up_and_audits_it(self):
         response = self.choose(name='Harbour Gate', pack='jobs')
         self.assertEqual(response.status_code, 201)
