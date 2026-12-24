@@ -28,16 +28,22 @@ import { Toaster } from '@/components/Toaster'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/lib/Link'
 import { toast } from '@/lib/toast'
+import { PHONE, useMediaQuery } from '@/lib/useMediaQuery'
 import { useOnline } from '@/lib/useOnline'
 import { RecentsPage } from './RecentsPage'
 import { Sidebar } from './Sidebar'
 import { ModelIcon } from './ModelIcon'
 import { TopBar, type Crumb, type Stepper } from './TopBar'
 import { usePreference } from '@/lib/usePreference'
+import { CommandPage, parseCommandPath } from '@/features/command/CommandPage'
+import { CommandPanel } from '@/features/command/CommandPanel'
+import { viewingAs } from '@/lib/viewAs'
+import { CommandBar } from './CommandBar'
 import { findInRegistry, useRegistry, type RegistryApp } from './useRegistry'
 import './shell.css'
 
 //   /                        → the first model in the registry
+//   /command, /command/<id>  Command, and one conversation with it
 //   /<app>/<model>           list
 //   /<app>/<model>/<id>      record
 //   /<app>/<model>/new       new record
@@ -133,6 +139,18 @@ export function AppShell({ user }: { user: User }) {
 
   const apps = registry.status === 'ready' ? registry.apps : null
 
+  // On a phone the sidebar has no place beside the page: it is a drawer, opened from the top bar and closed by
+  // going somewhere, by Escape, or by the page behind it. The desktop choice (rail or full) is left alone.
+  const phone = useMediaQuery(PHONE)
+  const [menuAt, setMenuAt] = useState<string | null>(null)
+  const menuOpen = phone && menuAt === pathname
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setMenuAt(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
   // Previous / next, when this record was reached from a list that is still the run it came in. The list
   // publishes the run; stepping is an ordinary open, so the unsaved-changes guard applies as everywhere.
   const sequence = useSequence()
@@ -164,7 +182,8 @@ export function AppShell({ user }: { user: User }) {
         onRetry={retry}
         pathname={pathname}
         collapsed={collapsed}
-        onToggle={toggle}
+        onToggle={phone ? () => setMenuAt(null) : toggle}
+        drawer={phone ? (menuOpen ? 'open' : 'closed') : null}
         foldedSections={folded}
         onToggleSection={toggleSection}
       />
@@ -175,6 +194,7 @@ export function AppShell({ user }: { user: User }) {
           stepper={stepper}
           user={user}
           unsaved={pageForm?.dirty ? pageForm : null}
+          onMenu={phone ? () => setMenuAt(pathname) : undefined}
         />
         <OfflineBanner />
         <main className="app-shell__page">
@@ -189,6 +209,9 @@ export function AppShell({ user }: { user: User }) {
         </main>
       </div>
       <PeekHost apps={apps} />
+      {/* While another role is being viewed nothing can be written, so there is no one to give commands to. */}
+      {!viewingAs() && <CommandPanel pathname={pathname} />}
+      <CommandBar apps={apps} />
       <Toaster />
     </div>
   )
@@ -196,6 +219,9 @@ export function AppShell({ user }: { user: User }) {
 
 function breadcrumbs(pathname: string, apps: RegistryApp[] | null, pageLabel: string | null): Crumb[] {
   if (pathname === '/') return [{ label: 'Recent' }]
+  const talk = parseCommandPath(pathname)
+  if (talk === null) return [{ label: 'Command' }]
+  if (talk !== undefined) return [{ label: 'Command', to: '/command' }, { label: pageLabel ?? '…' }]
   if (DEV_PAGES[pathname]) return [{ label: 'Developer' }, { label: DEV_PAGES[pathname] }]
 
   const record = parseRecordPath(pathname)
@@ -240,6 +266,8 @@ function Page({
   const [editing, setEditing] = useState<string | null>(null)
 
   if (pathname === '/') return <RecentsPage user={user} apps={apps} onLabelChange={onLabelChange} />
+  const talk = parseCommandPath(pathname)
+  if (talk !== undefined && !viewingAs()) return <CommandPage id={talk} onLabelChange={onLabelChange} />
   if (pathname === '/dev/gallery') return <FieldGallery />
   if (pathname === '/dev/tokens') return <DesignTokens />
   if (pathname === '/dev/schema') return <SchemaViewer />

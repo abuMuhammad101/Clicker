@@ -10,6 +10,7 @@ per-module hook this engine has; if a screen needs something the `Schema`
 class can't say, that's a gap in this file, not a reason to special-case a
 model in the frontend.
 """
+from foundation import words
 import datetime
 import decimal
 import re
@@ -81,6 +82,13 @@ def _base_type_for_field(field):
     return 'text'
 
 
+def _is_state_field(model, name):
+    from foundation import workflow
+
+    decl = workflow.declaration(model)
+    return bool(decl) and decl['field'] == name
+
+
 def _field_schema(field, overrides):
     name = field.name
     base_type = overrides['field_types'].get(name, _base_type_for_field(field))
@@ -134,7 +142,17 @@ def _field_schema(field, overrides):
         entry['default'] = json_safe(field.get_default())
 
     if field.choices:
-        entry['choices'] = [{'value': value, 'label': label} for value, label in field.choices]
+        model = field.model
+        entry['choices'] = [
+            # A workflow's states read in the company's own words ('Received', not 'Booked').
+            {
+                'value': value,
+                'label': words.state_name(model, value, label)
+                if _is_state_field(model, field.name)
+                else words.choice_label(model, field.name, value, label),
+            }
+            for value, label in field.choices
+        ]
         provider = overrides.get('field_choices', {}).get(name)
         if provider:
             # The model narrows its own choices at run time (the roles that exist in this journey).
@@ -196,13 +214,17 @@ def is_exposed(model):
     """
     if not hasattr(model, 'Schema'):
         return False
+    if words.is_off(model):
+        return False  # a part this company switched off
     return model._meta.app_label not in _other_journeys_apps()
 
 
 def _other_journeys_apps():
     from django.conf import settings
 
-    running = settings.CLICKER_JOURNEY
+    from foundation.packs import running_journey
+
+    running = running_journey()
     return {
         app
         for name, journey in settings.CLICKER_JOURNEYS.items()
@@ -219,9 +241,17 @@ def _sentence_case(text):
 _ICON_NAME = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 
 
+def _part_here(label):
+    """True when the model `label` ("app.model") runs in this company at all."""
+    try:
+        return is_exposed(apps.get_model(label))
+    except LookupError:
+        return False
+
+
 def _icon_name(model):
     """`Schema.icon`, if declared and shaped like a lucide icon name (kebab-case)."""
-    icon = getattr(getattr(model, 'Schema', None), 'icon', None)
+    icon = words.icon(model, getattr(getattr(model, 'Schema', None), 'icon', None))
     return icon if isinstance(icon, str) and _ICON_NAME.match(icon) else None
 
 
@@ -249,8 +279,8 @@ def build_registry(user):
         models = [
             {
                 'model': model._meta.model_name,
-                'label': _sentence_case(model._meta.verbose_name_plural),
-                'label_singular': _sentence_case(model._meta.verbose_name),
+                'label': _sentence_case(words.plural(model)),
+                'label_singular': _sentence_case(words.singular(model)),
                 'route': f'/{app_config.label}/{model._meta.model_name}',
                 # Optional: a lucide icon name from the model's Schema. Absent
                 # means the frontend uses its generic icon — icon design is
@@ -259,6 +289,8 @@ def build_registry(user):
                 # False for a model that is reached through the records that point at it
                 # (a bill's lines, a payment's allocations), not from the sidebar.
                 'nav': bool(getattr(getattr(model, 'Schema', None), 'nav', True)),
+                # Whether this user may add one: the command bar offers "New <thing>" only then.
+                'can_create': can(user, model, 'add'),
             }
             for model in app_config.get_models()
             if is_exposed(model) and can(user, model, 'view')
@@ -268,7 +300,7 @@ def build_registry(user):
         models.sort(key=lambda entry: entry['label'].lower())
         registry.append({
             'app_label': app_config.label,
-            'label': _sentence_case(app_config.verbose_name),
+            'label': _sentence_case(words.app_name(app_config)),
             'models': models,
         })
     return registry
@@ -325,7 +357,7 @@ def _build_groups(schema_cls, field_names):
                 f'Schema.groups for group "{label}" references field(s) '
                 f'{unknown} that do not exist on this model.'
             )
-        groups.append({'label': label, 'fields': list(group_fields)})
+        groups.append({'label': label, 'fields': list(group_fields), 'requires': list(group.get('requires', ()))})
         seen.update(group_fields)
 
     leftover = [name for name in field_names if name not in seen]
@@ -371,7 +403,8 @@ def _may_read_required(user, label):
 
     parts = label.split('.')
     model = apps.get_model('.'.join(parts[:2]))
-    if not can(user, model, 'view'):
+    # Another pack's model isn't here at all, whoever is asking (a superuser included).
+    if not is_exposed(model) or not can(user, model, 'view'):
         return False
     if len(parts) == 3:
         if parts[2] not in field_access(user, model, [parts[2]]):
@@ -432,13 +465,37 @@ def related_lists(model, user):
         shown = set(target_access) | set(readable_computed(target, set(target_access), user))
         entries.append({
             'name': declared['relation'],
-            'label': declared.get('label') or _sentence_case(target_meta.verbose_name_plural),
+            'label': words.reword(target, declared.get('label')) or _sentence_case(words.plural(target)),
             'target': {'app_label': target_meta.app_label, 'model': target_meta.model_name},
             'field': link,
             'columns': [c for c in declared.get('columns', []) if c in shown],
             'can_add': can(user, target, 'add') and target_access[link] == WRITE,
         })
     return entries
+
+
+def document_for(model, user, fields):
+    """
+    `Schema.document` (see data.document) when `user` may read every part of
+    it: the facts and totals among `fields` (their own), the addressee's model,
+    and every line column. None otherwise: a document with a part missing would
+    be a wrong one, so it isn't offered.
+    """
+    declared = getattr(getattr(model, 'Schema', None), 'document', None)
+    if not declared:
+        return None
+    needed = [*declared['facts'], declared['to'], *(total['field'] for total in declared['totals'])]
+    if any(name not in fields for name in needed):
+        return None
+    if not can(user, model._meta.get_field(declared['to']).related_model, 'view'):
+        return None
+    lines = next((entry for entry in related_lists(model, user) if entry['name'] == declared['lines']), None)
+    if lines is None:
+        return None
+    target = model._meta.get_field(declared['lines']).related_model
+    access = set(field_access(user, target, schema_field_names(target)))
+    readable = access | set(readable_computed(target, access, user))
+    return declared if readable.issuperset(declared['line_columns']) else None
 
 
 def _computed_entry(model, spec):
@@ -486,6 +543,8 @@ def all_fields(model):
         'field_choices': _choice_providers(schema_cls),
     }
     fields = {name: _field_schema(model._meta.get_field(name), overrides) for name in schema_field_names(model)}
+    for name, entry in fields.items():
+        entry['label'] = words.field_label(model, name, entry['label'])
     for name, spec in computed_fields.declarations(model).items():
         fields[name] = _computed_entry(model, spec)
     return fields
@@ -505,7 +564,7 @@ def _list_tools(model, fields):
             continue
         if query._filter_problems(spec.get('filter', []), fields, ''):
             continue
-        summaries.append({'key': str(index), 'label': spec['label'], 'aggregate': spec['aggregate'], 'icon': spec.get('icon'), 'tone': spec.get('tone', 'accent')})
+        summaries.append({'key': str(index), 'label': words.reword(model, spec['label']), 'aggregate': spec['aggregate'], 'icon': spec.get('icon'), 'tone': spec.get('tone', 'accent')})
     return {
         'groupable': [name for name, entry in fields.items() if query.groupable(entry)],
         'summaries': summaries,
@@ -529,7 +588,7 @@ def _bulk_actions(model, user, fields):
         return []
     writable = writable_fields(user, model, 'change')
     return [
-        {'key': spec['key'], 'label': spec['label'], 'field': spec['field']}
+        {'key': spec['key'], 'label': words.reword(model, spec['label']), 'field': spec['field']}
         for spec in declared
         if spec['field'] in writable and spec['field'] in fields
     ]
@@ -560,7 +619,11 @@ def _record_summary_labels(model, fields):
         if query._filter_problems(spec.get('filter', []), fields, ''):
             continue
         field_type = 'integer' if spec['aggregate'] == 'count' else fields[spec['field']]['type']
-        labels.append({'key': str(index), 'label': spec['label'], 'type': field_type})
+        label = {'key': str(index), 'label': words.reword(model, spec['label']), 'type': field_type}
+        # The figure is this field, unfiltered: a record that leads with it need not list it again.
+        if spec.get('field') is not None and not spec.get('filter'):
+            label['field'] = spec['field']
+        labels.append(label)
     return labels
 
 
@@ -621,6 +684,7 @@ def build_schema(model, user, mode=None):
         if name not in access:
             continue
         entry = _field_schema(meta.get_field(name), overrides)
+        entry['label'] = words.field_label(model, name, entry['label'])
         writable = access[name] == WRITE
         create_only = access[name] == CREATE_ONLY
         entry['read_only_on_create'] = entry['read_only'] or not ((writable or create_only) and may_create)
@@ -662,17 +726,26 @@ def build_schema(model, user, mode=None):
     # author's oversight), then narrowed to what this user may see.
     groups = []
     for group in _build_groups(schema_cls, form_field_names):
+        if not all(_part_here(label) for label in group.get('requires', ())):
+            # A group about a part this company doesn't run (the consignment, when
+            # nothing is shipped) isn't here, and nor are its optional fields.
+            for name in group['fields']:
+                if name in fields and not fields[name].get('required'):
+                    del fields[name]
+            continue
         visible = [name for name in group['fields'] if name in fields]
         if visible:
             groups.append({'label': group['label'], 'fields': visible})
 
+    document = document_for(model, user, fields)
+
     return {
         'model': meta.model_name,
         'app_label': meta.app_label,
-        'verbose_name': str(meta.verbose_name),
-        'verbose_name_plural': str(meta.verbose_name_plural),
+        'verbose_name': words.singular(model),
+        'verbose_name_plural': words.plural(model),
         'display_field': getattr(schema_cls, 'display_field', None),
-        'groups': groups,
+        'groups': [{**group, 'label': words.reword(model, group['label'])} for group in groups],
         'list': {
             'columns': [c for c in getattr(schema_cls, 'list_display', all_names) if c in fields],
             'sort': [s for s in getattr(schema_cls, 'list_sort', []) if s['field'] in fields],
@@ -687,13 +760,15 @@ def build_schema(model, user, mode=None):
         'related_lists': related_lists(model, user),
         # Where the related lists sit among the groups: after the group with this label
         # (the statement of a customer leads with its bills, not its phone numbers).
-        'related_lists_after': _related_lists_after(schema_cls, groups),
+        'related_lists_after': words.reword(model, _related_lists_after(schema_cls, groups)),
         # Computed chips shown beside the state in the record's header (the countdown on a job).
         'header_fields': [name for name in getattr(schema_cls, 'header_fields', []) or [] if name in fields],
         # Up to four figures under the title, scoped to the record (values ride on the record).
         'record_summaries': _record_summary_labels(model, fields),
         # States and the transitions this user holds a grant for (none others).
         'workflow': workflow.schema_for(user, model),
+        # What this record prints as ("Invoice"), or None (see data.document).
+        'document': {'title': document['title']} if document else None,
         'archive_field': archive_field if archive_field in fields else None,
         'archive_verbs': _archive_verbs(schema_cls) if archive_field in fields else None,
         # Each record is a person (the team): a list leads each row with their initials.

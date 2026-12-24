@@ -383,3 +383,38 @@
   border-radius: var(--radius-sm);
   font-size: 15px;
 }
+
+/* ---------- Forgot and set password ---------- */
+.login-card__link {
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+.login-card__link:hover {
+  text-decoration: underline;
+}
+.password-lead {
+  margin: 0 0 var(--space-6);
+  color: var(--text-secondary);
+}
+.password-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.password-done__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+.password-done__line svg {
+  color: var(--positive);
+}
+.password-done__text {
+  margin: 0;
+  color: var(--text-secondary);
+}

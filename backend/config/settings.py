@@ -178,6 +178,7 @@ INSTALLED_APPS = [
     'schema',
     'data',
     'userstate',
+    'command',
 ]
 
 # S-3's throwaway models (a bill and an adjustment, the shapes S-5 needs).
@@ -319,6 +320,11 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Clicker <no-reply@localhost>')
+# Where the app's screens live, for links in emails (invitations, new passwords).
+CLICKER_APP_URL = env('CLICKER_APP_URL', default='http://localhost:5173')
+# A set-password link lasts three days.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 
 
 # Production

@@ -64,7 +64,7 @@ interface RequestOptions extends RequestInit {
   probe?: boolean
 }
 
-async function request<T>(path: string, { probe, ...init }: RequestOptions = {}): Promise<T> {
+async function send(path: string, { probe, ...init }: RequestOptions = {}): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase()
   const headers = new Headers(init.headers)
   if (method !== 'GET' && csrfToken) headers.set('X-CSRFToken', csrfToken)
@@ -98,8 +98,28 @@ async function request<T>(path: string, { probe, ...init }: RequestOptions = {})
     throw new ApiError(response.status, body?.detail ?? response.statusText, validation)
   }
 
+  return response
+}
+
+async function request<T>(path: string, options?: RequestOptions): Promise<T> {
+  const response = await send(path, options)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
+}
+
+/**
+ * Save a file the API sends (a list's CSV) under the name the server gives it. Through the same request as
+ * everything else, so a refusal is a sentence in the app, and viewing as a role exports what that role sees.
+ */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const response = await send(path)
+  const named = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = named?.[1] ?? fallbackName
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export function apiGet<T>(path: string, options?: { probe?: boolean }): Promise<T> {

@@ -91,3 +91,89 @@
   color: var(--text-muted);
 }
 
+
+/* ---------- Waiting for you ---------- */
+.waiting {
+  margin: var(--space-6) 0 var(--space-9);
+}
+.waiting__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+.waiting__total,
+.waiting__count {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.waiting__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.waiting__row {
+  display: grid;
+  grid-template-columns: 32px minmax(160px, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-bottom: 1px solid var(--border);
+}
+.waiting__what {
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+.waiting__muted {
+  color: var(--text-muted);
+  font-weight: var(--weight-normal);
+}
+.waiting__records {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.waiting__record,
+.waiting__all {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.waiting__record:hover,
+.waiting__all:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.waiting__all {
+  font-size: var(--text-sm);
+}
+
+/* On a phone: what it is and when you opened it. Its type is in its name's shape and one tap away. */
+@media (max-width: 720px) {
+  .recents {
+    padding-top: var(--space-8);
+  }
+
+  .recents__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0;
+  }
+
+  .recents__muted,
+  .recents__head [role='columnheader']:not(:first-child, :last-child) {
+    display: none;
+  }
+}

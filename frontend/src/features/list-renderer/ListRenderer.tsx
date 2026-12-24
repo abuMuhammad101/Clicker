@@ -18,23 +18,27 @@ import {
   Check,
   ChevronRight,
   CloudOff,
+  Download,
   FileQuestion,
   Filter,
   Inbox,
   Pencil,
   Plus,
   SearchX,
+  Upload,
 } from 'lucide-react'
+import { ImportDialog } from '@/features/import/ImportDialog'
 import { StatePanel } from '@/components/StatePanel'
 import { PersonMark } from '@/components/PersonMark'
 import { StatusChip } from '@/components/StatusChip'
+import { stageProgress } from '@/components/stageProgress'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isNumericType, renderListCell } from '@/fields/listRegistry'
 import { typeIcon } from '@/fields/typeIcons'
 import { ListCell } from '@/fields/shared/ListCell'
 import { emitRecordChanged, isRecordHeld, openRecord, publishSequence, RecordRef, useRecordChanged } from '@/records'
-import { apiGet, apiSend, ApiError } from '@/lib/api'
+import { apiDownload, apiGet, apiSend, ApiError } from '@/lib/api'
 import {
   baseParams,
   differsFromView,
@@ -58,6 +62,8 @@ import { isVisible } from '@/lib/visibility'
 import { cn } from '@/lib/utils'
 import type { RecordEnvelope } from '@/types/record'
 import type { ModelSchema } from '@/types/schema'
+import { BoardView } from './BoardView'
+import { columnMinFor, columnsThatFit } from './listColumns'
 import { BulkBar } from './BulkBar'
 import { Checkbox } from '@/components/ui/checkbox'
 import { FilterBar } from './FilterBar'
@@ -159,18 +165,6 @@ const TYPE_WIDTH: Record<string, number> = {
 }
 
 /**
- * The least a column of this type may be squeezed to. A date or an amount cut with an ellipsis is wrong
- * data ("12 Nov 2…"), not a long name: they keep their whole value (a crore-sized amount included).
- */
-const IDENTIFIER_MIN = 140
-/** A person's name is read, not skimmed: "Kamran Lashari", not "Kamran L…". */
-const PERSON_MIN = 150
-/** The initials disc beside a person's name and the gap after it (22px + 8px). */
-const PERSON_MARK = 30
-const LEAD_MIN = 208
-const TYPE_MIN: Record<string, number> = { date: 116, datetime: 164, currency: 144, decimal: 108 }
-
-/**
  * Column widths that use the room they're given. Wider viewport: every column
  * grows in proportion, so there's no dead strip after the last one. Narrower:
  * every column gives up its slack above its minimum, in proportion, so the
@@ -188,56 +182,8 @@ function fitSizes(sizes: number[], mins: number[], available: number): number[] 
   return sizes.map((size, i) => size - slack[i] * (need / slackTotal))
 }
 
-/**
- * The least a column may be squeezed to. Text can be cut with an ellipsis, but a chip is a status: cut
- * "Assessed" to "Assessec" and it reads as a typo. A column of chips never goes narrower than its longest
- * label (a rough 7px a letter at 12px, plus the chip's padding and the cell's).
- */
-function chipColumnMin(labels: string[], floor: number): number {
-  const longest = labels.reduce((max, label) => Math.max(max, label.length), 0)
-  // Capped: a very long label ("Examination labour") ellipsizes inside its chip, which is by design; it must
-  // not take the room the other columns need in a narrow table (a related list is 660px wide).
-  return longest === 0 ? floor : Math.max(floor, Math.min(168, Math.ceil(longest * 7) + 56))
-}
-
-/** The least this column may be squeezed to: its type, its role in the row, its chips and its own name. */
-function columnMinFor(schema: ModelSchema, name: string, columnIndex: number): number {
-  const field = schema.fields[name]
-  const minWidth = tokenPx('--column-min-width', 80)
-  const stateLabels = schema.workflow?.field === name ? schema.workflow.states.map((state) => state.label) : []
-  const choiceLabels = field.type === 'selection' ? (field.choices ?? []).map((choice) => choice.label) : []
-  // A document number (JOB-2026-0001, BILL-2026-00001) is read whole: a mono identifier never wraps or is cut.
-  const identifierMin = field.assigned ? IDENTIFIER_MIN : 0
-  // The first column is what a row is about (a client, a consumer): it is read whole before anything beside it.
-  const leadMin = columnIndex === 0 && !field.assigned && !TYPE_MIN[field.type] ? LEAD_MIN : 0
-  // A column's name is read whole too: "Field a…" tells you nothing. 12px text runs about 6.2px a letter,
-  // with the cell's padding either side. (The sort arrow only takes room on the column being sorted.)
-  const headerMin = Math.ceil(field.label.length * 6.2) + 2 * tokenPx('--cell-padding-x', 12)
-  // A person is read whole too, and when the initials mark leads the name it takes its own room.
-  const personMin = field.person || field.people ? PERSON_MIN + PERSON_MARK : 0
-  return chipColumnMin(
-    [...stateLabels, ...choiceLabels],
-    Math.max(minWidth, TYPE_MIN[field.type] ?? 0, identifierMin, leadMin, headerMin, personMin),
-  )
-}
-
-/**
- * An embedded list (a record's related list, on a page or in a peek) never scrolls sideways: it shows as many of
- * its columns, in the schema's order, as fit whole, and the rest are one "View all" away. A narrower container
- * gets fewer columns, not cut ones; the renderer never asks which container it is in.
- */
-function columnsThatFit(schema: ModelSchema, names: string[], available: number): string[] {
-  if (!available) return names
-  const kept: string[] = []
-  let used = 0
-  for (const [index, name] of names.entries()) {
-    const min = columnMinFor(schema, name, index)
-    if (kept.length >= 2 && used + min > available) break
-    kept.push(name)
-    used += min
-  }
-  return kept
-}
+/** Narrower than this a page's own list drops columns too, instead of scrolling sideways: a phone. */
+const NARROW_TABLE = 560
 const OVERSCAN_ROWS = 12
 
 export function ListRenderer(props: ListRendererProps) {
@@ -389,6 +335,10 @@ function ListView({
   )
   const unavailable = embedded ? 0 : listState.filters.length - applicable.length
   const groupBy = !embedded && listState.groupBy && schema.list.groupable?.includes(listState.groupBy) ? listState.groupBy : null
+  // What a board would make columns of: the grouping that is on, else the model's own pipeline.
+  const stageField = schema.workflow?.field
+  const boardBy = groupBy ?? (stageField && schema.list.groupable?.includes(stageField) ? stageField : null)
+  const board = groupBy !== null && listState.layout === 'board'
   // The column the list is grouped by says, on every row, what the group header above it already says.
   // The room the table has (measured once it is on screen).
   const [viewportWidth, setViewportWidth] = useState(0)
@@ -400,7 +350,8 @@ function ListView({
     // looking at): a column of ticks says it again on every row.
     const archive = schema.archive_field
     const kept = archive ? base.filter((name) => name !== archive) : base
-    return kept.length > 0 ? kept : base
+    const full = kept.length > 0 ? kept : base
+    return viewportWidth > 0 && viewportWidth < NARROW_TABLE ? columnsThatFit(schema, full, viewportWidth) : full
   }, [visibleColumns, groupBy, embedded, schema, viewportWidth])
 
   const query = useMemo(() => {
@@ -523,6 +474,23 @@ function ListView({
     flat.retry()
     aggregate.retry()
   }
+  const [importing, setImporting] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  /** The rows and columns on screen, as a CSV: the same query the list itself sends. */
+  const exportList = async () => {
+    setExporting(true)
+    try {
+      const params = new URLSearchParams(query)
+      params.set('columns', visibleColumns.join(','))
+      if (ordering) params.set('ordering', ordering)
+      await apiDownload(`/data/${appLabel}/${model}/export/?${params}`, `${model}.csv`)
+    } catch (error) {
+      const reason = error instanceof ApiError ? (Object.values(error.validation ?? {})[0]?.[0] ?? error.message) : 'Try again.'
+      toast({ kind: 'error', message: `Couldn’t export ${plural}. ${reason}` })
+    } finally {
+      setExporting(false)
+    }
+  }
 
   useEffect(() => {
     if (status === 'ready') onTotal?.(recordCount)
@@ -631,7 +599,7 @@ function ListView({
           if (state) {
             return (
               <ListCell>
-                <StatusChip label={state.label} tone={state.tone} />
+                <StatusChip label={state.label} tone={state.tone} progress={stageProgress(schema.workflow, state.value)} />
               </ListCell>
             )
           }
@@ -698,7 +666,8 @@ function ListView({
     const observer = new ResizeObserver(([entry]) => setViewportWidth(entry.contentRect.width))
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+    // The table comes and goes with the layout: measure the one on screen.
+  }, [board])
 
   // A new density is a new row height: re-measure.
   useEffect(() => {
@@ -737,6 +706,9 @@ function ListView({
     setUserSized(true)
   }
   const plural = schema.verbose_name_plural
+  const nothingYet = status === 'ready' && recordCount === 0 && !listState.q && applicable.length === 0 && !showArchived && !filter
+  // The board shows its own empty columns; with no records at all, or an error, the state panel below speaks.
+  const showBoard = board && status !== 'error' && !(status === 'ready' && total === 0)
 
   const openRow = (index: number, event: React.MouseEvent | React.KeyboardEvent) => {
     const record = getRow(index)
@@ -909,6 +881,38 @@ function ListView({
             {showArchived ? `${verbs.archived} ${plural}` : capitalize(plural)}
           </h1>
           <div className="list-head__actions">
+            {status === 'ready' && recordCount > 0 && (
+              <Button
+                variant="outline"
+                className="h-[var(--control-height)]"
+                disabled={exporting}
+                onClick={() => void exportList()}
+                title="Download these rows and columns as a spreadsheet (CSV)"
+              >
+                <Download className="size-4" aria-hidden />
+                <span className="list-head__quiet-label">{exporting ? 'Exporting…' : 'Export'}</span>
+              </Button>
+            )}
+            {schema.actions.create && !showArchived && (
+              <>
+                <Button variant="outline" className="h-[var(--control-height)]" onClick={() => setImporting(true)}>
+                  <Upload className="size-4" aria-hidden />
+                  <span className="list-head__quiet-label">Import</span>
+                </Button>
+                <ImportDialog
+                  open={importing}
+                  onOpenChange={setImporting}
+                  appLabel={appLabel}
+                  model={modelRef.model}
+                  singular={schema.verbose_name}
+                  plural={plural}
+                  onImported={(count) => {
+                    toast({ kind: 'success', message: `Imported ${count.toLocaleString()} ${count === 1 ? schema.verbose_name : plural}` })
+                    retry()
+                  }}
+                />
+              </>
+            )}
             {schema.actions.create && !showArchived && (
               <Button asChild className="h-[var(--control-height)]">
                 <RecordRef model={modelRef} id="new">
@@ -985,7 +989,7 @@ function ListView({
             <GroupControl
               options={groupable}
               groupBy={groupBy}
-              onGroupBy={(field) => setListState({ groupBy: field, collapsed: [] })}
+              onGroupBy={(field) => setListState({ groupBy: field, collapsed: [], ...(field ? {} : { layout: null }) })}
             />
           </FilterBar>
           {dropped > 0 && (
@@ -996,6 +1000,8 @@ function ListView({
           </div>
           <div className="list-toolbar__actions">
           <ListControls
+            layout={board ? 'board' : null}
+            onLayout={boardBy ? (layout) => setListState({ layout, groupBy: boardBy }) : undefined}
             density={density}
             onDensity={(next) => (listState.view ? setListState({ density: next }) : prefs.set({ density: next, hidden, extra }))}
             // Every field this user can read, declared columns first. Long
@@ -1047,7 +1053,9 @@ function ListView({
         />
       )}
 
-      {!embedded && (
+      {/* Nothing recorded at all: figures over nothing (an average of no products is not Rs 0) say less than the
+          one line that says how to start. */}
+      {!embedded && !nothingYet && (
         <SummaryStrip
           summaries={summaries}
           loading={aggregate.state.status === 'loading'}
@@ -1058,6 +1066,21 @@ function ListView({
         />
       )}
 
+      {showBoard && (
+        <BoardView
+          schema={schema}
+          modelRef={modelRef}
+          groups={groups}
+          groupBy={groupBy}
+          columns={shownColumns}
+          query={query}
+          ordering={ordering}
+          collapsed={listState.collapsed}
+          onToggle={toggleGroup}
+        />
+      )}
+
+      {!showBoard && (
       <div
         ref={scrollRef}
         className="list-scroll"
@@ -1336,6 +1359,7 @@ function ListView({
           )}
         </div>
       </div>
+      )}
     </div>
   )
 }

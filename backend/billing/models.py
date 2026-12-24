@@ -137,6 +137,8 @@ class Bill(ClickerModel):
     class Schema:
         icon = 'receipt'
         display_field = 'label'
+        # What people call a bill when they ask Command for one.
+        also_called = ['invoice', 'invoices']
         archive_field = None
         field_types = {'amount_total': 'currency', 'amount_paid': 'currency', 'amount_adjusted': 'currency'}
         domains = {'customer': {'is_customer': True}}
@@ -144,6 +146,25 @@ class Bill(ClickerModel):
         numbering = {'field': 'number', 'prefix': 'BILL', 'digits': 5}
         on_save = 'on_save'
         search_fields = ['number']
+        # `notes` stays off it: gate-out writes what wasn't approved there, for the company's own eyes.
+        document = {
+            'title': 'Invoice',
+            'to': 'customer',
+            'to_fields': ['street', 'street2', 'city', 'tax_id'],
+            'facts': ['number', 'issue_date', 'due_date'],
+            'lines': 'lines',
+            'line_columns': ['description', 'quantity', 'unit_price', 'amount'],
+            'totals': [
+                {'field': 'amount_total', 'label': 'Total'},
+                {'field': 'amount_paid', 'label': 'Paid', 'hide_zero': True},
+                {'field': 'amount_adjusted', 'label': 'Reductions', 'hide_zero': True},
+                {'field': 'balance', 'label': 'Balance due'},
+            ],
+            'final': ['posted'],
+            # It has no seller tax number, tariff heading or tax line yet, which a tax invoice must
+            # (Sindh Sales Tax on Services Rules 2011, rule 29): it says so rather than pass for one.
+            'note': 'This is not a sales tax invoice.',
+        }
         list_display = ['customer', 'number', 'issue_date', 'due_date', 'amount_total', 'balance', 'payment_status', 'state']
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]
 
@@ -207,6 +228,13 @@ class Bill(ClickerModel):
             {'label': 'Overdue', 'icon': 'alarm-clock', 'tone': 'danger', 'aggregate': 'sum', 'field': 'balance', 'filter': ['payment_status:in:overdue']},
             {'label': 'Collected this month', 'icon': 'circle-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'paid_this_month'},
             {'label': 'Bills', 'icon': 'receipt', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:posted']},
+        ]
+        # What a bill is opened to find out: how much, how much has come in, what is left and how late it is.
+        record_summaries = [
+            {'label': 'Total', 'aggregate': 'sum', 'field': 'amount_total'},
+            {'label': 'Paid', 'aggregate': 'sum', 'field': 'amount_paid'},
+            {'label': 'Balance', 'aggregate': 'sum', 'field': 'balance'},
+            {'label': 'Days overdue', 'aggregate': 'sum', 'field': 'days_overdue'},
         ]
         views = [
             {

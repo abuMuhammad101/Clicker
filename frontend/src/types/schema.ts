@@ -197,9 +197,17 @@ export interface ModelSchema {
   /** Fields (selections with tones) drawn as chips beside the state in the record's header. */
   header_fields?: string[]
   /** Labels of the record's own figures this user may read; the values ride on the record. */
-  record_summaries?: { key: string; label: string; type: string }[]
+  record_summaries?: {
+    key: string
+    label: string
+    type: string
+    /** The field this figure is, when it is one plain field: reading the record, it is not listed again. */
+    field?: string
+  }[]
   /** Null when the model has no workflow. */
   workflow?: WorkflowSchema | null
+  /** What a record of this model prints as ("Invoice"); null when it doesn't, or this user can't read all of it. */
+  document?: { title: string } | null
   /** A boolean field where false means archived; null when the model can't be archived. */
   archive_field?: string | null
   /** Each record is a person (the team): a list leads each row with their initials. */

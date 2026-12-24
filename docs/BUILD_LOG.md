@@ -2193,3 +2193,117 @@ Hassan's brief: the product looked overloaded with no visual hierarchy or access
 - `WorkflowDock` takes `layout="line"`: the stage, its place on the path and what the next step means for this record ("Once posted, it can't be edited…"), one line of text, no buttons, no rail, no chevron. A locked record's reason replaces the note. The form passes `line` for an existing record and `row` for a new one, so New keeps the full card (where it starts, what comes next); the step is taken from the read view's header and dock, unchanged.
 - tsc clean, 60 frontend tests pass (one new). Checked at 1440 (edit, new) and 1280 dark.
 - **Next single action:** Hassan looks at a bill in Edit and says whether the line is enough.
+
+## 2026-12-18 | cloud container | Packs, part 1: a company picks its pack (branch `claude/project-thread-7bj9i6`)
+
+Hassan's decision: the demo journeys become generic **packs** a company chooses at setup, then (in order) its own words, a spreadsheet importer, invitations and password reset, a Ctrl K command bar with "Waiting for you", and plain-language questions. This is part 1.
+
+- **`foundation/packs.py`**: four packs, named after how work runs, not an industry: *Jobs and projects* (runs the clearance apps), *Recurring billing and collections* (water), *Trading and distribution* and *Purchases and expenses* (listed, not available yet). Which pack runs: `CLICKER_JOURNEY` if set (the demo machines, unchanged), else the company's stored choice, else everything (tests, development). Cached per process for 30 s and cleared on choose.
+- **`foundation.Workspace`** (one row: one database is one company): name, pack, who chose it and when. `GET /api/workspace/` says whether setup is needed and lists the packs; `POST` chooses once (Owner, Manager or superuser; 403 otherwise, 409 a second time or when the server fixes the pack, 400 for an unready or unknown pack and for any other key). The choice is audited ("Set up as Jobs and projects"), seeds the pack's roles and gives the chooser its top role, in one transaction.
+- **Pack boundary:** a computed field whose `requires` names a model of another pack is dropped for everyone, superusers included (`_may_read_required` checks `is_exposed`). Contact's "Open recovery cases" no longer reaches a clearing agency. Related lists already checked exposure.
+- **Frontend:** a `SetupGate` in `App.tsx` shows `features/setup/SetupPage` (name + pack cards from the server, unready packs shown as "Coming soon") to someone who may set up while nothing is chosen; then reloads into the pack's home list. Recents' empty state now offers the pack's home list (`WorkspaceContext`), not the first app.
+- Tests: 10 new in `foundation/test_packs.py` (each proves a denial); backend 349 OK, `tsc -b` clean, vitest green. Seen in the browser: setup page, its errors, choose Jobs and projects → lands on Jobs, water gone from the sidebar.
+- Not yet: the sidebar still says "Clearing agency" and "Jobs": the customer's own words are part 2.
+- **Next single action:** part 2, the customer's own words: record and stage names and on/off parts stored as settings and merged into the schema.
+
+## 2026-12-18 | cloud container | Packs, part 2: the company's own words
+
+**Done.** `Workspace.words` holds the company's words: what one piece of work is called (from the pack's noun list), renamed steps, and parts switched off. `foundation/words.py` applies them, server side, everywhere a label is born: registry, schema, workflow buttons and sentences, list views, summaries (labels and help), recents and refusals. A switched-off model is not exposed (404, off the sidebar). Setup is now two steps: name and pack, then "Put it in your words" with a live preview. `PATCH /api/workspace/` changes the words later (top role only, audited). 16 pack tests; 355 backend tests pass; tsc and vitest clean; checked in the browser (Project noun, containers off: sidebar reads Operations / Projects, no Containers).
+
+**Half-finished.** No settings screen for the PATCH yet (the API exists). A module view that only makes sense with a switched-off part (Jobs "Demurrage at risk") still shows; views should be able to name the model they depend on.
+
+**Next single action.** Part 3: the spreadsheet importer (match columns, dry run, row-by-row checks, audited as imported).
+
+## 2026-12-18 | cloud container | Packs, part 3: spreadsheet import
+
+**Done.** `POST /api/data/<app>/<model>/import/` (data/importer.py), one endpoint for every model. The browser reads the CSV (features/import/csv.ts: quotes, line breaks in cells, `;` and tab sheets); the server proposes the column match (name, label, a few cross-business aliases, word overlap), converts cells by field type (Rs and commas, several date formats, yes/no, choice by value or label, pickers by display name within what the user can see), and checks each row with the same serializer a create uses. Dry run writes nothing; a commit is one transaction, all or nothing unless "import the ones that pass", each record audited "Imported from <file>, row N". A row may name a record an earlier row of the same sheet adds (a person under a company in the same file). Only the create allowlist is importable. An Import button sits beside New on every list the user may add to. 11 import tests; 366 backend tests pass; tsc and vitest clean; checked in the browser with `gtm/sample-sheets/contacts-messy.csv`.
+
+**Half-finished.** CSV only (Excel files must be saved as CSV). Missing linked records (a client that doesn't exist yet) are reported, not created.
+
+**Next single action.** Part 4: invitations, set password, forgot password.
+
+## 2026-12-18 | cloud container | Packs, part 4: invitations and passwords
+
+**Done.** A team member added with an email gets an account at once (signed in with that email, no password, their role as their group) and an invitation email with a set-password link (`accounts/passwords.py`; Django's reset token: works once, dies on deactivation, 3 days). The Team list shows a computed "Sign-in" column: Invited, Can sign in, Deactivated, No account. Public `/forgot-password` and `/set-password` screens share the sign-in layout; asking for a link answers the same whether or not the email exists, and is throttled (5 an hour per address). Setting a password ends the person's other sessions. Sign-in accepts an email in any case. 9 invite tests; 375 backend tests pass; checked in the browser end to end.
+
+**Half-finished.** Production needs an email provider (EMAIL_HOST etc. and CLICKER_APP_URL on Render); until then links only reach the server log. The sign-in panel's copy ("Run every job…") is still the Jobs pack's.
+
+**Next single action.** Part 5: Ctrl K command bar and "Waiting for you".
+
+## 2026-12-18 | cloud container | Packs, part 5: command bar and "Waiting for you"
+
+**Done.** `GET /api/waiting/` (userstate/waiting.py) lists, across every module, the records whose next step forward is this user's: in a state the step starts from, granted, its `when` applies, not barred to its maker (`not_by`), from `scoped_queryset`. Exits (Cancel, Reject: targets off the path) are never a to-do. Home shows it under the greeting; nothing draws when nothing waits. Ctrl K / ⌘K (and Search at the top of the sidebar) opens the command bar: waiting steps, records found through each model's own search endpoint, Go to, and New <thing> for models the user may add (`can_create` now in the registry). 6 waiting tests; 381 backend tests pass; checked in the browser.
+
+**Half-finished.** Record search fans out to up to 10 list endpoints per keystroke pause; one cross-model search endpoint would be cheaper when data grows.
+
+**Next single action.** Part 6: plain-language questions.
+
+## 2026-12-18 | cloud container | Packs, part 6: plain-language questions
+
+**Done.** `POST /api/ask/` (data/ask.py) reads a question into the list query grammar (model, filters, count or sum) and runs it exactly as the list does: `scoped_queryset`, filters checked against readable fields, archived left out. It knows the company's own words (record and step names), "open", yes/no fields, amounts with k/lakh/crore/million, date presets and "older than N days", a linked record by name ("for Bolan") and a listed text value ("in Quetta"). Every answer shows how it was read (chips) and links to the list with those filters, so it can be checked by eye. Rule-based and on this server: no question or record goes to an outside service. In the command bar, a question offers "Ask"; the answer appears in place. 7 ask tests; 388 backend tests pass; checked in the browser.
+
+**Half-finished.** No language model yet: `interpret()` is the seam where one (a free tier, or Claude) can turn freer questions into the same query, which keeps the permission story intact because the model never sees records. Questions it can't read get a sentence on how to ask.
+
+**Next single action.** Hassan judges PR 7 in the browser (setup, import, invite, Ctrl K); then merge into redesign/mercury and decide the email provider for invites in production.
+
+## 2026-12-24 | cloud container | Pilot gaps: export any list, print an invoice
+
+**Done.** The two pieces the growth strategy says a pilot needs and nothing covered yet.
+- `GET /api/data/<app>/<model>/export/` (data/export.py): any list as CSV with the filters, search, order and columns on screen, from the same `_list_queryset` as the list. Only readable columns (others refused), links the reader can't open say "Restricted", text that a spreadsheet would run as a formula is defused, 20,000 rows at most. An Export button sits beside Import on every list with rows.
+- `Schema.document` + `GET …/<pk>/document/` (data/document.py): a model says what it prints as (Bill: "Invoice", to its customer, its lines and totals). All or nothing: someone who can't read every part isn't offered it. `notes` stays off, because gate-out writes unapproved costs there. A draft or cancelled bill says so on the page. `surfaces/DocumentPage` is a new container at `/print/<app>/<model>/<id>` and doesn't know it shows an invoice; the PDF is the browser's own.
+- `FormRenderer` gained a Print link, shown when the schema has a `document`. 15 new backend tests (403 pass), 2 new frontend tests (64 pass), tsc clean. Checked in the browser at 1366, light and dark, and as an A4 PDF.
+
+**Half-finished.** The invoice shows the company's name only (from setup; the demo databases have none). Its address, NTN and bank details aren't stored anywhere yet. No customer statement to print, and no email of either. It prints "This is not a sales tax invoice" because it lacks what Sindh's rule 29 asks for (both parties' tax numbers and addresses, tariff heading, tax rate and amount), and since the Sindh Finance Act 2026 the software's supplier can be fined for non-compliant invoices. Get a tax adviser's word before a customer relies on it.
+
+**Next single action.** Hassan judges the invoice by eye; then company details (address, NTN, bank account) in setup, printed on the invoice.
+
+## 2026-12-24 | cloud session | design pass over the existing screens
+
+- **Lists can be boards.** Any list with a groupable workflow (or a grouping on) has a Table / Board switch. The board is the same groups, filters, sort and columns drawn as cards; `Schema.views` takes `'layout': 'board'`, saved views keep it, and it means nothing without a grouping. Jobs by stage and recovery cases By stage open as boards. Dragging a card runs the workflow transition to that column, only where the server says this person may, and always asks first. It never writes the state itself. The same steps are buttons in the peek, so nothing needs a pointer.
+- **Stage progress.** Along a path of four or more steps, a state's chip leads with a ring filled as far as it has got. Assessed, Duty paid and Examined are blue now, not amber: amber and red are for risk.
+- **Columns.** Minimum widths are honest for links, people and crore amounts. A narrow table (a related list, a phone) keeps the lead, the state and the final amount before the rest. Jobs lists no longer show goods and the deadline by default (still in Columns).
+- **Records.** The document number is quiet beside the name; a record's figures sit in one bordered card (Job and Bill have them now) and Details doesn't repeat them (`record_summaries[].field` in the schema). New records show only what can be filled in.
+- **Phone.** The sidebar is a drawer below 720px; headers, figures and tables fold instead of overlapping.
+- **Renderer capabilities added, plainly:** `ListState.layout`; `FormBody` `omit` and `creating` (internal). No new props on `FormRenderer` or `ListRenderer`. The stage card's three behaviours are unchanged.
+- Rehearsal: both journeys pass. Steps A3, B7 and B8 were reading the old record layout (no Activity tab, notes in a textarea) and are updated.
+- **Half-finished:** Bills with every column still scrolls sideways at 1366 for roles that see both Payment status and State.
+- **Next single action:** Hassan looks at Jobs by stage and one job on a laptop and a phone, and says what is still too heavy.
+
+## Dec 24: Setup redesigned as a one-question-at-a-time journey
+
+**Done.** The pack setup page (`frontend/src/features/setup/`) is now a journey of up to five questions, one per screen: company name, how work runs (the pack), the word for one piece of work, its steps, and the optional parts. On the right, a flat copy of the app assembles from the answers as they are given: the company's name and initial in the sidebar, the pack's own lists, the list renamed to the chosen noun, the step names as tabs and chips, a switched-off part disappearing. Bars stand in for rows, so nothing there reads as data. Pressing Set up shows what setup is really doing (naming the workspace, adding the lists, setting the steps, creating the roles, making you the top role), ticking off while the request runs; the last line waits for the server. Then a ready screen with a summary and one button that opens the list just named. Coming-soon packs are one muted line, not cards. Motion only answers an action and stops under reduced motion. Below 960px the preview is hidden.
+
+Research: Mobbin flows from Mercury (one question per screen, hairline progress), Linear (minimal centred steps, "That was easy" ending), Teachable, Apollo, Adaline and Chatbase (live preview beside the questions). Principles: spark effect (a name first), reciprocity and visible personalisation (every answer lands in the preview), goal gradient (accurate counter, a pack with fewer questions shows fewer), labour perception (real work, shown), peak-end (the ready screen).
+
+Backend: each available pack in GET /api/workspace/ now also lists `plurals`, `parts` (its own models, home first, from the app registry), `group`, `roles` and `top_role`, for the preview. No change to what POST accepts. Test: `test_the_preview_names_only_the_packs_own_lists_home_first`.
+
+**Next single action:** Hassan reviews the journey screenshots in /mnt/project-files/design/onboarding/ and says where it should be harder on craft.
+
+**Same day, after Hassan's review ("too bulky"):** restyled after Cofounder (Mobbin). One tinted canvas, no split panel. The company sits in a small card at the centre of a hairline ring and its lists arrive on the ring as answers come in (renamed by the noun, removed when switched off). One small question below (15px title, 13px muted lead), compact controls, dots for progress. Steps are a wrap of small editable tags. Setting up shows one line of real work at a time; the ready screen is one sentence and one button.
+
+**Same day: the Jobs pack reads neutral.** A pack can declare neutral words (`PACKS[...]['neutral']`: field labels and the home icon) and a number prefix per noun (`prefixes`); setup stores them in `Workspace.words` (`fields`, `look`), so a company that chose the pack sees "Description" and "Assigned to", a briefcase, and PRJ-2026-0001 for projects. The demo machines (CLICKER_JOURNEY) are untouched: chosen words don't apply there. Two generic rules: a form group may declare `requires: ['app.model']` and is left out (with its optional fields) when that part is off (Job's consignment group needs containers); a module view whose filter can't apply here is not offered (Demurrage at risk with containers off). Records numbered before keep their old numbers.
+
+**Same day: role names.** A pack may declare `neutral_roles` ({when_off, names}). When the company switches that part off, `Workspace.words.roles` renames the roles a person reads (Documentation → Office, Field agent → Field staff) on the Team page, invites and View as; the Group names, grants and record rules keep the original keys. Containers on, or the demo machines: unchanged.
+
+**Same day: generic language.** `PACKS[...]["neutral_words"]` ({when_off, states, phrases, models, choices}) applies when the company switches that part off: steps start as Received, Documents in, Planned, Quoted, Approved, In progress, Completed, Delivered, Closed (stored as `base_states`, under the company's own renames); actions and sentences (File GD → Plan, Gate out → Deliver…) through `phrases`, which `words.reword` applies first (transition hints and waiting verbs now go through reword too); Disbursements read as Costs and their kinds as Government fees, Site charges, Third-party fees, Handling, Labour, Late fees. A link to a renamed model reads in its new name (Cost → Project). Setup asks about the optional part before the steps, so the steps start in the right words.
+
+## 2026-12-24 | cloud container | Command: say what you need, see exactly what will change, confirm (branch `claude/project-thread-bodn8x`, on PR 7)
+
+Hassan's "command center" is Mercury's Command: a chat that helps with the day's work. Clicker's runs on its own engine, with no AI model and no running cost.
+
+**Done.**
+- **`backend/command/`**: a sentence becomes a structured request (`language`, `lexicon`, `reading`, `understand`), which runs through the same data layer as every screen. It reads each model's schema, so it knows a new module, and the company's own words, with no code for either. It answers (figures, lists, splits, comparisons, one record, its history, what needs attention) and it acts (create, change, assign, take a step or several, archive, on one record or up to the limit at once, chained with "then").
+- **Nothing changes unseen.** A command is rehearsed in a transaction that is rolled back; the card shows what really happened in the rehearsal, knock-on effects included (gate out drafts the invoice and bills the disbursements). Confirm runs it again and compares: if anything moved in between, it does nothing and shows the new plan. Records left out are listed with the reason. A command with a word it didn't understand does nothing; a question says which words it left out.
+- **Third law:** rows through `scoped_queryset`, writes through the same allowlist, serializer, workflow and audit as the API (`data/writes.py`, taken out of the views so there is one path). Effects on records a person can't open are counted, never named. Conversations are private to their owner. Read-only while viewing as a role.
+- **Screens** (`frontend/src/features/command/`): Command in the sidebar, `/command` and `/command/<id>`, and the same conversation in a panel beside any page (Ctrl J), which knows the open record, so "set the vessel to…" needs no name. The page behind updates at once. Ctrl K hands any sentence to it. This replaces `/api/ask/` from part 6.
+- **Renderer change, said plainly:** `FormRenderer` now takes in a change to its own record made elsewhere on the screen (it already listened, but only for linked names). Unsaved edits are kept.
+- 36 command tests, each permission rule with a denial; 420 backend tests; 72 frontend tests; `tsc -b` clean.
+
+**Half-finished / known limits.**
+- Undo covers field changes and new records that can be archived. A workflow step has no undo: the workflow's own way back applies.
+- Past answers are kept as they were when given; only plan cards update.
+- English only. `reading.read` / `understand.command` is the seam where a language model could turn freer sentences into the same request later, still without seeing records or skipping the confirm.
+
+**Next single action.** Hassan talks to Command on the clearing agency data and says where it misreads them and where the look is still too heavy.
+
+**Same day: Command in the company's own words** (Hassan: "make the product language generic"). Its built-in examples named a clearing agency's job; they now quote one of the company's own records, stages and fields. It also finds records by the pack's number prefix (PRJ-2026-0001), and by the old one on earlier records. Tests set up a "project" company with containers off and check nothing it says is in the old trade's words. Stage and step names come from the schema, so they follow whatever the pack settles on.

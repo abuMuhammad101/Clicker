@@ -32,10 +32,12 @@ TOP_ROLES = (MANAGER, OWNER)
 
 
 def journey():
-    """The running journey's settings, or None when every app is exposed (tests, development)."""
+    """The running pack's journey settings (see foundation.packs), or None when every app is exposed."""
     from django.conf import settings
 
-    return settings.CLICKER_JOURNEYS.get(settings.CLICKER_JOURNEY)
+    from .packs import running_journey
+
+    return settings.CLICKER_JOURNEYS.get(running_journey())
 
 
 def top_roles():

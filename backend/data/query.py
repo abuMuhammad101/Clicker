@@ -68,7 +68,7 @@ from django.db.models import Avg, Case, Count, F, IntegerField, Q, Sum, Value, W
 from django.db.models.functions import TruncMonth
 from rest_framework.exceptions import ValidationError
 
-from foundation import computed
+from foundation import computed, words
 
 TEXT_TYPES = ('text', 'longtext', 'email', 'phone', 'url')
 NUMBER_TYPES = ('integer', 'decimal', 'currency')
@@ -506,7 +506,7 @@ def summaries(queryset, model, fields, today=None, specs=None, keep_empty=False,
             value = decimal.Decimal(value or 0).quantize(decimal.Decimal(1).scaleb(-places))
         result.append({
             'key': str(index),
-            'label': spec['label'],
+            'label': words.reword(model, spec['label']),
             'aggregate': kind,
             'type': field_type,
             'value': str(value if value is not None else 0) if not (keep_empty and value is None) else None,
@@ -514,7 +514,7 @@ def summaries(queryset, model, fields, today=None, specs=None, keep_empty=False,
             # Presentation only: a lucide icon name and a tone for its tile, and a sentence for its tooltip.
             'icon': spec.get('icon'),
             'tone': spec.get('tone', 'accent'),
-            'help': spec.get('help'),
+            'help': words.reword(model, spec['help']) if spec.get('help') else None,
         })
     return result
 
@@ -564,8 +564,10 @@ def declared_views(model):
     return list(getattr(schema, 'views', []) or [])
 
 
-VIEW_KEYS = ('filters', 'ordering', 'group_by', 'collapsed', 'columns', 'density')
+VIEW_KEYS = ('filters', 'ordering', 'group_by', 'collapsed', 'columns', 'density', 'layout')
 DENSITIES = ('compact', 'default', 'comfortable')
+# How a grouped list is drawn: rows under group headers, or a column of cards per group.
+LAYOUTS = ('table', 'board')
 
 
 def narrow_view(state, fields):
@@ -615,6 +617,9 @@ def narrow_view(state, fields):
 
     density = state.get('density')
     narrowed['density'] = density if density in DENSITIES else None
+
+    # A board is its groups: without a grouping this user may see, the view is an ordinary table.
+    narrowed['layout'] = 'board' if group_by and state.get('layout') == 'board' else None
     return narrowed, dropped
 
 
@@ -632,4 +637,9 @@ def check_views(model, fields):
         group_by = view.get('group_by')
         if group_by and (group_by not in fields or not groupable(fields[group_by])):
             problems.append(f'view “{view.get("label")}” groups by {group_by!r}, which can’t be grouped.')
+        layout = view.get('layout')
+        if layout is not None and layout not in LAYOUTS:
+            problems.append(f'view “{view.get("label")}” has layout {layout!r}; use one of {", ".join(LAYOUTS)}.')
+        if layout == 'board' and not group_by:
+            problems.append(f'view “{view.get("label")}” is a board, so it needs a `group_by`.')
     return problems

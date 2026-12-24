@@ -99,6 +99,6 @@ class TeamTests(TestCase):
 
     def test_the_list_shows_role_status_and_last_sign_in(self):
         schema = self.manager_client.get('/api/schema/core/staff/').json()
-        self.assertEqual(schema['list']['columns'], ['display_name', 'role', 'active', 'last_sign_in'])
+        self.assertEqual(schema['list']['columns'], ['display_name', 'role', 'sign_in', 'last_sign_in'])
         self.assertEqual(schema['fields']['last_sign_in']['type'], 'datetime')
         self.assertEqual(schema['verbose_name_plural'], 'team')

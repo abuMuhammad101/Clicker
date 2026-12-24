@@ -43,7 +43,7 @@ export function SignInForm({ fixedUsername, onSubmit, secondaryAction, submitLab
 
   const submit = async () => {
     if (!username.trim() || !password) {
-      setError('Enter your username and password.')
+      setError('Enter your email or username, and your password.')
       return
     }
     setSubmitting(true)
@@ -82,7 +82,7 @@ export function SignInForm({ fixedUsername, onSubmit, secondaryAction, submitLab
       <div className="sign-in-form__fields">
         <TextField
           name="username"
-          label="Username"
+          label="Email or username"
           placeholder=""
           value={username || null}
           onChange={(value) => setUsername(value ?? '')}

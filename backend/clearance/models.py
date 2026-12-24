@@ -100,13 +100,12 @@ class Job(ClickerModel):
         empty_groups = ['state']
         search_fields = ['number', 'reference', 'bl_number', 'vessel', 'goods']
         list_display = [
-            'client', 'number', 'goods', 'state', 'demurrage_status', 'demurrage_next_deadline',
-            'assigned_to', 'days_in_stage', 'billable_total',
+            'client', 'number', 'state', 'demurrage_status', 'assigned_to', 'days_in_stage', 'billable_total',
         ]
         list_sort = [{'field': 'number', 'direction': 'desc'}]
         groups = [
             {'label': 'The job', 'fields': ['number', 'client', 'reference', 'goods', 'assigned_to']},
-            {'label': 'The consignment', 'fields': ['bl_number', 'vessel', 'terminal', 'port_of_origin', 'eta']},
+            {'label': 'The consignment', 'fields': ['bl_number', 'vessel', 'terminal', 'port_of_origin', 'eta'], 'requires': ['clearance.container']},
             {
                 'label': 'Where it stands',
                 'fields': ['demurrage_status', 'demurrage_next_deadline', 'containers_count', 'stage_since', 'days_in_stage'],
@@ -178,11 +177,19 @@ class Job(ClickerModel):
             {'label': 'To be invoiced', 'icon': 'file-text', 'tone': 'positive', 'aggregate': 'sum', 'field': 'billable_total', 'filter': ['state:in:released,gate_out'], 'ignore_view_filters': True},
             {'label': 'Paid out, open jobs', 'icon': 'hand-coins', 'tone': 'info', 'aggregate': 'sum', 'field': 'disbursements_total', 'filter': ['state:in:booked,documents_in,gd_filed,assessed,duty_paid,examined,released,gate_out']},
         ]
+        # What a job is opened to find out: the money on it, and how long it has sat where it is.
+        record_summaries = [
+            {'label': 'To be invoiced', 'aggregate': 'sum', 'field': 'billable_total'},
+            {'label': 'Paid out', 'aggregate': 'sum', 'field': 'disbursements_total'},
+            {'label': 'Service fee', 'aggregate': 'sum', 'field': 'service_fee'},
+            {'label': 'Days in stage', 'aggregate': 'sum', 'field': 'days_in_stage'},
+        ]
         views = [
             {
                 'key': 'by_stage',
                 'label': 'Jobs by stage',
                 'group_by': 'state',
+                'layout': 'board',
                 'filters': ['state:in:booked,documents_in,gd_filed,assessed,duty_paid,examined,released,gate_out'],
                 'columns': ['client', 'number', 'goods', 'demurrage_status', 'demurrage_next_deadline', 'assigned_to', 'days_in_stage', 'billable_total'],
                 # The early stages are just counts and sums; the stages where the money and the risk are stay open.
@@ -207,8 +214,9 @@ class Job(ClickerModel):
             'field': 'state',
             'path': ['booked', 'documents_in', 'gd_filed', 'assessed', 'duty_paid', 'examined', 'released', 'gate_out', 'closed'],
             'tones': {
-                'documents_in': 'info', 'gd_filed': 'info', 'assessed': 'warning', 'duty_paid': 'warning',
-                'examined': 'warning', 'released': 'positive', 'gate_out': 'positive', 'closed': 'neutral',
+                # In hand is blue all the way along; the chip's ring says how far. Amber and red are kept for risk.
+                'documents_in': 'info', 'gd_filed': 'info', 'assessed': 'info', 'duty_paid': 'info',
+                'examined': 'info', 'released': 'positive', 'gate_out': 'positive', 'closed': 'neutral',
                 'cancelled': 'neutral',
             },
             'locked': ['closed', 'cancelled'],

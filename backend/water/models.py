@@ -505,7 +505,7 @@ class RecoveryCase(ClickerModel):
                 'filters': ['owner:empty', 'state:in:open,notice_1,notice_2,legal,instalment,disconnection_ordered'],
                 'ordering': '-outstanding',
             },
-            {'key': 'by_stage', 'label': 'By stage', 'group_by': 'state'},
+            {'key': 'by_stage', 'label': 'By stage', 'group_by': 'state', 'layout': 'board'},
             {'key': 'biggest', 'label': 'Biggest balances', 'ordering': '-outstanding'},
             {'key': 'due_this_month', 'label': 'Next action this month', 'filters': ['next_action_date:preset:this_month']},
         ]

@@ -65,6 +65,7 @@ And for how it reads on screen, all optional:
   field another transition is `not_by`) gets its hint written for it: "This
   goes to a Manager for approval."
 """
+from . import words
 from django.core.exceptions import ImproperlyConfigured
 
 TONES = ('positive', 'warning', 'danger', 'critical', 'info', 'neutral')
@@ -132,7 +133,8 @@ def state_of(obj):
 
 def state_label(model, value):
     decl = declaration(model)
-    return str(dict(model._meta.get_field(decl['field']).choices).get(value, value))
+    default = str(dict(model._meta.get_field(decl['field']).choices).get(value, value))
+    return words.state_name(model, value, default)
 
 
 def is_locked(obj):
@@ -151,9 +153,9 @@ def blocked_reason(user, obj, name, check=True):
     spec = declaration(model)['transitions'][name]
     state = state_of(obj)
     if state not in spec['from']:
-        return f'“{spec["label"]}” isn’t possible: this {model._meta.verbose_name} is {state_label(model, state)}.'
+        return f'“{words.reword(model, spec["label"])}” isn’t possible: this {words.singular(model)} is {state_label(model, state)}.'
     if not applies(obj, spec):
-        return spec.get('unavailable') or f'“{spec["label"]}” doesn’t apply to this {model._meta.verbose_name}.'
+        return spec.get('unavailable') or f'“{words.reword(model, spec["label"])}” doesn’t apply to this {words.singular(model)}.'
     barred = barred_reason(user, obj, spec)
     if barred:
         return barred
@@ -168,7 +170,7 @@ def barred_reason(user, obj, spec):
     for not_by in not_by_fields(spec):
         if getattr(obj, model._meta.get_field(not_by).attname) == user.pk:
             field_label = model._meta.get_field(not_by).verbose_name
-            return f'You are this {model._meta.verbose_name}’s {field_label}, so someone else has to do this.'
+            return f'You are this {words.singular(model)}’s {field_label}, so someone else has to do this.'
     return None
 
 
@@ -235,12 +237,12 @@ def _phrase(model, spec):
     this job'. A transition whose label isn't a verb that takes the record as its object ('Duty paid',
     'Request approval') declares `waiting_verb`, with `{this}` where the record goes.
     """
-    this = f'this {model._meta.verbose_name}'
+    this = f'this {words.singular(model)}'
     declared = spec.get('waiting_verb')
     if declared:
-        return declared.replace('{this}', this)
-    label = spec['label'].lower()
-    noun = model._meta.verbose_name.lower()
+        return words.reword(model, declared).replace('{this}', this)
+    label = words.reword(model, spec['label']).lower()
+    noun = words.singular(model).lower()
     if label.endswith(f' {noun}'):
         label = label[: -len(noun)].rstrip()
     return f'{label} {this}'
@@ -261,7 +263,7 @@ def _either_phrases(phrases):
 
 def _hint(model, decl, spec):
     if spec.get('hint'):
-        return spec['hint']
+        return words.reword(model, spec['hint'])
     actor = spec.get('records_actor')
     if not actor:
         return None
@@ -289,7 +291,7 @@ def schema_for(user, model):
         if not may_run(user, model, name):
             continue
         # `phrase`: what the transition is called inside a sentence about this record ("gate out this job").
-        entry = {'name': name, 'label': spec['label'], 'phrase': _phrase(model, spec), 'from': list(spec['from']), 'to': spec['to']}
+        entry = {'name': name, 'label': words.reword(model, spec['label']), 'phrase': _phrase(model, spec), 'from': list(spec['from']), 'to': spec['to']}
         if spec.get('confirm') or spec.get('confirm_with'):
             # `confirm_with` names a method that words the question for one record
             # ("This creates a draft invoice for Rs 12,48,500…"); the record carries that
@@ -302,7 +304,7 @@ def schema_for(user, model):
     path = list(decl.get('path') or [value for value, _ in field.choices])
     states = []
     for value, label in field.choices:
-        state = {'value': value, 'label': str(label), 'tone': tones.get(value, 'neutral')}
+        state = {'value': value, 'label': words.state_name(model, value, str(label)), 'tone': tones.get(value, 'neutral')}
         if value not in path:
             # An exit (Cancelled, Rejected): the step it leaves the path from,
             # so the stepper can place it whichever transitions this user holds.
@@ -345,7 +347,7 @@ def record_status(user, obj, roles_cache=None, checks=False):
         'available': available_now,
         'locked': locked,
         'locked_reason': (
-            f'This {meta.verbose_name} is {state_label(model, state)}, so it can’t be edited.' if locked else None
+            f'This {words.singular(model)} is {state_label(model, state)}, so it can’t be edited.' if locked else None
         ),
         'waiting': None,
         # Transitions this user holds that are in the right state but whose own check refuses

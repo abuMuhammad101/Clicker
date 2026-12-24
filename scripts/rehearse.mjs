@@ -85,10 +85,10 @@ async function journeyA() {
     await p.waitForURL(/\/billing\/payment\/\d+/)
     await settle(p)
     await p.getByRole('button', { name: 'Post' }).click()
-    await waitForText(cashier, /Allocated to \d+ Bill Amount Reversed BILL-/)
+    await waitForText(cashier, /Allocated to \d+ .*BILL-/)
     const text = await pageText(cashier)
     check(/Allocated to bills\s*(\u03A3\s*)?Rs 1,000\.00/.test(text) && /Advance\s*(\u03A3\s*)?Rs 0\.00/.test(text), 'the whole Rs 1,000.00 should be applied to bills, none held as advance')
-    const allocation = text.slice(text.search(/Allocated to \d+ Bill/))
+    const allocation = text.slice(text.search(/Allocated to \d+ /))
     check(allocation.includes(oldest), `the payment should reach ${oldest} (the oldest open bill) first: ${allocation.slice(0, 160)}`)
     check(/Draft Posted/.test(text) || /Posted/.test(text), 'the payment should read as posted')
   })
@@ -198,12 +198,9 @@ async function journeyB() {
   await step('B1 Coordinator opens Jobs by stage', coordinator, async () => {
     await openList(coordinator, 'clearance/job')
     await pickView(coordinator, 'Jobs by stage')
-    // The pipeline is taller than the screen and its rows are virtual: read it at the top and at the bottom.
-    let text = await pageText(coordinator)
-    await coordinator.page.locator('.list-scroll').evaluate((el) => el.scrollTo(0, el.scrollHeight))
-    await settle(coordinator.page)
-    text += ' ' + (await pageText(coordinator))
-    await coordinator.page.locator('.list-scroll').evaluate((el) => el.scrollTo(0, 0))
+    // The pipeline is a board: every stage is a column on the page, whether or not it is scrolled to.
+    await coordinator.page.locator('.board-card').first().waitFor()
+    const text = await pageText(coordinator)
     for (const stage of ['Assessed', 'Duty paid', 'Examined', 'Released']) check(text.includes(stage), `no ${stage} group on the pipeline`)
     check(/Open jobs\s*32/.test(text), 'the strip should say 32 open jobs')
   })
@@ -279,6 +276,8 @@ async function journeyB() {
     await dialog.getByRole('button', { name: /Gate out/ }).click()
     await p.getByText('Gate-out', { exact: true }).first().waitFor({ timeout: 15000 })
     await settle(p)
+    // The trail is a tab of the record now: open it, then read it.
+    await p.getByRole('tab', { name: 'Activity' }).click()
     await p.getByText(/Created by automation when JOB-2026-0007 went to Gate-out/).first().waitFor({ timeout: 15000 })
   })
   await step('B8 Exactly one draft bill, and it names what was left out', owner, async () => {
@@ -291,7 +290,8 @@ async function journeyB() {
     const bill = await pageText(owner)
     check(/Draft/.test(bill), 'the bill should be a draft')
     check(bill.includes('17,10,500.00'), 'the bill total should be Rs 17,10,500.00')
-    const notes = await p.locator('textarea').first().inputValue()
+    // A record opens to read, so its notes are text on the page.
+    const notes = bill.slice(bill.indexOf('Not yet billed'), bill.indexOf('Not yet billed') + 300)
     check(/Not yet billed/.test(notes) && notes.includes('TRN-007') && notes.includes('45,000.00'), `the bill\u2019s notes should name the disbursement left out: ${notes}`)
     const count = await p.evaluate(async (jobNumber) => {
       const response = await fetch(`${location.origin.replace('5274', '8201')}/api/data/billing/bill/?limit=200`, { credentials: 'include' })
