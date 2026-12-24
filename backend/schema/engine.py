@@ -145,7 +145,12 @@ def _field_schema(field, overrides):
         model = field.model
         entry['choices'] = [
             # A workflow's states read in the company's own words ('Received', not 'Booked').
-            {'value': value, 'label': words.state_name(model, value, label) if _is_state_field(model, field.name) else label}
+            {
+                'value': value,
+                'label': words.state_name(model, value, label)
+                if _is_state_field(model, field.name)
+                else words.choice_label(model, field.name, value, label),
+            }
             for value, label in field.choices
         ]
         provider = overrides.get('field_choices', {}).get(name)
