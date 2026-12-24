@@ -63,7 +63,11 @@ def build_words(pack_key, data, current=None):
         'models': dict((current or {}).get('models') or {}),
         'states': dict((current or {}).get('states') or {}),
         'off': list((current or {}).get('off') or []),
+        'fields': {home: dict((spec.get('neutral') or {}).get('fields') or {})},
+        'look': {home: dict((current or {}).get('look', {}).get(home) or {})},
     }
+    if (spec.get('neutral') or {}).get('icon'):
+        words['look'][home]['icon'] = spec['neutral']['icon']
     errors = {}
     if 'noun' in data:
         nouns = {singular: plural for singular, plural in spec['nouns']}
@@ -72,6 +76,8 @@ def build_words(pack_key, data, current=None):
             errors['noun'] = [f'Choose one of: {", ".join(nouns)}.']
         else:
             words['models'][home] = {'singular': noun, 'plural': nouns[noun]}
+            if noun in (spec.get('prefixes') or {}):
+                words['look'][home]['prefix'] = spec['prefixes'][noun]
     if 'off' in data:
         off = data.get('off') or []
         if not isinstance(off, list) or any(item not in spec['optional'] for item in off):
@@ -104,6 +110,7 @@ def _pack_entry(key, spec):
         'icon': spec['icon'],
         'available': spec['available'],
         'nouns': [singular for singular, _ in spec.get('nouns', [])],
+        'plurals': [plural for _, plural in spec.get('nouns', [])],
         'optional': [{'model': model, 'question': question} for model, question in spec.get('optional', {}).items()],
         'steps': [],
     }
@@ -114,7 +121,41 @@ def _pack_entry(key, spec):
         decl = workflow.declaration(model)
         if decl:
             entry['steps'] = [{'value': v, 'label': str(l)} for v, l in model._meta.get_field(decl['field']).choices]
+        entry.update(_preview(key, spec))
     return entry
+
+
+def _preview(key, spec):
+    """
+    What the setup page draws while a company answers: the pack's own lists (the
+    sidebar its team will see) and its roles. Read from the same app registry
+    and role table the running app uses, so the preview can't promise a list
+    that isn't there. Names only: no records, nothing a person couldn't see.
+    """
+    from django.conf import settings
+
+    journey = settings.CLICKER_JOURNEYS.get(spec['journey']) or {}
+    parts = []
+    for app in journey.get('apps', []):
+        for model in sorted(apps.get_app_config(app).get_models(), key=lambda m: str(m._meta.verbose_name_plural)):
+            if not hasattr(model, 'Schema'):
+                continue
+            label = model._meta.label_lower
+            parts.append(
+                {
+                    'model': label,
+                    'label': str(model._meta.verbose_name_plural)[:1].upper() + str(model._meta.verbose_name_plural)[1:],
+                    'icon': getattr(model.Schema, 'icon', None),
+                    'home': label == spec['home'],
+                }
+            )
+    parts.sort(key=lambda part: not part['home'])  # the list the pack opens on comes first
+    return {
+        'parts': parts,
+        'group': spec.get('group'),
+        'roles': list(journey.get('roles', [])),
+        'top_role': journey.get('top_role'),
+    }
 
 
 def describe(user):

@@ -106,7 +106,7 @@ class Job(ClickerModel):
         list_sort = [{'field': 'number', 'direction': 'desc'}]
         groups = [
             {'label': 'The job', 'fields': ['number', 'client', 'reference', 'goods', 'assigned_to']},
-            {'label': 'The consignment', 'fields': ['bl_number', 'vessel', 'terminal', 'port_of_origin', 'eta']},
+            {'label': 'The consignment', 'fields': ['bl_number', 'vessel', 'terminal', 'port_of_origin', 'eta'], 'requires': ['clearance.container']},
             {
                 'label': 'Where it stands',
                 'fields': ['demurrage_status', 'demurrage_next_deadline', 'containers_count', 'stage_since', 'days_in_stage'],

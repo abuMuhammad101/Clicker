@@ -93,6 +93,10 @@ class SavedViewListView(APIView):
         views = []
         for declared in query.declared_views(model):
             state, dropped = query.narrow_view(declared, fields)
+            if len(state['filters']) < len(declared.get('filters') or []):
+                # A view whose question can't be asked here (demurrage, with no containers,
+                # or a field this person can't read) would show every row under its name.
+                continue
             views.append({
                 'id': f'module:{declared["key"]}',
                 'label': words.reword(model, declared['label']),

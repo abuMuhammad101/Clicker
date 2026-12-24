@@ -42,6 +42,14 @@ class PackSetupTests(TestCase):
         self.assertEqual([p['key'] for p in body['packs']], ['jobs', 'recurring', 'trading', 'spend'])
         self.assertNotIn('journey', body['packs'][0])
 
+    def test_the_preview_names_only_the_packs_own_lists_home_first(self):
+        jobs = self.manager_client.get('/api/workspace/').json()['packs'][0]
+        models = [part['model'] for part in jobs['parts']]
+        self.assertEqual(models[0], 'clearance.job')
+        self.assertTrue(all(model.startswith('clearance.') for model in models))
+        self.assertIn('Owner', jobs['roles'])
+        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][2])
+
     def test_choosing_a_pack_sets_the_company_up_and_audits_it(self):
         response = self.choose(name='Harbour Gate', pack='jobs')
         self.assertEqual(response.status_code, 201)
@@ -154,6 +162,34 @@ class OwnWordsTests(TestCase):
         self.assertEqual(self.client_.get('/api/schema/clearance/job/').status_code, 200)
         self.client_.patch('/api/workspace/', {'off': []}, format='json')
         self.assertEqual(self.client_.get('/api/schema/clearance/container/').status_code, 200)
+
+    def test_a_pack_reads_neutral_once_its_industry_parts_are_off(self):
+        from django.db import transaction
+
+        from clearance.models import Job
+        from foundation.numbering import next_number
+
+        self.setup(noun='project', off=['clearance.container'])
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertNotIn('The consignment', [g['label'] for g in schema['groups']])
+        self.assertNotIn('bl_number', schema['fields'])
+        self.assertNotIn('bl_number', schema['list']['search_fields'])
+        self.assertEqual(schema['fields']['goods']['label'], 'Description')
+        views = [v['label'] for v in self.client_.get('/api/views/clearance/job/').json()['views']]
+        self.assertNotIn('Demurrage at risk', views)
+        self.assertIn('Projects by stage', views)
+        registry = self.client_.get('/api/registry/').json()['apps']
+        job = next(m for app in registry for m in app['models'] if m['model'] == 'job')
+        self.assertEqual(job['icon'], 'briefcase')
+        with transaction.atomic():
+            self.assertTrue(next_number(Job).startswith('PRJ-'))
+
+    def test_with_containers_on_the_consignment_stays(self):
+        self.setup(noun='job')
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertIn('The consignment', [g['label'] for g in schema['groups']])
+        views = [v['label'] for v in self.client_.get('/api/views/clearance/job/').json()['views']]
+        self.assertIn('Demurrage at risk', views)
 
     def test_only_the_packs_own_options_are_accepted(self):
         self.assertIn('noun', self.setup(noun='widget').json())
