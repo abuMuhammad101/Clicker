@@ -192,6 +192,30 @@ class OwnWordsTests(TestCase):
         choices = self.client_.get('/api/schema/core/staff/').json()['fields']['role']['choices']
         self.assertIn('Field agent', [c['label'] for c in choices])
 
+    def test_the_whole_pack_speaks_generically_with_containers_off(self):
+        self.setup(noun='project', off=['clearance.container'], states={'booked': 'New'})
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        states = {s['value']: s['label'] for s in schema['workflow']['states']}
+        self.assertEqual((states['booked'], states['gd_filed'], states['gate_out']), ('New', 'Planned', 'Delivered'))
+        actions = [t['label'] for t in schema['workflow']['transitions']]
+        self.assertIn('Plan', actions)
+        self.assertNotIn('File GD', actions)
+        phrases = ' '.join(t.get('phrase') or '' for t in schema['workflow']['transitions'])
+        self.assertNotIn('GD', phrases)
+        self.assertIn('Costs', [r['label'] for r in schema['related_lists']])
+        kinds = self.client_.get('/api/schema/clearance/disbursement/').json()['fields']['kind']['choices']
+        self.assertIn('Government fees', [c['label'] for c in kinds])
+        registry = self.client_.get('/api/registry/').json()['apps']
+        self.assertIn('Costs', [m['label'] for app in registry for m in app['models']])
+        cost = self.client_.get('/api/schema/clearance/disbursement/').json()
+        self.assertEqual(cost['fields']['job']['label'], 'Project')
+
+    def test_with_containers_on_the_clearing_words_stay(self):
+        self.setup(noun='job')
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertIn('File GD', [t['label'] for t in schema['workflow']['transitions']])
+        self.assertIn('GD filed', [s['label'] for s in schema['workflow']['states']])
+
     def test_with_containers_on_the_consignment_stays(self):
         self.setup(noun='job')
         schema = self.client_.get('/api/schema/clearance/job/').json()

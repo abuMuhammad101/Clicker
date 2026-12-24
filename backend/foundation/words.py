@@ -48,7 +48,14 @@ def app_name(app_config):
 
 
 def state_name(model, value, default):
-    return ((chosen_words().get('states') or {}).get(_model_key(model)) or {}).get(value) or default
+    """The company's own name for a step, else the pack's neutral one (when it applies), else `default`."""
+    key = _model_key(model)
+    found = chosen_words()
+    return (
+        ((found.get('states') or {}).get(key) or {}).get(value)
+        or ((found.get('base_states') or {}).get(key) or {}).get(value)
+        or default
+    )
 
 
 def is_off(model):
@@ -62,14 +69,23 @@ def _swap(match, new):
 
 def reword(model, text):
     """'Close job' → 'Close project' once the company calls a job a project. Whole words only."""
-    names = _names(model)
-    if not names or not text:
+    if not text:
         return text
     text = str(text)
+    phrases = (chosen_words().get('phrases') or {}).get(_model_key(model)) or {}
+    text = phrases.get(text, text)
+    names = _names(model)
+    if not names:
+        return text
     for old, new in ((model._meta.verbose_name_plural, names.get('plural')), (model._meta.verbose_name, names.get('singular'))):
         if new and str(old).lower() != new.lower():
             text = re.sub(rf'\b{re.escape(str(old))}\b', lambda m, n=new: _swap(m, n), text, flags=re.IGNORECASE)
     return text
+
+
+def choice_label(model, field, value, default):
+    """A choice in this company's words ('Customs duty' → 'Government fees'), else `default`."""
+    return (((chosen_words().get('choices') or {}).get(_model_key(model)) or {}).get(field) or {}).get(value) or default
 
 
 def role_name(role):
@@ -78,8 +94,18 @@ def role_name(role):
 
 
 def field_label(model, name, default):
-    """A field's label in this company's words ('Goods' → 'Description'), else `default`."""
-    return ((chosen_words().get('fields') or {}).get(_model_key(model)) or {}).get(name) or default
+    """
+    A field's label in this company's words ('Goods' → 'Description'). A link to a
+    renamed model reads in its new name ('Job' → 'Project'). Else `default`.
+    """
+    own = ((chosen_words().get('fields') or {}).get(_model_key(model)) or {}).get(name)
+    if own:
+        return own
+    try:
+        target = model._meta.get_field(name).related_model
+    except Exception:
+        target = None
+    return reword(target, default) if target is not None and hasattr(target, '_meta') else default
 
 
 def _look(model):

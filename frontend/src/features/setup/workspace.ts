@@ -18,7 +18,7 @@ export interface PackOption {
   /** The plural of each noun, in the same order. */
   plurals?: string[]
   /** The pack's own lists, home first: what the setup preview draws as the sidebar. */
-  parts?: { model: string; label: string; icon: string | null; home: boolean }[]
+  parts?: { model: string; label: string; icon: string | null; home: boolean; neutral_label?: string | null }[]
   /** The sidebar group those lists sit in. */
   group?: string | null
   /** The roles the pack creates, and the one the person setting up receives. */
@@ -26,6 +26,9 @@ export interface PackOption {
   top_role?: string | null
   /** Names the roles take when the company switches `when_off` off. */
   neutral_roles?: { when_off: string; names: Record<string, string> } | null
+  /** The steps' starting names when the company switches `neutral_when_off` off. */
+  neutral_states?: Record<string, string> | null
+  neutral_when_off?: string | null
 }
 
 /** The company this database belongs to, and whether it still needs setting up. */
