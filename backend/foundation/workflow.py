@@ -240,7 +240,7 @@ def _phrase(model, spec):
     this = f'this {words.singular(model)}'
     declared = spec.get('waiting_verb')
     if declared:
-        return declared.replace('{this}', this)
+        return words.reword(model, declared).replace('{this}', this)
     label = words.reword(model, spec['label']).lower()
     noun = words.singular(model).lower()
     if label.endswith(f' {noun}'):
@@ -263,7 +263,7 @@ def _either_phrases(phrases):
 
 def _hint(model, decl, spec):
     if spec.get('hint'):
-        return spec['hint']
+        return words.reword(model, spec['hint'])
     actor = spec.get('records_actor')
     if not actor:
         return None

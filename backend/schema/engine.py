@@ -145,7 +145,12 @@ def _field_schema(field, overrides):
         model = field.model
         entry['choices'] = [
             # A workflow's states read in the company's own words ('Received', not 'Booked').
-            {'value': value, 'label': words.state_name(model, value, label) if _is_state_field(model, field.name) else label}
+            {
+                'value': value,
+                'label': words.state_name(model, value, label)
+                if _is_state_field(model, field.name)
+                else words.choice_label(model, field.name, value, label),
+            }
             for value, label in field.choices
         ]
         provider = overrides.get('field_choices', {}).get(name)
@@ -236,9 +241,17 @@ def _sentence_case(text):
 _ICON_NAME = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 
 
+def _part_here(label):
+    """True when the model `label` ("app.model") runs in this company at all."""
+    try:
+        return is_exposed(apps.get_model(label))
+    except LookupError:
+        return False
+
+
 def _icon_name(model):
     """`Schema.icon`, if declared and shaped like a lucide icon name (kebab-case)."""
-    icon = getattr(getattr(model, 'Schema', None), 'icon', None)
+    icon = words.icon(model, getattr(getattr(model, 'Schema', None), 'icon', None))
     return icon if isinstance(icon, str) and _ICON_NAME.match(icon) else None
 
 
@@ -344,7 +357,7 @@ def _build_groups(schema_cls, field_names):
                 f'Schema.groups for group "{label}" references field(s) '
                 f'{unknown} that do not exist on this model.'
             )
-        groups.append({'label': label, 'fields': list(group_fields)})
+        groups.append({'label': label, 'fields': list(group_fields), 'requires': list(group.get('requires', ()))})
         seen.update(group_fields)
 
     leftover = [name for name in field_names if name not in seen]
@@ -530,6 +543,8 @@ def all_fields(model):
         'field_choices': _choice_providers(schema_cls),
     }
     fields = {name: _field_schema(model._meta.get_field(name), overrides) for name in schema_field_names(model)}
+    for name, entry in fields.items():
+        entry['label'] = words.field_label(model, name, entry['label'])
     for name, spec in computed_fields.declarations(model).items():
         fields[name] = _computed_entry(model, spec)
     return fields
@@ -604,7 +619,11 @@ def _record_summary_labels(model, fields):
         if query._filter_problems(spec.get('filter', []), fields, ''):
             continue
         field_type = 'integer' if spec['aggregate'] == 'count' else fields[spec['field']]['type']
-        labels.append({'key': str(index), 'label': words.reword(model, spec['label']), 'type': field_type})
+        label = {'key': str(index), 'label': words.reword(model, spec['label']), 'type': field_type}
+        # The figure is this field, unfiltered: a record that leads with it need not list it again.
+        if spec.get('field') is not None and not spec.get('filter'):
+            label['field'] = spec['field']
+        labels.append(label)
     return labels
 
 
@@ -665,6 +684,7 @@ def build_schema(model, user, mode=None):
         if name not in access:
             continue
         entry = _field_schema(meta.get_field(name), overrides)
+        entry['label'] = words.field_label(model, name, entry['label'])
         writable = access[name] == WRITE
         create_only = access[name] == CREATE_ONLY
         entry['read_only_on_create'] = entry['read_only'] or not ((writable or create_only) and may_create)
@@ -706,6 +726,13 @@ def build_schema(model, user, mode=None):
     # author's oversight), then narrowed to what this user may see.
     groups = []
     for group in _build_groups(schema_cls, form_field_names):
+        if not all(_part_here(label) for label in group.get('requires', ())):
+            # A group about a part this company doesn't run (the consignment, when
+            # nothing is shipped) isn't here, and nor are its optional fields.
+            for name in group['fields']:
+                if name in fields and not fields[name].get('required'):
+                    del fields[name]
+            continue
         visible = [name for name in group['fields'] if name in fields]
         if visible:
             groups.append({'label': group['label'], 'fields': visible})

@@ -163,6 +163,66 @@ class OwnWordsTests(TestCase):
         self.client_.patch('/api/workspace/', {'off': []}, format='json')
         self.assertEqual(self.client_.get('/api/schema/clearance/container/').status_code, 200)
 
+    def test_a_pack_reads_neutral_once_its_industry_parts_are_off(self):
+        from django.db import transaction
+
+        from clearance.models import Job
+        from foundation.numbering import next_number
+
+        self.setup(noun='project', off=['clearance.container'])
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertNotIn('The consignment', [g['label'] for g in schema['groups']])
+        self.assertNotIn('bl_number', schema['fields'])
+        self.assertNotIn('bl_number', schema['list']['search_fields'])
+        self.assertEqual(schema['fields']['goods']['label'], 'Description')
+        views = [v['label'] for v in self.client_.get('/api/views/clearance/job/').json()['views']]
+        self.assertNotIn('Demurrage at risk', views)
+        self.assertIn('Projects by stage', views)
+        registry = self.client_.get('/api/registry/').json()['apps']
+        job = next(m for app in registry for m in app['models'] if m['model'] == 'job')
+        self.assertEqual(job['icon'], 'briefcase')
+        with transaction.atomic():
+            self.assertTrue(next_number(Job).startswith('PRJ-'))
+
+    def test_roles_read_neutral_with_containers_off_and_keep_their_keys(self):
+        self.setup(off=['clearance.container'])
+        choices = self.client_.get('/api/schema/core/staff/').json()['fields']['role']['choices']
+        self.assertIn({'value': 'Field agent', 'label': 'Field staff'}, [{k: c[k] for k in ('value', 'label')} for c in choices])
+        self.client_.patch('/api/workspace/', {'off': []}, format='json')
+        choices = self.client_.get('/api/schema/core/staff/').json()['fields']['role']['choices']
+        self.assertIn('Field agent', [c['label'] for c in choices])
+
+    def test_the_whole_pack_speaks_generically_with_containers_off(self):
+        self.setup(noun='project', off=['clearance.container'], states={'booked': 'New'})
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        states = {s['value']: s['label'] for s in schema['workflow']['states']}
+        self.assertEqual((states['booked'], states['gd_filed'], states['gate_out']), ('New', 'Planned', 'Delivered'))
+        actions = [t['label'] for t in schema['workflow']['transitions']]
+        self.assertIn('Plan', actions)
+        self.assertNotIn('File GD', actions)
+        phrases = ' '.join(t.get('phrase') or '' for t in schema['workflow']['transitions'])
+        self.assertNotIn('GD', phrases)
+        self.assertIn('Costs', [r['label'] for r in schema['related_lists']])
+        kinds = self.client_.get('/api/schema/clearance/disbursement/').json()['fields']['kind']['choices']
+        self.assertIn('Government fees', [c['label'] for c in kinds])
+        registry = self.client_.get('/api/registry/').json()['apps']
+        self.assertIn('Costs', [m['label'] for app in registry for m in app['models']])
+        cost = self.client_.get('/api/schema/clearance/disbursement/').json()
+        self.assertEqual(cost['fields']['job']['label'], 'Project')
+
+    def test_with_containers_on_the_clearing_words_stay(self):
+        self.setup(noun='job')
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertIn('File GD', [t['label'] for t in schema['workflow']['transitions']])
+        self.assertIn('GD filed', [s['label'] for s in schema['workflow']['states']])
+
+    def test_with_containers_on_the_consignment_stays(self):
+        self.setup(noun='job')
+        schema = self.client_.get('/api/schema/clearance/job/').json()
+        self.assertIn('The consignment', [g['label'] for g in schema['groups']])
+        views = [v['label'] for v in self.client_.get('/api/views/clearance/job/').json()['views']]
+        self.assertIn('Demurrage at risk', views)
+
     def test_only_the_packs_own_options_are_accepted(self):
         self.assertIn('noun', self.setup(noun='widget').json())
         self.assertIn('off', self.setup(off=['clearance.job']).json())

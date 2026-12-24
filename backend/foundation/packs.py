@@ -37,6 +37,59 @@ PACKS = {
         'group': 'Operations',
         # Parts a company can switch off: the model and the question that decides it.
         'optional': {'clearance.container': 'Do you track shipping containers and their free days?'},
+        # Words that make a pack born in a clearing agency read right for any business.
+        'neutral': {
+            'fields': {'goods': 'Description', 'assigned_to': 'Assigned to'},
+            'icon': 'briefcase',
+        },
+        # Role names for a company that says no to the pack's industry part: the
+        # roles keep their keys (grants, rules), only the name a person reads changes.
+        'neutral_roles': {
+            'when_off': 'clearance.container',
+            'names': {'Documentation': 'Office', 'Field agent': 'Field staff'},
+        },
+        # The rest of the pack's language for a company that isn't clearing shipments:
+        # step names (the company can still rename any), actions, sentences, and the
+        # names of costs. Keys never change; only what a person reads.
+        'neutral_words': {
+            'when_off': 'clearance.container',
+            'states': {
+                'booked': 'Received', 'gd_filed': 'Planned', 'assessed': 'Quoted', 'duty_paid': 'Approved',
+                'examined': 'In progress', 'released': 'Completed', 'gate_out': 'Delivered',
+            },
+            'phrases': {
+                'clearance.job': {
+                    'File GD': 'Plan',
+                    'file the GD for {this}': 'plan {this}',
+                    'Record assessment': 'Send quote',
+                    'record the assessment on {this}': 'send the quote for {this}',
+                    'Duty paid': 'Approved',
+                    'record the duty as paid on {this}': 'record {this} as approved',
+                    'Examined': 'Start work',
+                    'record the examination on {this}': 'start work on {this}',
+                    'Release': 'Complete',
+                    'If this is a green-channel job, it can be released straight after duty is paid, without an examination.':
+                        'A job that needs no work step can be completed straight after it is approved.',
+                    'Gate out': 'Deliver',
+                    'Drafts this job’s invoice from the service fee and the approved disbursements.':
+                        'Drafts this job’s invoice from the service fee and the approved costs.',
+                    'Disbursements': 'Costs',
+                    'Paid out, open jobs': 'Costs paid, open jobs',
+                },
+            },
+            'models': {'clearance.disbursement': {'singular': 'cost', 'plural': 'costs'}},
+            'choices': {
+                'clearance.disbursement': {
+                    'kind': {
+                        'customs_duty': 'Government fees', 'port_charges': 'Site charges',
+                        'shipping_line_do': 'Third-party fees', 'terminal_handling': 'Handling',
+                        'examination_labour': 'Labour', 'demurrage': 'Late fees',
+                    },
+                },
+            },
+        },
+        # Each noun's document-number prefix: PRJ-2026-0001 for a project.
+        'prefixes': {'job': 'JOB', 'project': 'PRJ', 'work order': 'WO', 'case': 'CASE'},
     },
     'recurring': {
         'label': 'Recurring billing and collections',

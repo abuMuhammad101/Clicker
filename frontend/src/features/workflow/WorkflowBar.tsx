@@ -126,7 +126,7 @@ export function NextStep({
     const next = workflow.transitions.find((t) => t.from.includes(state))
     return (
       <Sentence
-        lead={`Saved as ${article(first.label)} ${first.label.toLowerCase()} first.`}
+        lead={`Starts as ${first.label}.`}
         detail={next ? [`Then: ${next.label}.`, next.hint].filter(Boolean).join(' ') : null}
       />
     )
@@ -266,8 +266,4 @@ function either(transitions: WorkflowTransition[]) {
     return `${verbs.length < 2 ? verbs[0] : `${verbs.slice(0, -1).join(', ')} or ${verbs[verbs.length - 1]}`} this ${[...tails][0]}`
   }
   return `${phrases.slice(0, -1).join(', ')} or ${phrases[phrases.length - 1]}`
-}
-
-function article(word: string) {
-  return /^[aeiou]/i.test(word) ? 'an' : 'a'
 }

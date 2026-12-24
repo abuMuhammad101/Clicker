@@ -7,6 +7,7 @@ import type { ModelSchema } from '@/types/schema'
  * so closing the tab ends it; Exit clears it.
  */
 const KEY = 'clicker.viewAs'
+const LABEL_KEY = 'clicker.viewAs.label'
 
 export function viewingAs(): string | null {
   try {
@@ -16,9 +17,19 @@ export function viewingAs(): string | null {
   }
 }
 
-export function startViewingAs(role: string) {
+/** The role's name as this company calls it (the value is the role's key). */
+export function viewingAsLabel(): string | null {
+  try {
+    return window.sessionStorage.getItem(LABEL_KEY) ?? window.sessionStorage.getItem(KEY)
+  } catch {
+    return null
+  }
+}
+
+export function startViewingAs(role: string, label: string = role) {
   try {
     window.sessionStorage.setItem(KEY, role)
+    window.sessionStorage.setItem(LABEL_KEY, label)
   } catch {
     // Without storage the choice can't be kept; the caller's reload then shows the normal app.
   }
@@ -27,6 +38,7 @@ export function startViewingAs(role: string) {
 export function stopViewingAs() {
   try {
     window.sessionStorage.removeItem(KEY)
+    window.sessionStorage.removeItem(LABEL_KEY)
   } catch {
     // Nothing to clear.
   }

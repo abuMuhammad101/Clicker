@@ -203,6 +203,9 @@ ERP users are power users in this software all day, so a screen still carries a 
 - **Every list page has the same header**: a title row (model icon, title, the one primary action), the view tabs (All, module views, your own views, More views, Add view, the archived switch at the right), then the toolbar (search, filters as sentences, table controls, Save view when there is something to keep).
 - **A row is about its lead column** (a client, a consumer, a job): it is the strongest text in the row and is read whole (never truncated before anything beside it). Identifiers, ids and dates are quiet tags beside it.
 - **Say a thing once.** A column the list is grouped by is omitted (the group header says it); a state that is the same on every row is a filter, not a column; a type icon beside a column name is not shown.
+- **A pipeline can be a board.** `'layout': 'board'` on a grouped view (or the Table / Board switch). A card is the list's own columns placed by type, so choosing columns chooses the card; neutral states are left off it. Dragging runs a workflow transition, never a write to the state.
+- **Progress is a ring, risk is a colour.** Along a path of four or more steps the chip's mark fills as the record advances. Amber and red tones are for risk, not for being halfway.
+- **Below 720px** the sidebar is a drawer and a table keeps its lead, state and final amount rather than scrolling sideways.
 - **Navigation is tinted, pages are white.** The page is a flat white surface: no card inside a card, no outer table border. Whitespace separates sections; a hairline separates rows.
 - **Chips are for states and countdowns only**, soft and borderless; red solid is reserved for money being lost now.
 - **Targets are 34px**, text clears WCAG 2.x AA on every surface in both modes, focus is always visible.
