@@ -512,7 +512,6 @@ def settle(lexicon, plan, do, ip_address):
     The person's answer to a plan: (the plan, what Command says next). Shared by the card's buttons and by
     saying "yes", "cancel" or "undo". The caller holds the plan's row lock when buttons are pressed.
     """
-    title = plan.shown['title']
     if do == 'dismiss':
         plan.status = Plan.DISMISSED
         plan.save(update_fields=['status'])

@@ -351,3 +351,53 @@ class LanguageTests(SimpleTestCase):
         for said, value in {'12/03/2026': '2026-03-12', '5 march': '2026-03-05', '15 january': '2027-01-15', 'tomorrow': '2026-12-25', 'next friday': '2026-12-25'}.items():
             self.assertEqual(str(language.read_date(said, self.today)), value, said)
         self.assertIsNone(language.read_date('31 february', self.today))
+
+
+class OwnWordsTests(TestCase):
+    """A company that calls its work projects, and ships nothing, is spoken to in its own words."""
+
+    # Stage and step names are the company's to rename, so they are not looked for here.
+    TRADE = r'(?i)clearing agen|consignment|container|demurrage|vessel|\bjobs?\b|\bJOB-'
+
+    def setUp(self):
+        from foundation.packs import forget
+        from foundation.roles import MANAGER, seed_roles
+        from foundation.test_packs import client_for
+
+        forget()
+        self.addCleanup(forget)
+        self.addCleanup(seed_roles)
+        _, self.person = client_for('manager', MANAGER)
+        response = self.person.post('/api/workspace/', {'name': 'A company', 'pack': 'jobs', 'noun': 'project', 'off': ['clearance.container']}, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.customer = Contact.objects.create(name='Acme', type='company', is_customer=True)
+        response = self.person.post('/api/data/clearance/job/', {'client': self.customer.pk}, format='json')
+        self.assertEqual(response.status_code, 201, response.content)
+        self.number = response.json()['values']['number']
+
+    def ask(self, text):
+        response = self.person.post(URL, {'text': text}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()['turns'][1]
+
+    def read(self, value):
+        """Everything in an answer a person sees: not the addresses and model keys the page uses."""
+        if isinstance(value, dict):
+            return ' | '.join(self.read(v) for k, v in value.items() if k not in ('link', 'model', 'field'))
+        return ' | '.join(self.read(v) for v in value) if isinstance(value, list) else str(value)
+
+    def test_what_it_offers_is_in_their_words(self):
+        home = self.person.get(URL).json()
+        for said in [*home['starters'], *home['phrases'], self.read(self.ask('what can you do'))]:
+            if said == 'Disbursements by job':
+                continue  # a link's label is the schema's to reword, not Command's
+            self.assertNotRegex(said, self.TRADE)
+
+    def test_its_questions_and_examples_are_in_their_words(self):
+        for text in ('mark it as wonderful', f'move {self.number}', 'change the description', 'approve', 'projects by month', 'new project', 'banana'):
+            self.assertNotRegex(self.read(self.ask(text)), self.TRADE, text)
+
+    def test_their_own_number_is_found(self):
+        self.assertTrue(self.number.startswith('PRJ-'))
+        for said in (self.number, self.number.lower(), 'project 1', 'PRJ-1'):
+            self.assertIn('record', [b['type'] for b in self.ask(said)['body']['blocks']], said)

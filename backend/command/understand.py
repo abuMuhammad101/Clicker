@@ -677,7 +677,9 @@ def _mark(lexicon, part, focus):
                 ends += [(str(c['label']).lower(), thing, ('value', {name: c['value']})) for c in f.get('choices', [])]
     fits = [(form, thing, what) for form, thing, what in ends if text.find(rf'(?:\bas\s+)?(?:\b(?:an?|not)\s+)?{whole(form)}$')]
     if not fits:
-        raise Stop('I couldn’t tell what to mark it as. Name one of its steps, like “mark JOB-7 as released”.' if match else '')
+        record, stage, _ = lexicon.example()
+        like = f', like “mark {record} as {stage.lower()}”' if record else ''
+        raise Stop(f'I couldn’t tell what to mark it as. Name one of its steps{like}.' if match else '')
     longest = max(len(form) for form, *_ in fits)
     fits = [fit for fit in fits if len(fit[0]) == longest]
     form = fits[0][0]
@@ -761,7 +763,8 @@ def _move(lexicon, part, focus):
     if onward and not following:
         rest = rest[: onward.start()]
     elif not following and not re.match(r'(?:advance|progress)', part, re.IGNORECASE):
-        raise Stop('Move it where? Name the stage, like “move JOB-7 to Released”.')
+        record, stage, _ = lexicon.example()
+        raise Stop(f'Move it where? Name the stage{f", like “move {record} to {stage}”" if record else ""}.')
     found = targets(lexicon, rest, flowing, focus, lambda handle: f'advance {handle}')
     operations = []
     for target in found:
@@ -811,7 +814,8 @@ def _change(lexicon, part, focus):
     text = language.Text(match.group(1))
     split = re.search(r"\s+(?:to|=|as|be)\s+", text.original)
     if not split:
-        raise Stop('Say what to change it to, like “set the service fee on JOB-7 to 1.5 lakh”.')
+        record, _, name = lexicon.example()
+        raise Stop(f'Say what to change it to{f", like “set the {name.lower()} on {record} to …”" if name else ""}.')
     left, value_said = text.original[: split.start()], text.original[split.end():]
     tail = language.Text(value_said)
     numbered = [(t, o) for t in lexicon.things for objs in [t.by_number(tail)[0]] for o in objs]

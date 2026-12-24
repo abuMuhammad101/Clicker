@@ -2280,3 +2280,5 @@ Hassan's "command center" is Mercury's Command: a chat that helps with the day's
 - English only. `reading.read` / `understand.command` is the seam where a language model could turn freer sentences into the same request later, still without seeing records or skipping the confirm.
 
 **Next single action.** Hassan talks to Command on the clearing agency data and says where it misreads them and where the look is still too heavy.
+
+**Same day: Command in the company's own words** (Hassan: "make the product language generic"). Its built-in examples named a clearing agency's job; they now quote one of the company's own records, stages and fields. It also finds records by the pack's number prefix (PRJ-2026-0001), and by the old one on earlier records. Tests set up a "project" company with containers off and check nothing it says is in the old trade's words. Stage and step names come from the schema, so they follow whatever the pack settles on.

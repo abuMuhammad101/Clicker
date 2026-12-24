@@ -169,14 +169,16 @@ class Thing:
         declared = numbering.declaration(self.model)
         if not declared or declared['field'] not in self.fields:
             return [], []
-        prefix, field = re.escape(declared['prefix']), declared['field']
+        # The company's own prefix, and the one its older records may still carry.
+        prefixes, field = {words.prefix(self.model, declared['prefix']), declared['prefix']}, declared['field']
+        prefix = f'(?:{"|".join(re.escape(p) for p in prefixes)})'
         found, missing = [], []
         nouns = '|'.join(re.escape(n) for n in self.names)
         patterns = (rf'\b{prefix}-(\d{{4}})-(\d+)\b', rf'\b{prefix}[\s#-]*()(\d{{1,6}})\b', rf'\b(?:{nouns})\s*(?:no\.?|number|#)?\s*()#?(\d{{1,6}})\b(?!\s*(?:days?|k\b|lakh|%))')
         for pattern in patterns:
             while match := text.take(pattern):
                 year, digits = match.group(1), match.group(2).zfill(declared.get('digits', 5))
-                wanted = {f'{field}__iexact': f'{declared["prefix"]}-{year}-{digits}'} if year else {f'{field}__endswith': f'-{digits}'}
+                wanted = {f'{field}__iexact': f'{match.group(0).split("-")[0]}-{year}-{digits}'} if year else {f'{field}__endswith': f'-{digits}'}
                 obj = self.records().filter(**wanted).order_by(f'-{field}').first()
                 (found if obj else missing).append(obj or match.group(0).strip())
         return found, missing
@@ -248,6 +250,16 @@ class Lexicon:
             if any(text.has(form) or text.has(plural(form)) for form in forms):
                 fits.append(thing)
         return fits
+
+    def example(self):
+        """A record of this company's own, one of its stages and a field to change, to show how something is said."""
+        for thing in self.things:
+            obj = thing.current().order_by('-pk').first() if thing.workflow and thing.nav else None
+            if obj is not None:
+                path = [s['label'] for s in thing.states()]
+                field = next((f['label'] for f in thing.writable(creating=False).values() if f['type'] in ('text', 'currency', 'date')), None)
+                return thing.handle(obj), path[min(1, len(path) - 1)], field
+        return None, None, None
 
     def of(self, obj):
         return self.thing(type(obj)._meta.label_lower)
