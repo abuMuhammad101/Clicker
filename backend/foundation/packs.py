@@ -42,6 +42,12 @@ PACKS = {
             'fields': {'goods': 'Description', 'assigned_to': 'Assigned to'},
             'icon': 'briefcase',
         },
+        # Role names for a company that says no to the pack's industry part: the
+        # roles keep their keys (grants, rules), only the name a person reads changes.
+        'neutral_roles': {
+            'when_off': 'clearance.container',
+            'names': {'Documentation': 'Office', 'Field agent': 'Field staff'},
+        },
         # Each noun's document-number prefix: PRJ-2026-0001 for a project.
         'prefixes': {'job': 'JOB', 'project': 'PRJ', 'work order': 'WO', 'case': 'CASE'},
     },
