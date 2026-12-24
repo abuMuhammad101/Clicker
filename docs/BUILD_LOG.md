@@ -2246,6 +2246,16 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 
 **Next single action.** Hassan judges PR 7 in the browser (setup, import, invite, Ctrl K); then merge into redesign/mercury and decide the email provider for invites in production.
 
+## Dec 24: Setup redesigned as a one-question-at-a-time journey
+
+**Done.** The pack setup page (`frontend/src/features/setup/`) is now a journey of up to five questions, one per screen: company name, how work runs (the pack), the word for one piece of work, its steps, and the optional parts. On the right, a flat copy of the app assembles from the answers as they are given: the company's name and initial in the sidebar, the pack's own lists, the list renamed to the chosen noun, the step names as tabs and chips, a switched-off part disappearing. Bars stand in for rows, so nothing there reads as data. Pressing Set up shows what setup is really doing (naming the workspace, adding the lists, setting the steps, creating the roles, making you the top role), ticking off while the request runs; the last line waits for the server. Then a ready screen with a summary and one button that opens the list just named. Coming-soon packs are one muted line, not cards. Motion only answers an action and stops under reduced motion. Below 960px the preview is hidden.
+
+Research: Mobbin flows from Mercury (one question per screen, hairline progress), Linear (minimal centred steps, "That was easy" ending), Teachable, Apollo, Adaline and Chatbase (live preview beside the questions). Principles: spark effect (a name first), reciprocity and visible personalisation (every answer lands in the preview), goal gradient (accurate counter, a pack with fewer questions shows fewer), labour perception (real work, shown), peak-end (the ready screen).
+
+Backend: each available pack in GET /api/workspace/ now also lists `plurals`, `parts` (its own models, home first, from the app registry), `group`, `roles` and `top_role`, for the preview. No change to what POST accepts. Test: `test_the_preview_names_only_the_packs_own_lists_home_first`.
+
+**Next single action:** Hassan reviews the journey screenshots in /mnt/project-files/design/onboarding/ and says where it should be harder on craft.
+
 ## 2026-12-24 | cloud container | Pilot gaps: export any list, print an invoice
 
 **Done.** The two pieces the growth strategy says a pilot needs and nothing covered yet.
