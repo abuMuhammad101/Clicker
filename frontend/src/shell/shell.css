@@ -304,6 +304,36 @@
   background: var(--surface);
 }
 
+.top-bar__tail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.top-bar__command {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  transition: background var(--duration-instant) var(--ease);
+}
+
+.top-bar__command:hover,
+.top-bar__command[aria-pressed='true'] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.top-bar__command svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* The account menu. The trigger is the person's name, truncated rather than
    allowed to push anything off screen; the menu holds who they are and the
    way out. Nothing sits between the breadcrumbs and this: the middle of the
@@ -610,7 +640,8 @@
     gap: var(--space-4);
   }
 
-  .user-menu__name {
+  .user-menu__name,
+  .top-bar__command span {
     display: none;
   }
 

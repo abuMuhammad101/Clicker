@@ -27,7 +27,7 @@ NO_GRANT = 'You don’t have permission to do this.'
 Conflict = actions.Refused
 
 
-def run_transition(user, model, pk, name, *, ip_address, audited_fields=None):
+def run_transition(user, model, pk, name, *, ip_address, audited_fields=None, summary=''):
     decl = workflow.declaration(model)
     obj = get_record(user, model, pk)  # 404 if the record isn't visible
     if not decl or name not in decl['transitions']:
@@ -44,4 +44,4 @@ def run_transition(user, model, pk, name, *, ip_address, audited_fields=None):
     barred = workflow.barred_reason(user, obj, spec)
     if barred:
         raise PermissionDenied(barred)
-    return actions.perform_transition(actions.Context(user, ip_address), obj, name)
+    return actions.perform_transition(actions.Context(user, ip_address), obj, name, summary=summary)

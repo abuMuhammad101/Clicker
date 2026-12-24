@@ -178,6 +178,7 @@ INSTALLED_APPS = [
     'schema',
     'data',
     'userstate',
+    'command',
 ]
 
 # S-3's throwaway models (a bill and an adjustment, the shapes S-5 needs).

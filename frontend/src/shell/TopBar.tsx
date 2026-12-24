@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronUp, Eye, LogOut, Menu } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Eye, LogOut, Menu, SquareTerminal } from 'lucide-react'
 import { SaveBar } from '@/components/SaveBar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAuth, type User } from '@/features/auth/authContext'
 import type { FormState } from '@/features/form-renderer/FormRenderer'
+import { parseCommandPath } from '@/features/command/CommandPage'
+import { session, setPanelOpen, useSession } from '@/features/command/session'
 import { ViewAsDialog } from '@/features/view-as/ViewAsDialog'
 import { Link } from '@/lib/Link'
+import { useLocation } from '@/lib/router'
 import { viewingAs } from '@/lib/viewAs'
 import { cn } from '@/lib/utils'
 
@@ -105,8 +108,31 @@ export function TopBar({ crumbs, stepper, user, unsaved, onMenu }: TopBarProps) 
         </ol>
       </nav>
       </div>
-      <UserMenu user={user} />
+      <div className="top-bar__tail">
+        <CommandButton />
+        <UserMenu user={user} />
+      </div>
     </header>
+  )
+}
+
+/** Command beside the page that is open. On Command's own page, or while viewing as a role, there is nothing to open. */
+function CommandButton() {
+  const { panelOpen } = useSession()
+  const { pathname } = useLocation()
+  if (viewingAs() || parseCommandPath(pathname) !== undefined) return null
+  return (
+    <button
+      type="button"
+      className="top-bar__command"
+      aria-label="Command"
+      aria-pressed={panelOpen}
+      title={`Command (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘J' : 'Ctrl J'})`}
+      onClick={() => setPanelOpen(!session().panelOpen)}
+    >
+      <SquareTerminal aria-hidden />
+      <span>Command</span>
+    </button>
   )
 }
 

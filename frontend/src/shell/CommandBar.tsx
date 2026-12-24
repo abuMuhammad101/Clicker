@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, CornerDownLeft, MessageCircleQuestion, Plus, Search } from 'lucide-react'
+import { CornerDownLeft, Plus, Search, SquareTerminal } from 'lucide-react'
 import {
   Command,
   CommandDialog,
@@ -9,9 +9,11 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { ApiError, apiGet, apiSend } from '@/lib/api'
-import { formatMoney } from '@/lib/money'
-import { navigate } from '@/lib/router'
+import { contextOf } from '@/features/command/CommandPanel'
+import { say, setPanelOpen, startNew } from '@/features/command/session'
+import { apiGet } from '@/lib/api'
+import { currentLocation, navigate } from '@/lib/router'
+import { viewingAs } from '@/lib/viewAs'
 import { openRecord } from '@/records'
 import { ModelIcon } from './ModelIcon'
 import { onOpenCommandBar } from './commandBar'
@@ -28,21 +30,15 @@ interface Hit {
   display: string
 }
 
-interface AskResult {
-  kind: 'count' | 'sum' | 'unknown'
-  answer: string | null
-  value?: string
-  type?: string
-  field?: string
-  understood: string[]
-  link?: string
-  help?: string
-}
-
-const QUESTION = /^(how|what|which|who|show|list|total|sum|count|any)\b|\?$/i
-
 const PER_MODEL = 4
 const MAX_MODELS = 10
+
+/** Hand a sentence to Command, in a new conversation in the panel. */
+function tellCommand(text: string) {
+  startNew()
+  setPanelOpen(true)
+  void say(text, contextOf(currentLocation().pathname))
+}
 
 /**
  * Ctrl K: go anywhere, find any record, start anything, from the keyboard.
@@ -58,16 +54,6 @@ export function CommandBar({ apps }: { apps: RegistryApp[] | null }) {
   const [searching, setSearching] = useState(false)
   const [waiting, setWaiting] = useState<WaitingGroup[] | null>(null)
   const request = useRef(0)
-  const [asked, setAsked] = useState<{ question: string; result: AskResult | null; error?: string } | null>(null)
-
-  const ask = (question: string) => {
-    setAsked({ question, result: null })
-    apiSend<AskResult>('POST', '/ask/', { question })
-      .then((result) => setAsked({ question, result }))
-      .catch((caught) =>
-        setAsked({ question, result: null, error: caught instanceof ApiError ? caught.message : 'Could not reach the server.' }),
-      )
-  }
 
   useEffect(() => {
     const toggle = (event: KeyboardEvent) => {
@@ -88,7 +74,6 @@ export function CommandBar({ apps }: { apps: RegistryApp[] | null }) {
     if (!open) return
     setQuery('')
     setHits([])
-    setAsked(null)
     fetchWaiting()
       .then(setWaiting)
       .catch(() => setWaiting([]))
@@ -133,7 +118,6 @@ export function CommandBar({ apps }: { apps: RegistryApp[] | null }) {
   }, [query, models])
 
   const text = query.trim().toLowerCase()
-  const looksLikeQuestion = QUESTION.test(query.trim()) || text.split(/\s+/).length >= 3
   const matches = (label: string) => !text || label.toLowerCase().includes(text)
   const goTo = models.filter((m) => m.nav !== false && matches(`${m.label} ${m.app}`))
   const create = models.filter((m) => m.can_create && m.nav !== false && matches(`new ${m.label_singular}`))
@@ -152,49 +136,22 @@ export function CommandBar({ apps }: { apps: RegistryApp[] | null }) {
     <CommandDialog open={open} onOpenChange={setOpen} title="Command bar" description="Go anywhere, find a record, or start something" className="command-bar">
       <Command shouldFilter={false} loop>
         <CommandInput
-          placeholder="Search, go somewhere, or ask “how many open bills this month?”"
+          placeholder="Search, go somewhere, or say what you need"
           value={query}
-          onValueChange={(next) => {
-            setQuery(next)
-            if (asked && next.trim() !== asked.question) setAsked(null)
-          }}
+          onValueChange={setQuery}
         />
-        {asked && (
-          <div className="command-bar__answer" aria-live="polite">
-            {!asked.result && !asked.error && <p className="command-bar__muted">Working it out…</p>}
-            {asked.error && <p className="command-bar__muted">{asked.error}</p>}
-            {asked.result?.kind === 'unknown' && <p className="command-bar__muted">{asked.result.help}</p>}
-            {asked.result && asked.result.kind !== 'unknown' && (
-              <>
-                <p className="command-bar__figure">
-                  {asked.result.kind === 'sum' && asked.result.value ? formatMoney(asked.result.value) : asked.result.answer}
-                </p>
-                {asked.result.kind === 'sum' && <p className="command-bar__muted">{asked.result.answer}</p>}
-                <ul className="command-bar__chips" aria-label="How Clicker read the question">
-                  {asked.result.understood.map((chip) => (
-                    <li key={chip}>{chip}</li>
-                  ))}
-                </ul>
-                {asked.result.link && (
-                  <button type="button" className="command-bar__open" onClick={() => run(() => navigate(asked.result!.link!))}>
-                    Open these in the list <ArrowRight className="size-3.5" aria-hidden />
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        )}
         <CommandList className="command-bar__list">
-          {looksLikeQuestion && text.length > 0 && asked?.question !== query.trim() && (
-            <CommandGroup heading="Ask">
-              <CommandItem value="ask" onSelect={() => ask(query.trim())}>
-                <MessageCircleQuestion className="command-bar__icon" aria-hidden />
-                <span className="command-bar__label">Ask: “{query.trim()}”</span>
+          {/* Anything that is a sentence rather than a name goes to Command, beside the page that is open. */}
+          {text.split(/\s+/).length >= 2 && !viewingAs() && (
+            <CommandGroup heading="Command">
+              <CommandItem value="ask" onSelect={() => run(() => tellCommand(query.trim()))}>
+                <SquareTerminal className="command-bar__icon" aria-hidden />
+                <span className="command-bar__label">{query.trim()}</span>
                 <CornerDownLeft className="command-bar__enter" aria-hidden />
               </CommandItem>
             </CommandGroup>
           )}
-          {!asked && <CommandEmpty>{searching ? 'Searching…' : text.length < 2 ? 'Type to search.' : `Nothing matches “${query.trim()}”.`}</CommandEmpty>}
+          <CommandEmpty>{searching ? 'Searching…' : text.length < 2 ? 'Type to search.' : `Nothing matches “${query.trim()}”.`}</CommandEmpty>
 
           {todo.length > 0 && (
             <CommandGroup heading="Waiting for you">
@@ -263,7 +220,7 @@ export function CommandBar({ apps }: { apps: RegistryApp[] | null }) {
           )}
         </CommandList>
         <div className="command-bar__foot">
-          <Search className="size-3.5" aria-hidden /> Answers come from the lists you can open. ↵ to choose, Esc to close.
+          <Search className="size-3.5" aria-hidden /> ↵ to choose, Esc to close.
         </div>
       </Command>
     </CommandDialog>

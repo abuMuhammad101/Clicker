@@ -17,14 +17,12 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
-from data.ask import AskView
 from foundation.setup import WorkspaceView
 from foundation.viewas import RolesView, StartView
 from schema.views import RegistryView
 
 urlpatterns = [
     path('api/registry/', RegistryView.as_view(), name='registry'),
-    path('api/ask/', AskView.as_view(), name='ask'),
     path('api/workspace/', WorkspaceView.as_view(), name='workspace'),
     path('admin/', admin.site.urls),
     path('api/auth/', include('accounts.urls')),
@@ -32,5 +30,6 @@ urlpatterns = [
     path('api/view-as/start/', StartView.as_view(), name='view-as-start'),
     path('api/schema/', include('schema.urls')),
     path('api/data/', include('data.urls')),
+    path('api/command/', include('command.urls')),
     path('api/', include('userstate.urls')),
 ]

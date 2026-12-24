@@ -2275,3 +2275,24 @@ Backend: each available pack in GET /api/workspace/ now also lists `plurals`, `p
 **Same day: role names.** A pack may declare `neutral_roles` ({when_off, names}). When the company switches that part off, `Workspace.words.roles` renames the roles a person reads (Documentation → Office, Field agent → Field staff) on the Team page, invites and View as; the Group names, grants and record rules keep the original keys. Containers on, or the demo machines: unchanged.
 
 **Same day: generic language.** `PACKS[...]["neutral_words"]` ({when_off, states, phrases, models, choices}) applies when the company switches that part off: steps start as Received, Documents in, Planned, Quoted, Approved, In progress, Completed, Delivered, Closed (stored as `base_states`, under the company's own renames); actions and sentences (File GD → Plan, Gate out → Deliver…) through `phrases`, which `words.reword` applies first (transition hints and waiting verbs now go through reword too); Disbursements read as Costs and their kinds as Government fees, Site charges, Third-party fees, Handling, Labour, Late fees. A link to a renamed model reads in its new name (Cost → Project). Setup asks about the optional part before the steps, so the steps start in the right words.
+
+## 2026-12-24 | cloud container | Command: say what you need, see exactly what will change, confirm (branch `claude/project-thread-bodn8x`, on PR 7)
+
+Hassan's "command center" is Mercury's Command: a chat that helps with the day's work. Clicker's runs on its own engine, with no AI model and no running cost.
+
+**Done.**
+- **`backend/command/`**: a sentence becomes a structured request (`language`, `lexicon`, `reading`, `understand`), which runs through the same data layer as every screen. It reads each model's schema, so it knows a new module, and the company's own words, with no code for either. It answers (figures, lists, splits, comparisons, one record, its history, what needs attention) and it acts (create, change, assign, take a step or several, archive, on one record or up to the limit at once, chained with "then").
+- **Nothing changes unseen.** A command is rehearsed in a transaction that is rolled back; the card shows what really happened in the rehearsal, knock-on effects included (gate out drafts the invoice and bills the disbursements). Confirm runs it again and compares: if anything moved in between, it does nothing and shows the new plan. Records left out are listed with the reason. A command with a word it didn't understand does nothing; a question says which words it left out.
+- **Third law:** rows through `scoped_queryset`, writes through the same allowlist, serializer, workflow and audit as the API (`data/writes.py`, taken out of the views so there is one path). Effects on records a person can't open are counted, never named. Conversations are private to their owner. Read-only while viewing as a role.
+- **Screens** (`frontend/src/features/command/`): Command in the sidebar, `/command` and `/command/<id>`, and the same conversation in a panel beside any page (Ctrl J), which knows the open record, so "set the vessel to…" needs no name. The page behind updates at once. Ctrl K hands any sentence to it. This replaces `/api/ask/` from part 6.
+- **Renderer change, said plainly:** `FormRenderer` now takes in a change to its own record made elsewhere on the screen (it already listened, but only for linked names). Unsaved edits are kept.
+- 36 command tests, each permission rule with a denial; 420 backend tests; 72 frontend tests; `tsc -b` clean.
+
+**Half-finished / known limits.**
+- Undo covers field changes and new records that can be archived. A workflow step has no undo: the workflow's own way back applies.
+- Past answers are kept as they were when given; only plan cards update.
+- English only. `reading.read` / `understand.command` is the seam where a language model could turn freer sentences into the same request later, still without seeing records or skipping the confirm.
+
+**Next single action.** Hassan talks to Command on the clearing agency data and says where it misreads them and where the look is still too heavy.
+
+**Same day: Command in the company's own words** (Hassan: "make the product language generic"). Its built-in examples named a clearing agency's job; they now quote one of the company's own records, stages and fields. It also finds records by the pack's number prefix (PRJ-2026-0001), and by the old one on earlier records. Tests set up a "project" company with containers off and check nothing it says is in the old trade's words. Stage and step names come from the schema, so they follow whatever the pack settles on.

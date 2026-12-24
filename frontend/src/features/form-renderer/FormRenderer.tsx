@@ -383,6 +383,8 @@ function EditableForm({
   // A record this form points at was renamed somewhere else: its label here
   // follows, so "Country: United States" never lags behind the real name.
   useRecordChanged((change) => {
+    // This very record, changed from somewhere else on the screen: show it as it now is.
+    if (record && change.record.id === record.id && change.model.app_label === appLabel && change.model.model === model) absorb(change.record)
     setLabels((current) => {
       let next = current
       for (const [name, field] of Object.entries(schema.fields)) {
@@ -519,7 +521,7 @@ function EditableForm({
    * Take a server envelope as the new truth (after a transition or archive).
    * Fields the user has changed and not saved keep their edits.
    */
-  const accept = (saved: RecordEnvelope) => {
+  const absorb = (saved: RecordEnvelope) => {
     setRecord(saved)
     setValues((current) =>
       Object.fromEntries(
@@ -528,6 +530,11 @@ function EditableForm({
     )
     setBaseline(saved.values)
     setLabels(saved.labels)
+  }
+
+  /** The same, for a change made here. */
+  const accept = (saved: RecordEnvelope) => {
+    absorb(saved)
     // Not onSaved: a transition or an archive isn't a save, and the
     // container would announce it as one. Other views hear it from here.
     emitRecordChanged({ app_label: appLabel, model }, saved)

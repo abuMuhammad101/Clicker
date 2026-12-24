@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Clock, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, PanelLeftClose, PanelLeftOpen, Search, SquareTerminal } from 'lucide-react'
 import { COMMAND_SHORTCUT, openCommandBar } from './commandBar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BrandMark } from '@/components/BrandMark'
@@ -6,6 +6,7 @@ import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { Link } from '@/lib/Link'
 import { useHoverIntent } from './useHoverIntent'
 import { cn } from '@/lib/utils'
+import { viewingAs } from '@/lib/viewAs'
 import { ModelIcon } from './ModelIcon'
 import type { RegistryApp } from './useRegistry'
 
@@ -26,8 +27,8 @@ interface SidebarProps {
 /**
  * Navigation, generated. Every group, link and icon comes from the registry
  * endpoint; nothing here names a module or a model. Installing a module adds
- * its models to this list with no change to this file. The one fixed entry is
- * Recent, because the home page isn't a module.
+ * its models to this list with no change to this file. The fixed entries are
+ * Search, Recent and Command, because none of them is a module.
  *
  * Collapsed, the sidebar is an icon rail, not nothing: you can still see
  * where you are and where you can go. The rail shows every model's icon
@@ -102,6 +103,13 @@ export function Sidebar({
               <Clock className="sidebar__icon" aria-hidden />
             </NavLink>
           </li>
+          {!viewingAs() && (
+            <li>
+              <NavLink to="/command" label="Command" active={pathname === '/command' || pathname.startsWith('/command/')} collapsed={collapsed}>
+                <SquareTerminal className="sidebar__icon" aria-hidden />
+              </NavLink>
+            </li>
+          )}
         </ul>
 
         {registry.status === 'loading' && (

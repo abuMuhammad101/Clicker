@@ -18,9 +18,8 @@ Every path gets its rows from `data.access` (the one enforcement point) and
 its field set from the schema built for the requesting user. Nothing here
 reaches for a model's manager directly.
 """
-from foundation import words
 from django.db import models as djm
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import F, Q, Value
 from django.db.models.functions import Lower, NullIf
 from django.http import Http404
@@ -30,16 +29,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from foundation import computed as computed_fields
-from foundation import actions, numbering, workflow
-from foundation.audit import client_ip, history_for, record_change, snapshot
-from foundation.models import AuditEntry, ClickerModel
-from schema.engine import build_schema, display_label, get_exposed_model, schema_field_names
+from foundation import actions, workflow
+from foundation.audit import client_ip, history_for
+from foundation.models import ClickerModel
+from schema.engine import build_schema, display_label, get_exposed_model
 from userstate.services import record_view
 
 from . import query
 from .access import get_record, readable_fields, scoped_queryset, visible_labels, visible_related_ids, writable_fields
-from .serializers import serialize_record, serializer_for
-from .transitions import Conflict, run_transition
+from .serializers import serialize_record
+from .transitions import run_transition
+from .writes import audited_fields as _audited_fields
+from .writes import create_record, update_record
 
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 50
@@ -74,21 +75,6 @@ def _with_relations(queryset, schema, model):
     return queryset.select_related(*relations)
 
 
-class _unique_as_conflict:
-    """
-    A uniqueness rule the database enforces (two people saving the same bank
-    reference at the same instant) is a refusal with a sentence, not a 500.
-    """
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, kind, error, trace):
-        if kind is IntegrityError:
-            raise actions.Refused('Someone else just saved the same value. Reload and check.') from error
-        return False
-
-
 def _envelopes(user, model, schema, records, checks=False):
     records = list(records)
     visible = visible_related_ids(user, model, schema, records)
@@ -111,25 +97,6 @@ def _envelope(user, model, schema, record):
         queryset = scoped_queryset(user, model, 'view').filter(pk=record.pk)
         envelope['summaries'] = query.record_summaries(queryset, model, schema['fields'])
     return envelope
-
-
-def _server_owned(user, model, creating):
-    """
-    The values the data layer sets on every write, never the client: who
-    created the record (on create) and who changed it last.
-    """
-    if not issubclass(model, ClickerModel):
-        return {}
-    values = {'updated_by': user}
-    if creating:
-        values['created_by'] = user
-    return values
-
-
-def _audited_fields(model):
-    """What the audit log records for a model: every field a schema can show (minus the pk)."""
-    pk = model._meta.pk.name
-    return [name for name in schema_field_names(model) if name != pk]
 
 
 def _int_param(request, name, default, maximum=None):
@@ -326,27 +293,7 @@ class ModelRecordListView(APIView):
     def post(self, request, app_label, model_name):
         model = _resolve(app_label, model_name)
         schema = _user_schema(request.user, model)
-        scoped_queryset(request.user, model, 'add')
-        serializer = serializer_for(model, writable_fields(request.user, model, 'add'), request.user)(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        # The record and its audit entry commit together or not at all. Its
-        # document number, if it has one, is taken inside the same
-        # transaction, so a failed create never uses one up.
-        ctx = actions.Context(request.user, client_ip(request))
-        with _unique_as_conflict(), transaction.atomic():
-            obj = serializer.save(**_server_owned(request.user, model, creating=True), **numbering.assigned_values(model))
-            # The model's own follow-up (a bill's due date, its parent's total),
-            # in the same transaction, before the entry says what the record is.
-            actions.after_save(obj, ctx, created=True)
-            obj.refresh_from_db()
-            record_change(
-                actor=request.user,
-                ip_address=client_ip(request),
-                obj=obj,
-                action=AuditEntry.ACTION_CREATE,
-                before=None,
-                after=snapshot(obj, _audited_fields(model)),
-            )
+        obj = create_record(request.user, model, request.data, ip_address=client_ip(request))
         return Response(
             _envelope(request.user, model, schema, get_record(request.user, model, obj.pk)),
             status=status.HTTP_201_CREATED,
@@ -471,43 +418,7 @@ class ModelRecordDetailView(APIView):
     def patch(self, request, app_label, model_name, pk):
         model = _resolve(app_label, model_name)
         schema = _user_schema(request.user, model)
-        obj = get_record(request.user, model, pk, 'change')
-        if workflow.is_locked(obj):
-            # A posted document is reversed, never edited.
-            raise Conflict(
-                f'This {words.singular(model)} is {workflow.state_label(model, workflow.state_of(obj))}, '
-                'so it can’t be edited.'
-            )
-        writable = writable_fields(request.user, model, 'change')
-        archive_field = schema.get('archive_field')
-        if archive_field and getattr(obj, archive_field) is False:
-            # Archived means read-only until restored: the only write is the restore.
-            if not (set(request.data) == {archive_field} and request.data[archive_field] is True):
-                raise actions.Refused(
-                    f'This {words.singular(model)} is archived, so it can’t be edited. Restore it first.'
-                )
-        serializer = serializer_for(model, writable, request.user)(obj, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        fields = _audited_fields(model)
-        # The change and its audit entry commit together or not at all. The
-        # row is locked while it's read and written, so two saves at once
-        # can't record the same "before".
-        ctx = actions.Context(request.user, client_ip(request))
-        with _unique_as_conflict(), transaction.atomic():
-            locked = scoped_queryset(request.user, model, 'change').select_for_update().get(pk=obj.pk)
-            before = snapshot(locked, fields)
-            serializer.instance = locked
-            obj = serializer.save(**_server_owned(request.user, model, creating=False))
-            actions.after_save(obj, ctx, created=False)
-            obj.refresh_from_db()
-            record_change(
-                actor=request.user,
-                ip_address=client_ip(request),
-                obj=obj,
-                action=AuditEntry.ACTION_UPDATE,
-                before=before,
-                after=snapshot(obj, fields),
-            )
+        obj = update_record(request.user, model, pk, request.data, ip_address=client_ip(request))
         # Re-read so relation labels and the display name reflect the save
         # (a changed parent changes a person's display name).
         return Response(_envelope(request.user, model, schema, get_record(request.user, model, obj.pk)))
