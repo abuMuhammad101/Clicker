@@ -8,8 +8,14 @@ speaks their language. `Workspace.words` holds, as data:
       "models": {"clearance.job": {"singular": "project", "plural": "projects"}},
       "apps":   {"clearance": "Operations"},
       "states": {"clearance.job": {"booked": "Received"}},
-      "off":    ["clearance.container"]
+      "off":    ["clearance.container"],
+      "fields": {"clearance.job": {"goods": "Description"}},
+      "look":   {"clearance.job": {"icon": "briefcase", "prefix": "PRJ"}}
     }
+
+`fields` and `look` come from the pack itself (its neutral words, so a pack
+born from one industry reads right for any business that picks it); the rest
+from the company's answers.
 
 Every name a person reads goes through here (the registry, the schema, workflow
 sentences, refusals), so renaming is one write and no screen changes. A label
@@ -64,3 +70,22 @@ def reword(model, text):
         if new and str(old).lower() != new.lower():
             text = re.sub(rf'\b{re.escape(str(old))}\b', lambda m, n=new: _swap(m, n), text, flags=re.IGNORECASE)
     return text
+
+
+def field_label(model, name, default):
+    """A field's label in this company's words ('Goods' → 'Description'), else `default`."""
+    return ((chosen_words().get('fields') or {}).get(_model_key(model)) or {}).get(name) or default
+
+
+def _look(model):
+    look = chosen_words().get('look')
+    return (look.get(_model_key(model)) or {}) if look else {}
+
+
+def icon(model, default):
+    return _look(model).get('icon') or default
+
+
+def prefix(model, default):
+    """The document-number prefix: the company's own word ('PRJ' for projects), else the module's."""
+    return _look(model).get('prefix') or default
