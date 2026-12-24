@@ -138,6 +138,12 @@
   font-weight: var(--weight-semibold);
 }
 
+.document-note {
+  margin-top: var(--space-11);
+  font-size: var(--text-micro);
+  color: var(--text-muted);
+}
+
 @media print {
   @page {
     size: A4;

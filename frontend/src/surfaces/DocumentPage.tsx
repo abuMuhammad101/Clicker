@@ -25,6 +25,7 @@ interface PrintableDocument {
   columns: { name: string; label: string; type: FieldType }[]
   rows: Record<string, string | number | null>[]
   totals: Fact[]
+  note: string
   not_final: string | null
 }
 
@@ -137,6 +138,7 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
             </div>
           ))}
         </dl>
+        {sheet.note && <p className="document-note">{sheet.note}</p>}
       </article>
     </div>
   )

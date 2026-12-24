@@ -20,6 +20,7 @@ class DocumentTests(BillingWorld, TestCase):
         self.assertEqual([line['value'] for line in body['to']['lines']], ['Karachi', '1234567-8'])
         self.assertEqual([c['name'] for c in body['columns']], ['description', 'quantity', 'unit_price', 'amount'])
         self.assertEqual(body['rows'][0]['amount'], '1000.00')
+        self.assertEqual(body['note'], 'This is not a sales tax invoice.')
         self.assertEqual([(t['label'], t['value']) for t in body['totals']], [('Total', '1000.00'), ('Balance due', '1000.00')])
 
     def test_a_part_payment_shows_and_the_balance_falls(self):

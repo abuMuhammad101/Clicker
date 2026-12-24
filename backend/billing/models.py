@@ -159,6 +159,9 @@ class Bill(ClickerModel):
                 {'field': 'balance', 'label': 'Balance due'},
             ],
             'final': ['posted'],
+            # It has no seller tax number, tariff heading or tax line yet, which a tax invoice must
+            # (Sindh Sales Tax on Services Rules 2011, rule 29): it says so rather than pass for one.
+            'note': 'This is not a sales tax invoice.',
         }
         list_display = ['customer', 'number', 'issue_date', 'due_date', 'amount_total', 'balance', 'payment_status', 'state']
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]

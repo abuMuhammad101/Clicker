@@ -13,6 +13,7 @@ its Schema, and the page that prints it knows nothing about which model it is:
         'line_columns': ['description', 'amount'],
         'totals': [{'field': 'amount_total', 'label': 'Total'}, …],
         'final': ['posted'],                  # states in which it is the real thing
+        'note': '…',                          # a line at the foot of the page
     }
 
 A document that leaves out what its reader can't see would be a wrong document,
@@ -88,6 +89,7 @@ class ModelDocumentView(APIView):
                 for total in declared['totals']
                 if not total.get('hide_zero') or getattr(record, total['field'])
             ],
+            'note': declared.get('note', ''),
             # Set while it isn't the real thing ("Draft", "Cancelled"): the page prints it large.
             'not_final': None if state is None or state in declared.get('final', ()) else workflow.state_label(model, state),
         })
