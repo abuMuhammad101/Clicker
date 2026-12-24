@@ -210,6 +210,13 @@ class Bill(ClickerModel):
             {'label': 'Collected this month', 'icon': 'circle-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'paid_this_month'},
             {'label': 'Bills', 'icon': 'receipt', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:posted']},
         ]
+        # What a bill is opened to find out: how much, how much has come in, what is left and how late it is.
+        record_summaries = [
+            {'label': 'Total', 'aggregate': 'sum', 'field': 'amount_total'},
+            {'label': 'Paid', 'aggregate': 'sum', 'field': 'amount_paid'},
+            {'label': 'Balance', 'aggregate': 'sum', 'field': 'balance'},
+            {'label': 'Days overdue', 'aggregate': 'sum', 'field': 'days_overdue'},
+        ]
         views = [
             {
                 'key': 'aging',

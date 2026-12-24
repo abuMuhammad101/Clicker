@@ -1,16 +1,15 @@
 /* ---------- Record summaries: a record's own figures under its title ----------
-   A customer's statement header: a small label over a large number, set on the page with no box and no rule.
-   The figures sit on a grid of equal columns, so in a narrow container (a peek) four become two rows of two,
-   aligned, instead of three and an orphan. A hairline closes the group. */
+   The same bordered card a list leads with, cut into equal cells by hairlines, so a figure looks like a figure
+   wherever it is met, without the icons: on one record the label is enough. It answers to the sheet's width: two by two in a drawer, one row on a page. */
 .record-summaries {
   display: grid;
-  /* As many 200px-or-wider columns as fit: two in a drawer, five or six on a page (the four figures take the
-     first four), while the closing hairline runs the sheet's width. */
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-8) var(--space-8);
-  margin: 0 var(--form-pad-x, var(--space-8));
-  padding: var(--space-4) 0 var(--space-8);
-  border-bottom: 1px solid var(--border-subtle);
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: var(--space-6) var(--form-pad-x, var(--space-8)) var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
 
 .record-summaries__item {
@@ -18,6 +17,28 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+  padding: var(--space-4) var(--space-6);
+  /* A hairline on each cell's left and top; the card's own edge hides the outer ones. */
+  box-shadow:
+    -1px 0 0 var(--border-subtle),
+    0 -1px 0 var(--border-subtle);
+}
+
+/* An odd one out takes its whole row, never half of one. */
+.record-summaries__item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 720px) {
+  .record-summaries {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+
+  .record-summaries__item:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
 }
 
 .record-summaries__label {

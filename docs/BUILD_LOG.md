@@ -2246,6 +2246,18 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 
 **Next single action.** Hassan judges PR 7 in the browser (setup, import, invite, Ctrl K); then merge into redesign/mercury and decide the email provider for invites in production.
 
+## 2026-12-24 | cloud session | design pass over the existing screens
+
+- **Lists can be boards.** Any list with a groupable workflow (or a grouping on) has a Table / Board switch. The board is the same groups, filters, sort and columns drawn as cards; `Schema.views` takes `'layout': 'board'`, saved views keep it, and it means nothing without a grouping. Jobs by stage and recovery cases By stage open as boards. Dragging a card runs the workflow transition to that column, only where the server says this person may, and always asks first. It never writes the state itself. The same steps are buttons in the peek, so nothing needs a pointer.
+- **Stage progress.** Along a path of four or more steps, a state's chip leads with a ring filled as far as it has got. Assessed, Duty paid and Examined are blue now, not amber: amber and red are for risk.
+- **Columns.** Minimum widths are honest for links, people and crore amounts. A narrow table (a related list, a phone) keeps the lead, the state and the final amount before the rest. Jobs lists no longer show goods and the deadline by default (still in Columns).
+- **Records.** The document number is quiet beside the name; a record's figures sit in one bordered card (Job and Bill have them now) and Details doesn't repeat them (`record_summaries[].field` in the schema). New records show only what can be filled in.
+- **Phone.** The sidebar is a drawer below 720px; headers, figures and tables fold instead of overlapping.
+- **Renderer capabilities added, plainly:** `ListState.layout`; `FormBody` `omit` and `creating` (internal). No new props on `FormRenderer` or `ListRenderer`. The stage card's three behaviours are unchanged.
+- Rehearsal: both journeys pass. Steps A3, B7 and B8 were reading the old record layout (no Activity tab, notes in a textarea) and are updated.
+- **Half-finished:** Bills with every column still scrolls sideways at 1366 for roles that see both Payment status and State.
+- **Next single action:** Hassan looks at Jobs by stage and one job on a laptop and a phone, and says what is still too heavy.
+
 ## Dec 24: Setup redesigned as a one-question-at-a-time journey
 
 **Done.** The pack setup page (`frontend/src/features/setup/`) is now a journey of up to five questions, one per screen: company name, how work runs (the pack), the word for one piece of work, its steps, and the optional parts. On the right, a flat copy of the app assembles from the answers as they are given: the company's name and initial in the sidebar, the pack's own lists, the list renamed to the chosen noun, the step names as tabs and chips, a switched-off part disappearing. Bars stand in for rows, so nothing there reads as data. Pressing Set up shows what setup is really doing (naming the workspace, adding the lists, setting the steps, creating the roles, making you the top role), ticking off while the request runs; the last line waits for the server. Then a ready screen with a summary and one button that opens the list just named. Coming-soon packs are one muted line, not cards. Motion only answers an action and stops under reduced motion. Below 960px the preview is hidden.

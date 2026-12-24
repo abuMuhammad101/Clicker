@@ -242,6 +242,7 @@
 }
 .cmd-answer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   min-width: 0;
   animation: cmd-arrive var(--duration-slow) var(--ease-out);
@@ -548,6 +549,7 @@ a.cmd-bar:hover .cmd-bar__label {
 
 .cmd-attention {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
 }
 .cmd-alerts {
@@ -691,6 +693,7 @@ a.cmd-bar:hover .cmd-bar__label {
 
 .cmd-plan {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   padding: var(--space-6) var(--space-7);
   border: 1px solid var(--border);
@@ -995,6 +998,62 @@ a.cmd-effect__name:hover {
 }
 .cmd-panel .cmd-facts {
   grid-template-columns: 1fr 1fr;
+}
+
+/* On a phone the panel is the screen, and the page's column takes its full width. */
+@media (max-width: 720px) {
+  .cmd-column {
+    padding-inline: var(--page-gutter);
+  }
+  .cmd-page__tools {
+    top: var(--space-2);
+    right: var(--space-4);
+  }
+  .cmd-page[data-talking] .cmd-page__tools {
+    position: static;
+    align-self: flex-end;
+    padding-right: var(--space-4);
+  }
+  .cmd-page[data-talking] .cmd-turns {
+    padding-top: var(--space-4);
+  }
+  .cmd-page__foot {
+    padding-inline: var(--page-gutter);
+  }
+  .cmd-panel,
+  .cmd-panel[data-talking] {
+    inset: 0;
+    width: auto;
+    height: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .cmd-rows--table {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cmd-row__cell:not(:last-child) {
+    display: none;
+  }
+  .cmd-bar {
+    grid-template-columns: minmax(0, 120px) minmax(24px, 1fr) auto;
+  }
+  .cmd-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cmd-effect:not(.cmd-effect--made) {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .cmd-effect__changes {
+    max-width: none;
+    text-align: left;
+  }
+  .cmd-history li {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
