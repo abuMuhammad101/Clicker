@@ -199,8 +199,8 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
           <div className="setup__question" key={at}>
             {at === 'name' && (
               <>
-                <h1 className="setup__title">What’s your company called?</h1>
-                <p className="setup__lead">A few quick questions and Clicker works the way you already do.</p>
+                <h1 className="setup__title">First, what’s your company called?</h1>
+                <p className="setup__lead">A minute of questions, and Clicker will be shaped around how you already work.</p>
                 <input
                   ref={(el) => {
                     firstField.current = el
@@ -225,8 +225,8 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
 
             {at === 'pack' && (
               <>
-                <h1 className="setup__title">How does work run?</h1>
-                <p className="setup__lead">Pick the closest. You can rename everything next.</p>
+                <h1 className="setup__title">What does a day at {company} look like?</h1>
+                <p className="setup__lead">Pick the closest. Next, you’ll put it in your own words.</p>
                 <fieldset className="setup__options" aria-label="How work runs">
                   {workspace.packs
                     .filter((option) => option.available)
@@ -266,8 +266,8 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
 
             {at === 'noun' && pack && (
               <>
-                <h1 className="setup__title">What do you call one of them?</h1>
-                <p className="setup__lead">Your word goes everywhere: lists, buttons, sentences.</p>
+                <h1 className="setup__title">At {company}, one piece of work is a…</h1>
+                <p className="setup__lead">Your word goes on every list, button and message your team sees.</p>
                 <fieldset className="setup__chips" aria-label="One piece of work is called">
                   {pack.nouns.map((option, i) => (
                     <label key={option} className={cn('setup-chip', noun === option && 'setup-chip--on')}>
@@ -291,8 +291,8 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
 
             {at === 'steps' && pack && (
               <>
-                <h1 className="setup__title">How does a {one} move?</h1>
-                <p className="setup__lead">Its steps, in order. Click one to rename it.</p>
+                <h1 className="setup__title">How does a {one} move at {company}?</h1>
+                <p className="setup__lead">We started you with the usual steps. Rename any to what your team says.</p>
                 <ol className="setup__steps">
                   {pack.steps.map((s, i) => {
                     const value = steps[s.value] ?? startName(s)
@@ -323,7 +323,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
                 <h1 className="setup__title">
                   {pack.optional.length === 1 ? pack.optional[0].question : 'Which of these do you use?'}
                 </h1>
-                <p className="setup__lead">Say no and it’s left out for everyone. You can turn it on later.</p>
+                <p className="setup__lead">If not, we’ll leave it out, so {company} only sees what it uses.</p>
                 {pack.optional.map((part, n) => (
                   <fieldset key={part.model} className="setup__chips" aria-label={part.question}>
                     {pack.optional.length > 1 && <legend className="setup__legend">{part.question}</legend>}
@@ -379,7 +379,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       {phase === 'building' && (
         <div className="setup__form" aria-live="polite">
           <div className="setup__question">
-            <h1 className="setup__title">Setting up {company}</h1>
+            <h1 className="setup__title">Shaping Clicker for {company}</h1>
             <p className="setup__lead setup__doing" key={doing}>
               {doing}
             </p>
@@ -390,10 +390,12 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       {phase === 'ready' && result && pack && (
         <div className="setup__form">
           <div className="setup__question">
-            <h1 className="setup__title">{company} is ready</h1>
+            <h1 className="setup__title">Welcome to your Clicker, {company}</h1>
             <p className="setup__lead">
-              {pack.top_role ? `You’re the ${pack.top_role}. ` : ''}Invite your team and import a sheet whenever you
-              like. Press <kbd>Ctrl</kbd> <kbd>K</kbd> to find anything.
+              It speaks your language now. Every new {one} starts at{' '}
+              {pack.steps[0] ? (steps[pack.steps[0].value] ?? '').trim() || startName(pack.steps[0]) : 'its first step'}
+              {pack.top_role ? `, and you’re the ${pack.top_role}` : ''}. Press <kbd>Ctrl</kbd> <kbd>K</kbd> to find
+              anything.
             </p>
           </div>
           <div className="setup__foot">
