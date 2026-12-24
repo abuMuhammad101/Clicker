@@ -184,6 +184,14 @@ class OwnWordsTests(TestCase):
         with transaction.atomic():
             self.assertTrue(next_number(Job).startswith('PRJ-'))
 
+    def test_roles_read_neutral_with_containers_off_and_keep_their_keys(self):
+        self.setup(off=['clearance.container'])
+        choices = self.client_.get('/api/schema/core/staff/').json()['fields']['role']['choices']
+        self.assertIn({'value': 'Field agent', 'label': 'Field staff'}, [{k: c[k] for k in ('value', 'label')} for c in choices])
+        self.client_.patch('/api/workspace/', {'off': []}, format='json')
+        choices = self.client_.get('/api/schema/core/staff/').json()['fields']['role']['choices']
+        self.assertIn('Field agent', [c['label'] for c in choices])
+
     def test_with_containers_on_the_consignment_stays(self):
         self.setup(noun='job')
         schema = self.client_.get('/api/schema/clearance/job/').json()

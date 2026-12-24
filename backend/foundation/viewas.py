@@ -113,7 +113,16 @@ class RolesView(APIView):
         counts = dict(
             Group.objects.annotate(n=Count('user')).values_list('name', 'n')
         )
-        return Response({'roles': [{'role': name, 'members': counts.get(name, 0)} for name in viewable_roles()]})
+        from .words import role_name
+
+        return Response(
+            {
+                'roles': [
+                    {'role': name, 'label': role_name(name), 'members': counts.get(name, 0)}
+                    for name in viewable_roles()
+                ]
+            }
+        )
 
 
 class StartView(APIView):

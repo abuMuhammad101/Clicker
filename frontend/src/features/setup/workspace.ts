@@ -24,6 +24,8 @@ export interface PackOption {
   /** The roles the pack creates, and the one the person setting up receives. */
   roles?: string[]
   top_role?: string | null
+  /** Names the roles take when the company switches `when_off` off. */
+  neutral_roles?: { when_off: string; names: Record<string, string> } | null
 }
 
 /** The company this database belongs to, and whether it still needs setting up. */
