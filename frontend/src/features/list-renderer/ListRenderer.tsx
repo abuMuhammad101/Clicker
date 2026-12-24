@@ -18,6 +18,7 @@ import {
   Check,
   ChevronRight,
   CloudOff,
+  Download,
   FileQuestion,
   Filter,
   Inbox,
@@ -36,7 +37,7 @@ import { isNumericType, renderListCell } from '@/fields/listRegistry'
 import { typeIcon } from '@/fields/typeIcons'
 import { ListCell } from '@/fields/shared/ListCell'
 import { emitRecordChanged, isRecordHeld, openRecord, publishSequence, RecordRef, useRecordChanged } from '@/records'
-import { apiGet, apiSend, ApiError } from '@/lib/api'
+import { apiDownload, apiGet, apiSend, ApiError } from '@/lib/api'
 import {
   baseParams,
   differsFromView,
@@ -526,6 +527,22 @@ function ListView({
     aggregate.retry()
   }
   const [importing, setImporting] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  /** The rows and columns on screen, as a CSV: the same query the list itself sends. */
+  const exportList = async () => {
+    setExporting(true)
+    try {
+      const params = new URLSearchParams(query)
+      params.set('columns', visibleColumns.join(','))
+      if (ordering) params.set('ordering', ordering)
+      await apiDownload(`/data/${appLabel}/${model}/export/?${params}`, `${model}.csv`)
+    } catch (error) {
+      const reason = error instanceof ApiError ? (Object.values(error.validation ?? {})[0]?.[0] ?? error.message) : 'Try again.'
+      toast({ kind: 'error', message: `Couldn’t export ${plural}. ${reason}` })
+    } finally {
+      setExporting(false)
+    }
+  }
 
   useEffect(() => {
     if (status === 'ready') onTotal?.(recordCount)
@@ -912,6 +929,18 @@ function ListView({
             {showArchived ? `${verbs.archived} ${plural}` : capitalize(plural)}
           </h1>
           <div className="list-head__actions">
+            {status === 'ready' && recordCount > 0 && (
+              <Button
+                variant="outline"
+                className="h-[var(--control-height)]"
+                disabled={exporting}
+                onClick={() => void exportList()}
+                title="Download these rows and columns as a spreadsheet (CSV)"
+              >
+                <Download className="size-4" aria-hidden />
+                {exporting ? 'Exporting…' : 'Export'}
+              </Button>
+            )}
             {schema.actions.create && !showArchived && (
               <>
                 <Button variant="outline" className="h-[var(--control-height)]" onClick={() => setImporting(true)}>

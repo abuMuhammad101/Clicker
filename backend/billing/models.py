@@ -144,6 +144,22 @@ class Bill(ClickerModel):
         numbering = {'field': 'number', 'prefix': 'BILL', 'digits': 5}
         on_save = 'on_save'
         search_fields = ['number']
+        # `notes` stays off it: gate-out writes what wasn't approved there, for the company's own eyes.
+        document = {
+            'title': 'Invoice',
+            'to': 'customer',
+            'to_fields': ['street', 'street2', 'city', 'tax_id'],
+            'facts': ['number', 'issue_date', 'due_date'],
+            'lines': 'lines',
+            'line_columns': ['description', 'quantity', 'unit_price', 'amount'],
+            'totals': [
+                {'field': 'amount_total', 'label': 'Total'},
+                {'field': 'amount_paid', 'label': 'Paid', 'hide_zero': True},
+                {'field': 'amount_adjusted', 'label': 'Reductions', 'hide_zero': True},
+                {'field': 'balance', 'label': 'Balance due'},
+            ],
+            'final': ['posted'],
+        }
         list_display = ['customer', 'number', 'issue_date', 'due_date', 'amount_total', 'balance', 'payment_status', 'state']
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]
 

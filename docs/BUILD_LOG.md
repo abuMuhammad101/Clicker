@@ -2245,3 +2245,14 @@ Hassan's decision: the demo journeys become generic **packs** a company chooses 
 **Half-finished.** No language model yet: `interpret()` is the seam where one (a free tier, or Claude) can turn freer questions into the same query, which keeps the permission story intact because the model never sees records. Questions it can't read get a sentence on how to ask.
 
 **Next single action.** Hassan judges PR 7 in the browser (setup, import, invite, Ctrl K); then merge into redesign/mercury and decide the email provider for invites in production.
+
+## 2026-12-24 | cloud container | Pilot gaps: export any list, print an invoice
+
+**Done.** The two pieces the growth strategy says a pilot needs and nothing covered yet.
+- `GET /api/data/<app>/<model>/export/` (data/export.py): any list as CSV with the filters, search, order and columns on screen, from the same `_list_queryset` as the list. Only readable columns (others refused), links the reader can't open say "Restricted", text that a spreadsheet would run as a formula is defused, 20,000 rows at most. An Export button sits beside Import on every list with rows.
+- `Schema.document` + `GET …/<pk>/document/` (data/document.py): a model says what it prints as (Bill: "Invoice", to its customer, its lines and totals). All or nothing: someone who can't read every part isn't offered it. `notes` stays off, because gate-out writes unapproved costs there. A draft or cancelled bill says so on the page. `surfaces/DocumentPage` is a new container at `/print/<app>/<model>/<id>` and doesn't know it shows an invoice; the PDF is the browser's own.
+- `FormRenderer` gained a Print link, shown when the schema has a `document`. 15 new backend tests (403 pass), 2 new frontend tests (64 pass), tsc clean. Checked in the browser at 1366, light and dark, and as an A4 PDF.
+
+**Half-finished.** The invoice shows the company's name only (from setup; the demo databases have none). Its address, NTN and bank details aren't stored anywhere yet. No customer statement to print, and no email of either.
+
+**Next single action.** Hassan judges the invoice by eye; then company details (address, NTN, bank account) in setup, printed on the invoice.

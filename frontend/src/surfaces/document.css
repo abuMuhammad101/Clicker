@@ -1,0 +1,164 @@
+/* A printed document: a sheet on a sunken page on screen, the sheet alone on paper. */
+.document-page {
+  min-height: 100dvh;
+  overflow: auto;
+  padding: var(--space-8);
+  background: var(--surface-sunken);
+}
+
+.document-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  max-width: 210mm;
+  margin: 0 auto var(--space-6);
+}
+
+.document-bar__note {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.document-sheet {
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 18mm;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.document-head,
+.document-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-9);
+}
+
+.document-head {
+  padding-bottom: var(--space-8);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.document-head__title {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.document-head__mark {
+  margin-top: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  color: var(--danger);
+}
+
+.document-head__from,
+.document-meta__name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.document-meta {
+  padding: var(--space-8) 0 var(--space-9);
+}
+
+.document-label {
+  font-size: var(--text-micro);
+  font-weight: var(--weight-normal);
+  color: var(--text-muted);
+}
+
+.document-facts {
+  display: flex;
+  flex: none;
+  gap: var(--space-8);
+  font-variant-numeric: tabular-nums;
+}
+
+.document-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.document-lines th {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-medium);
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.document-lines td {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.document-lines tr {
+  break-inside: avoid;
+}
+
+.document-lines th + th,
+.document-lines td + td {
+  padding-left: var(--space-6);
+}
+
+.document-lines .document-number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-totals {
+  width: 80mm;
+  margin: var(--space-6) 0 0 auto;
+  break-inside: avoid;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-totals > div {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-3) 0;
+}
+
+.document-totals > div:last-child {
+  margin-top: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-strong);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm;
+  }
+
+  .document-page {
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+    background: none;
+  }
+
+  .document-bar {
+    display: none;
+  }
+
+  .document-sheet {
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+}

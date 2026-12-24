@@ -10,7 +10,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { archiveVerbs } from '@/lib/archiveVerbs'
-import { Archive, ArchiveRestore, CloudOff, FileQuestion, LockKeyhole, Pencil } from 'lucide-react'
+import { Archive, ArchiveRestore, CloudOff, FileQuestion, LockKeyhole, Pencil, Printer } from 'lucide-react'
 import { StatePanel } from '@/components/StatePanel'
 import { StatusChip } from '@/components/StatusChip'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,7 @@ import { formatDateTime, relativeTime } from '@/lib/dates'
 import { Link } from '@/lib/Link'
 import { navigate, useNavigationBlocker } from '@/lib/router'
 import { toast } from '@/lib/toast'
-import { emitRecordChanged, listPath, useRecordChanged } from '@/records'
+import { emitRecordChanged, listPath, printPath, useRecordChanged } from '@/records'
 import { useModelSchema } from '@/lib/useModelSchema'
 import { isVisible } from '@/lib/visibility'
 import type { RecordEnvelope } from '@/types/record'
@@ -713,6 +713,14 @@ function EditableForm({
         </div>
         <div className="form-header__actions">
           {justSaved && !viewing && <span className="form-header__status">Saved</span>}
+          {record && schema.document && !isDirty && (
+            <Button asChild variant="ghost" className="h-[var(--control-height)] text-[color:var(--text-secondary)]">
+              <a href={printPath({ app_label: appLabel, model }, record.id)} target="_blank" rel="noreferrer">
+                <Printer className="size-4" aria-hidden />
+                Print
+              </a>
+            </Button>
+          )}
           {record && schema.actions.archive && !archived && (
             <Button
               type="button"

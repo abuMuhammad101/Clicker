@@ -8,7 +8,9 @@ import './features/auth/auth.css'
 import { useLocation } from './lib/router'
 import { SetupPage } from './features/setup/SetupPage'
 import { fetchWorkspace, WorkspaceContext, type Workspace } from './features/setup/workspace'
+import { parsePrintPath } from './records'
 import { AppShell } from './shell/AppShell'
+import { DocumentPage } from './surfaces/DocumentPage'
 
 /**
  * The auth gate. Every route except /login requires a session; an
@@ -48,9 +50,10 @@ function App() {
 
   if (state.status === 'anonymous') return <Redirect to={loginUrl(pathname + search)} />
 
+  const printing = parsePrintPath(pathname)
   return (
     <SetupGate>
-      <AppShell user={state.user} />
+      {printing ? <DocumentPage key={pathname} target={printing} /> : <AppShell user={state.user} />}
       {state.expired && <SessionExpiredDialog user={state.user} />}
     </SetupGate>
   )

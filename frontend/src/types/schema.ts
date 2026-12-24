@@ -200,6 +200,8 @@ export interface ModelSchema {
   record_summaries?: { key: string; label: string; type: string }[]
   /** Null when the model has no workflow. */
   workflow?: WorkflowSchema | null
+  /** What a record of this model prints as ("Invoice"); null when it doesn't, or this user can't read all of it. */
+  document?: { title: string } | null
   /** A boolean field where false means archived; null when the model can't be archived. */
   archive_field?: string | null
   /** Each record is a person (the team): a list leads each row with their initials. */

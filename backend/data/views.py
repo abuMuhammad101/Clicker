@@ -238,7 +238,7 @@ def _sort_expressions(model, name, desc):
 
 # Query parameters the endpoints read themselves; everything else in a search
 # request's query string is a field filter.
-RESERVED_PARAMS = {'q', 'limit', 'offset', 'ordering', 'filter', 'group_by'}
+RESERVED_PARAMS = {'q', 'limit', 'offset', 'ordering', 'filter', 'group_by', 'columns'}
 
 # One message for a field that doesn't exist and one the user can't read:
 # telling them apart would confirm a hidden field exists.
