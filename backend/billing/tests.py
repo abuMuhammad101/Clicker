@@ -94,7 +94,7 @@ class BillTests(BillingWorld, TestCase):
         self.assertEqual(refused.status_code, 409)
         self.assertIn('can’t be cancelled', refused.json()['detail'])
         other = self.make_bill(self.acme, issue='2026-09-01')
-        self.assertEqual(self.transition(self.manager_client, BILLS, other, 'cancel').status_code, 200)
+        self.assertEqual(self.transition(self.manager_client, BILLS, other, 'cancel', 'Raised twice').status_code, 200)
 
     def test_status_and_aging_are_computed_in_karachi_time(self):
         late = self.make_bill(self.acme, issue='2026-03-01')  # due 15 Apr: 202 days late on 3 Nov
@@ -154,7 +154,7 @@ class AllocationTests(BillingWorld, TestCase):
         payment = self.make_payment(self.acme, '2800.00', 'TX-1')
         denied = self.transition(self.cashier_client, PAYMENTS, payment, 'cancel')
         self.assertEqual(denied.status_code, 403)  # a cashier posts; only a Manager cancels
-        self.assertEqual(self.transition(self.manager_client, PAYMENTS, payment, 'cancel').status_code, 200)
+        self.assertEqual(self.transition(self.manager_client, PAYMENTS, payment, 'cancel', 'Cheque bounced').status_code, 200)
         self.assertEqual(self.paid(self.a, self.b, self.c), [money('0.00')] * 3)
         self.assertFalse(PaymentAllocation.objects.filter(payment=payment, reversed=False).exists())
         self.make_payment(self.acme, '100.00', 'TX-1')  # the reference is free again

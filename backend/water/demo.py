@@ -30,7 +30,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db.models import F, Sum
 
-from billing.models import Adjustment, Bill, BillLine, Payment
+from billing.models import Adjustment, Bill, BillLine, Payment, backfilling
 from core.models import Contact, Country, Staff
 from foundation import actions, automation, computed
 from foundation.money import quantize
@@ -626,6 +626,7 @@ class Seeder:
                  f'{Adjustment.objects.count()} adjustments, {RecoveryCase.objects.count()} recovery cases')
         self.say('  logins: ' + ', '.join(f'{u} ({r})' for u, _, _, r in STAFF) + f'; passwords are in {self.env_file.name}')
 
+    @backfilling()
     def run(self):
         steps = [
             ('people', self.people),

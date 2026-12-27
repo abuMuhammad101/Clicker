@@ -36,6 +36,8 @@ def date_fields():
     found = []
     for app_label in DEMO_APPS:
         for model in apps.get_app_config(app_label).get_models():
+            if model._meta.label == 'billing.ClosedMonth':
+                continue  # A closed month is a real decision about the books, not part of the story.
             for field in model._meta.concrete_fields:
                 if isinstance(field, models.DateField) and not isinstance(field, models.DateTimeField):
                     found.append((model, field.name))

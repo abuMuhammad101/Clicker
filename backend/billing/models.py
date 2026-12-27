@@ -21,6 +21,8 @@ Money rules, each enforced here and proved by a test:
   threshold a second Manager must.
 """
 import datetime
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal
 
 from django.conf import settings
@@ -46,7 +48,7 @@ from django.db.models.functions import Coalesce, ExtractDay, Round
 from django.utils import timezone
 
 from core.models import Contact
-from foundation import actions
+from foundation import actions, computed
 from foundation.computed import over
 from foundation.models import ClickerModel
 from foundation.money import format_money, money_token, quantize
@@ -66,6 +68,46 @@ OWN_CUSTOMERS = {'customer__recovery_cases__owner__user_id': USER}
 
 def _open_balance(context):
     return Q(state='posted', amount_total__gt=F('amount_paid') + F('amount_adjusted'))
+
+
+_backfilling = ContextVar('clicker_backfilling', default=False)
+
+
+@contextmanager
+def backfilling():
+    """For a seed that writes a story's history: old dates in it need no exception."""
+    token = _backfilling.set(True)
+    try:
+        yield
+    finally:
+        _backfilling.reset(token)
+
+
+def closed_through():
+    """The last day of the latest closed month; nothing dated on or before it can be posted or cancelled."""
+    latest = ClosedMonth.objects.filter(active=True).order_by('-month').first()
+    if latest is None:
+        return None
+    return (latest.month + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
+
+
+def closed_refusal(date):
+    end = closed_through()
+    if end and date <= end:
+        return f'It is dated {date:%d %b %Y} and the books are closed up to {end:%d %b %Y}.'
+    return None
+
+
+def date_refusal(date):
+    if date > timezone.localdate() and date > computed.today():
+        return f'It is dated {date:%d %b %Y}, which hasn’t come yet.'
+    return closed_refusal(date)
+
+
+def date_problems(date):
+    if not _backfilling.get() and date < computed.today() - datetime.timedelta(days=365):
+        return [{'text': f'It is dated {date:%d %b %Y}, more than a year ago.'}]
+    return []
 
 
 @over('state', 'amount_total', 'amount_paid', 'amount_adjusted', 'due_date')
@@ -123,6 +165,12 @@ class Bill(ClickerModel):
     amount_adjusted = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
     notes = models.TextField(blank=True, help_text='Anything the customer or an approver should know about this bill.')
     state = models.CharField(max_length=16, choices=STATE_CHOICES, default='draft', editable=False)
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
+        related_name='+', verbose_name='poster',
+    )
+    # Who it was addressed to on the day it was posted: the printed invoice doesn't change afterwards.
+    billed_to = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta:
         ordering = ['-issue_date', '-id']
@@ -150,6 +198,7 @@ class Bill(ClickerModel):
         document = {
             'title': 'Invoice',
             'to': 'customer',
+            'to_frozen': 'billed_to',
             'to_fields': ['street', 'street2', 'city', 'tax_id'],
             'facts': ['number', 'issue_date', 'due_date'],
             'lines': 'lines',
@@ -273,6 +322,8 @@ class Bill(ClickerModel):
                     'to': 'posted',
                     'run': 'freeze',
                     'check': 'check_post',
+                    'needs': 'needs_to_post',
+                    'records_actor': 'posted_by',
                     'hint': 'Once posted, it can’t be edited, only reduced by an approved adjustment.',
                 },
                 'cancel': {
@@ -281,6 +332,10 @@ class Bill(ClickerModel):
                     'to': 'cancelled',
                     'check': 'check_cancel',
                     'confirm': 'It keeps its number and can’t be posted afterwards.',
+                    'not_by': 'posted_by',
+                    'reason': ['posted'],
+                    'optional': True,
+                    'barred': 'You posted this bill, so cancelling it takes someone else.',
                 },
             },
         }
@@ -330,7 +385,22 @@ class Bill(ClickerModel):
     def check_post(self, user):
         if not self.lines.exists():
             return 'Add at least one line before posting.'
-        return None
+        return date_refusal(self.issue_date)
+
+    def needs_to_post(self, user):
+        problems = date_problems(self.issue_date)
+        for line in self.lines.filter(pass_through=True):
+            if line.approved_amount is None:
+                problems.append({
+                    'text': f'“{line.description}” is billed as paid for the customer, but no approved cost backs it.',
+                    'record': line,
+                })
+            elif line.amount_value != line.approved_amount:
+                problems.append({
+                    'text': f'“{line.description}” is {format_money(line.amount_value)}, but {format_money(line.approved_amount)} was approved.',
+                    'record': line,
+                })
+        return problems
 
     def freeze(self, ctx):
         """Posting: the total is final, and any advance the customer holds is applied."""
@@ -338,9 +408,22 @@ class Bill(ClickerModel):
         self.refresh_from_db()
         if self.amount_total <= 0:
             raise actions.Refused('This bill needs a total above zero before it can be posted.')
+        self.billed_to = self.addressee()
+        self.save(update_fields=['billed_to'])
         services.apply_advances(ctx, self)
 
+    def addressee(self):
+        """The customer as the printed document words them, to keep with a posted bill."""
+        declared = self.Schema.document
+        party = self.customer
+        return {
+            'name': party.__str__(),
+            'fields': {name: str(getattr(party, name) or '') for name in declared['to_fields']},
+        }
+
     def check_cancel(self, user):
+        if self.state == 'posted' and closed_refusal(self.issue_date):
+            return closed_refusal(self.issue_date)
         if self.amount_paid or self.amount_adjusted:
             return 'Payments or reductions have been applied to this bill, so it can’t be cancelled.'
         return None
@@ -355,6 +438,8 @@ class BillLine(ClickerModel):
         default=False,
         help_text='Money paid to someone else on the customer’s behalf and billed back at cost: the agency’s own charge is not this.',
     )
+    # What was approved for this cost, when an approved cost put the line here.
+    approved_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ['id']
@@ -388,6 +473,10 @@ class BillLine(ClickerModel):
         }
 
     def clean(self):
+        was = BillLine.objects.filter(pk=self.pk).values_list('bill_id', flat=True).first() if self.pk else None
+        if was is not None and was != self.bill_id:
+            # Checking only the new bill would let a line walk off a posted one.
+            raise ValidationError({'bill': 'A line can’t be moved to another bill.'})
         if self.bill_id and self.bill.state != 'draft':
             raise ValidationError(
                 {'bill': f'This bill is {self.bill.get_state_display()}, so its lines can’t be changed.'}
@@ -400,6 +489,8 @@ class BillLine(ClickerModel):
     def on_save(self, ctx, created):
         """The bill's total follows its lines, under the bill's row lock."""
         bill = Bill.objects.select_for_update().get(pk=self.bill_id)
+        if bill.state != 'draft':
+            raise actions.Refused(f'This bill is {bill.get_state_display()}, so its lines can’t be changed.')
         bill.recalculate(ctx)
 
     def __str__(self):
@@ -426,6 +517,10 @@ class Payment(ClickerModel):
         help_text='The bank’s own reference. The same reference can’t be posted twice for one method.',
     )
     state = models.CharField(max_length=16, choices=STATE_CHOICES, default='draft', editable=False)
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
+        related_name='+', verbose_name='poster',
+    )
 
     class Meta:
         ordering = ['-payment_date', '-id']
@@ -534,6 +629,9 @@ class Payment(ClickerModel):
                     'from': ['draft'],
                     'to': 'posted',
                     'run': 'allocate',
+                    'check': 'check_post',
+                    'needs': 'needs_to_post',
+                    'records_actor': 'posted_by',
                     'hint': 'It is applied to the customer’s oldest bills first. Anything left stays with them as an advance.',
                 },
                 'cancel': {
@@ -541,6 +639,11 @@ class Payment(ClickerModel):
                     'from': ['draft', 'posted'],
                     'to': 'cancelled',
                     'run': 'reverse',
+                    'check': 'check_cancel',
+                    'not_by': 'posted_by',
+                    'reason': ['posted'],
+                    'optional': True,
+                    'barred': 'You posted this payment, so cancelling it takes someone else.',
                     'confirm': 'Everything it was applied to is owed again, and the reference can be used once more.',
                 },
             },
@@ -550,7 +653,8 @@ class Payment(ClickerModel):
             CASHIER: ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
             BILLING_OFFICER: ['view_payment'],
             RECOVERY_OFFICER: ['view_payment'],
-            'Accounts': ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
+            # Whoever posted a payment can't cancel it, so someone besides the Owner has to be able to.
+            'Accounts': ['view_payment', 'add_payment', 'change_payment', 'post_payment', 'cancel_payment'],
         }
 
     def clean(self):
@@ -573,6 +677,15 @@ class Payment(ClickerModel):
 
     def __str__(self):
         return self.label
+
+    def check_post(self, user):
+        return date_refusal(self.payment_date)
+
+    def needs_to_post(self, user):
+        return date_problems(self.payment_date)
+
+    def check_cancel(self, user):
+        return closed_refusal(self.payment_date) if self.state == 'posted' else None
 
     def allocate(self, ctx):
         services.allocate_payment(ctx, self)
@@ -875,3 +988,45 @@ class Adjustment(ClickerModel):
 
 def _bill_balance():
     return F('bill__amount_total') - F('bill__amount_paid') - F('bill__amount_adjusted')
+
+
+class ClosedMonth(ClickerModel):
+    """
+    The books, closed up to the end of a month: nothing dated in it or before it
+    is posted or cancelled. A later correction is a reduction dated today.
+    Reopening is archiving the entry, and is on its activity trail.
+    """
+
+    month = models.DateField(unique=True, help_text='The first day of the last month you have finished.')
+    note = models.CharField(max_length=255, blank=True)
+    active = models.BooleanField(default=True, verbose_name='closed')
+
+    class Meta:
+        ordering = ['-month']
+        verbose_name = 'closed month'
+
+    class Schema:
+        icon = 'lock'
+        display_field = 'label'
+        archive_field = 'active'
+        archive_verbs = {
+            'archive': 'Reopen', 'restore': 'Close again', 'archived': 'Reopened', 'restored': 'Closed again',
+            'consequence': 'Documents dated in it can be posted and cancelled again.',
+            'notice': 'This month has been reopened.',
+        }
+        list_display = ['month', 'note', 'active']
+        list_sort = [{'field': 'month', 'direction': 'desc'}]
+        default_grants = {BILLING_OFFICER: ['view_closedmonth'], 'Accounts': ['view_closedmonth']}
+
+    def clean(self):
+        if self.month and self.month.day != 1:
+            raise ValidationError({'month': 'Use the first day of the month.'})
+        if self.month and self.month >= computed.today().replace(day=1):
+            raise ValidationError({'month': 'Only a month that has ended can be closed.'})
+
+    @property
+    def label(self):
+        return self.month.strftime('%B %Y')
+
+    def __str__(self):
+        return self.label

@@ -16,13 +16,13 @@ from django.utils import timezone
 
 from billing.models import Bill
 from core.models import Contact, Staff
-from foundation import actions
+from foundation import actions, words
 from foundation.models import ClickerModel
 from foundation.money import format_money
 from foundation.rules import USER
 
 from . import expressions as ex
-from .services import draft_invoice, release_disbursements
+from .services import bill_missing, draft_invoice, release_disbursements
 
 OWNER = 'Owner'
 COORDINATOR = 'Coordinator'
@@ -222,9 +222,9 @@ class Job(ClickerModel):
             'locked': ['closed', 'cancelled'],
             'transitions': {
                 'documents_in': {'label': 'Documents received', 'waiting_verb': 'record the documents as received on {this}', 'from': ['booked'], 'to': 'documents_in', 'run': 'entered'},
-                'file_gd': {'label': 'File GD', 'waiting_verb': 'file the GD for {this}', 'from': ['documents_in'], 'to': 'gd_filed', 'run': 'entered'},
+                'file_gd': {'label': 'File GD', 'waiting_verb': 'file the GD for {this}', 'from': ['documents_in'], 'to': 'gd_filed', 'run': 'entered', 'needs': 'needs_bill_of_lading'},
                 'assess': {'label': 'Record assessment', 'waiting_verb': 'record the assessment on {this}', 'from': ['gd_filed'], 'to': 'assessed', 'run': 'entered'},
-                'pay_duty': {'label': 'Duty paid', 'waiting_verb': 'record the duty as paid on {this}', 'from': ['assessed'], 'to': 'duty_paid', 'run': 'entered'},
+                'pay_duty': {'label': 'Duty paid', 'waiting_verb': 'record the duty as paid on {this}', 'from': ['assessed'], 'to': 'duty_paid', 'run': 'entered', 'needs': 'needs_duty'},
                 'examine': {'label': 'Examined', 'waiting_verb': 'record the examination on {this}', 'from': ['duty_paid'], 'to': 'examined', 'run': 'entered'},
                 'release': {
                     'label': 'Release',
@@ -239,13 +239,23 @@ class Job(ClickerModel):
                     'to': 'gate_out',
                     'run': 'drafts_the_invoice',
                     'confirm_with': 'confirm_gate_out',
+                    'needs': 'needs_something_to_bill',
                     'hint': 'Drafts this job’s invoice from the service fee and the approved disbursements.',
+                },
+                'bill_again': {
+                    'label': 'Bill what is missing', 'waiting_verb': 'bill what is missing on {this}',
+                    'from': ['gate_out'],
+                    'to': 'gate_out',
+                    'when': 'invoice_is_behind',
+                    'run': 'bill_the_missing',
+                    'hint': 'Adds approved costs to the draft invoice, or drafts a new one if it was cancelled.',
                 },
                 'close': {
                     'label': 'Close job',
                     'from': ['gate_out'],
                     'to': 'closed',
                     'check': 'check_close',
+                    'needs': 'needs_everything_billed',
                     'run': 'entered',
                 },
                 'cancel': {
@@ -264,11 +274,11 @@ class Job(ClickerModel):
                 'view_job', 'add_job', 'change_job',
                 'view_job_service_fee', 'add_job_service_fee', 'change_job_service_fee', 'view_job_invoice',
                 'documents_in_job', 'file_gd_job', 'assess_job', 'pay_duty_job', 'examine_job', 'release_job',
-                'gate_out_job', 'close_job', 'cancel_job',
+                'gate_out_job', 'close_job', 'cancel_job', 'bill_again_job',
             ],
             DOCUMENTATION: ['view_job', 'add_job', 'change_job', 'documents_in_job', 'file_gd_job', 'assess_job'],
             FIELD_AGENT: ['view_job', 'examine_job', 'release_job'],
-            ACCOUNTS: ['view_job', 'view_job_service_fee', 'view_job_invoice', 'close_job'],
+            ACCOUNTS: ['view_job', 'view_job_service_fee', 'view_job_invoice', 'close_job', 'bill_again_job'],
         }
 
     def clean(self):
@@ -286,6 +296,50 @@ class Job(ClickerModel):
 
     def __str__(self):
         return self.label
+
+    # ---- what a step needs (see foundation.workflow, `needs`)
+
+    def _ships(self):
+        """Is this company clearing shipments? A company with containers off has no bill of lading or duty."""
+        return not words.is_off(Container)
+
+    def needs_bill_of_lading(self, user):
+        if self._ships() and not self.bl_number.strip():
+            return [{'text': 'The bill of lading number is empty.'}]
+        return []
+
+    def needs_duty(self, user):
+        if self._ships() and not self.disbursements.filter(kind='customs_duty').exists():
+            return [{'text': 'No customs duty payment is recorded on it.'}]
+        return []
+
+    def needs_something_to_bill(self, user):
+        if not self.service_fee and not self.disbursements.filter(billable=True, state='approved').exists():
+            return [{'text': 'There is nothing to bill: no service fee and no approved cost.'}]
+        return []
+
+    def needs_everything_billed(self, user):
+        left = self.disbursements.filter(billable=True, state__in=['approved', 'recorded']).order_by('paid_on', 'id')
+        return [
+            {
+                'text': f'{cost.get_kind_display()} {format_money(cost.amount)} is '
+                        f'{"approved but not on the invoice" if cost.state == "approved" else "still waiting for approval"}.',
+                'record': cost,
+            }
+            for cost in left
+        ]
+
+    def invoice_is_behind(self):
+        invoice = Bill.objects.filter(pk=self.invoice_id).first() if self.invoice_id else None
+        if invoice is None:
+            return False
+        if invoice.state == 'cancelled':
+            return True
+        return invoice.state == 'draft' and self.disbursements.filter(billable=True, state='approved').exists()
+
+    def bill_the_missing(self, ctx):
+        bill_missing(ctx, self)
+        self.refresh_from_db()
 
     # ---- transitions
 
@@ -323,6 +377,8 @@ class Job(ClickerModel):
         invoice = Bill.objects.filter(pk=self.invoice_id).first() if self.invoice_id else None
         if invoice is None:
             return 'This job has no invoice yet.'
+        if invoice.state == 'cancelled':
+            return f'The invoice {invoice.number} was cancelled. Bill what is missing first.'
         if invoice.state != 'posted':
             return f'Post the invoice {invoice.number} first: a job closes once its invoice is posted.'
         return None
@@ -474,6 +530,10 @@ class Disbursement(ClickerModel):
         settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
         related_name='+', verbose_name='recorded by',
     )
+    amount_set_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
+        related_name='+', verbose_name='last person to change the amount',
+    )
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default='recorded', editable=False)
 
     class Meta:
@@ -518,7 +578,8 @@ class Disbursement(ClickerModel):
                     'label': 'Approve',
                     'from': ['recorded'],
                     'to': 'approved',
-                    'not_by': 'recorded_by',
+                    'not_by': ['recorded_by', 'amount_set_by'],
+                    'needs': 'needs_receipt',
                     'hint': 'Accounts checks the receipt. Whoever recorded the payment can’t approve it.',
                 },
             },
@@ -537,6 +598,25 @@ class Disbursement(ClickerModel):
 
     def __str__(self):
         return self.label
+
+    def clean(self):
+        if self.job_id and self.job.state in ('closed', 'cancelled'):
+            raise ValidationError({'job': f'This job is {self.job.get_state_display()}, so costs can’t be added or changed.'})
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            was = type(self)._base_manager.filter(pk=self.pk).values_list('amount', flat=True).first()
+            if was is not None and was != self.amount:
+                # Whoever set the figure can't be the one who approves it.
+                self.amount_set_by_id = self.updated_by_id
+                if kwargs.get('update_fields') is not None:
+                    kwargs['update_fields'] = [*kwargs['update_fields'], 'amount_set_by']
+        super().save(*args, **kwargs)
+
+    def needs_receipt(self, user):
+        if not self.receipt_ref.strip():
+            return [{'text': 'It has no receipt number.'}]
+        return []
 
     def on_save(self, ctx, created):
         if created and self.recorded_by_id is None:

@@ -24,7 +24,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db.models import Sum
 
-from billing.models import Bill, Payment
+from billing.models import Bill, Payment, backfilling
 from core.models import Contact, Country, Staff
 from foundation import actions, computed
 from foundation.money import format_money, quantize
@@ -451,6 +451,7 @@ class Seeder:
         )
         self.say('  logins: ' + ', '.join(f'{u} ({r})' for u, _, _, r in STAFF) + f'; passwords are in {self.env_file.name}')
 
+    @backfilling()
     def run(self):
         steps = [
             ('people', self.people),

@@ -126,7 +126,9 @@ class GateOutInvoiceTests(ClearanceWorld, TestCase):
         refused = self.move(self.coordinator_client, self.job, 'close')
         self.assertEqual(refused.status_code, 409)
         self.accounts_client.post(f'{BILLS}{self.job.invoice_id}/transitions/post/', format='json')
-        self.assertEqual(self.move(self.coordinator_client, self.job, 'close').status_code, 200)
+        # A cost still waiting for approval is left over, so closing is the owner's exception.
+        self.assertEqual(self.move(self.coordinator_client, self.job, 'close').status_code, 409)
+        self.assertEqual(self.move(self.owner_client, self.job, 'close', reason='Absorbed by us').status_code, 200)
 
     def test_the_bill_is_a_normal_related_record_of_the_job(self):
         self.gate_out()
@@ -332,7 +334,7 @@ class RoleDenialTests(ClearanceWorld, TestCase):
 
     def test_a_field_agent_moves_duty_paid_to_examined_to_released_and_no_further(self):
         for name in ('documents_in', 'file_gd', 'assess', 'pay_duty'):
-            self.assertEqual(self.move(self.owner_client, self.mine, name).status_code, 200)
+            self.assertEqual(self.move(self.owner_client, self.mine, name, reason='test walk').status_code, 200)
         self.assertEqual(self.move(self.agent_client, self.mine, 'examine').status_code, 200)
         self.assertEqual(self.move(self.agent_client, self.mine, 'release').status_code, 200)
         self.assertEqual(self.move(self.agent_client, self.mine, 'gate_out').status_code, 403)
@@ -343,7 +345,7 @@ class RoleDenialTests(ClearanceWorld, TestCase):
 
     def test_a_field_agent_can_skip_examination_on_a_green_channel_job(self):
         for name in ('documents_in', 'file_gd', 'assess', 'pay_duty'):
-            self.move(self.owner_client, self.mine, name)
+            self.move(self.owner_client, self.mine, name, reason='test walk')
         self.assertEqual(self.move(self.agent_client, self.mine, 'release').status_code, 200)
 
     def test_a_field_agent_cannot_change_a_job_or_see_it_in_a_bulk_way(self):

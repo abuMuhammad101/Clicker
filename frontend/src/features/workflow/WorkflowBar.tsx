@@ -140,6 +140,15 @@ export function NextStep({
         />
       )
     }
+    const missing = (primary && status.gates?.[primary.name]?.problems) || []
+    if (primary && missing.length > 0) {
+      return (
+        <Sentence
+          lead={`Check this before you ${either([primary])}.`}
+          detail={missing.map((problem) => problem.text).join(' ')}
+        />
+      )
+    }
     return (
       <Sentence
         lead={`Ready to ${either(available)}.`}

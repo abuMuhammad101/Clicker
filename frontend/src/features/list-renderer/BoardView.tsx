@@ -84,6 +84,13 @@ export function BoardView({
         emitRecordChanged(modelRef, full)
         return
       }
+      // A step that wants something first is taken from the record, where it can be read and fixed.
+      const gate = full.workflow.gates?.[transition.name]
+      if (gate) {
+        const missing = gate.problems.map((problem) => problem.text).join(' ')
+        toast({ kind: 'error', message: `${missing || `${transition.label} needs a reason.`} Open ${full.display} to go ahead.` })
+        return
+      }
       setMove({
         record: full,
         transition,
