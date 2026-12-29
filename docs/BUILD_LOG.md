@@ -2370,3 +2370,5 @@ Hassan's direction: no more demos or rehearsals. An owner who has never used an 
 Guided setup (with PRs 11, 12, 13) merged with `deploy/one-link`. `CLICKER_HIDE_DEMOS` is retired: packs decide what shows, and the flag left permissions uncreated at migrate, so choosing a pack afterwards crashed. Setup now creates the permissions for whatever it exposes. `sqlparse` 0.6.1. Email links default to the Render address.
 
 Next single action: Hassan tries the pull request and says whether to release.
+
+Later the same day: the business owner (a top role or superuser) may cancel a bill they posted, with a written reason (`owner_may` on the transition). Staff keep the two-person rule. Payments are unchanged.

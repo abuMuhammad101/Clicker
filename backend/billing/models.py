@@ -348,6 +348,8 @@ class Bill(ClickerModel):
                     'run': 'return_stock',
                     'confirm': 'It keeps its number and can’t be posted afterwards.',
                     'not_by': 'posted_by',
+                    # The business owner may cancel their own, with the reason `reason` asks for.
+                    'owner_may': True,
                     'reason': ['posted'],
                     'optional': True,
                     'barred': 'You posted this bill, so cancelling it takes someone else.',

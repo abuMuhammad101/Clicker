@@ -9,6 +9,7 @@ import datetime
 import threading
 from decimal import Decimal
 
+from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
@@ -95,6 +96,26 @@ class BillTests(BillingWorld, TestCase):
         self.assertIn('can’t be cancelled', refused.json()['detail'])
         other = self.make_bill(self.acme, issue='2026-09-01')
         self.assertEqual(self.transition(self.manager_client, BILLS, other, 'cancel', 'Raised twice').status_code, 200)
+
+    def test_the_owner_cancels_their_own_posted_bill_only_with_a_written_reason(self):
+        # The owner has staff here, another top-role holder among them: the rule still holds.
+        bill = self.make_bill(self.acme, client=self.manager_client)
+        silent = self.transition(self.manager_client, BILLS, bill, 'cancel')
+        self.assertNotEqual(silent.status_code, 200)
+        bill.refresh_from_db()
+        self.assertEqual(bill.state, 'posted')
+
+        response = self.transition(self.manager_client, BILLS, bill, 'cancel', 'Raised for the wrong month')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(any('Raised for the wrong month' in entry.summary for entry in audit_for(bill)))
+
+    def test_staff_still_cannot_cancel_a_bill_they_posted(self):
+        self.officer.user_permissions.add(Permission.objects.get(codename='cancel_bill'))
+        bill = self.make_bill(self.acme)  # posted by the officer
+        denied = self.transition(self.officer_client, BILLS, bill, 'cancel', 'Raised twice')
+        self.assertEqual(denied.status_code, 403)
+        bill.refresh_from_db()
+        self.assertEqual(bill.state, 'posted')
 
     def test_status_and_aging_are_computed_in_karachi_time(self):
         late = self.make_bill(self.acme, issue='2026-03-01')  # due 15 Apr: 202 days late on 3 Nov
