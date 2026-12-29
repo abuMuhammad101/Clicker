@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import type { User } from '@/features/auth/authContext'
 import { FormRenderer } from '@/features/form-renderer/FormRenderer'
@@ -38,6 +38,9 @@ import { usePreference } from '@/lib/usePreference'
 import { CommandPage, parseCommandPath } from '@/features/command/CommandPage'
 import { CommandPanel } from '@/features/command/CommandPanel'
 import { viewingAs } from '@/lib/viewAs'
+import { useGuide } from '@/features/guide/guide'
+import { GuidePanel } from '@/features/guide/GuidePanel'
+import { GuideTip } from '@/features/guide/GuideTip'
 import { CommandBar } from './CommandBar'
 import { findInRegistry, useRegistry, type RegistryApp } from './useRegistry'
 import './shell.css'
@@ -76,6 +79,7 @@ function initialCollapsed() {
 export function AppShell({ user }: { user: User }) {
   const { pathname, search } = useLocation()
   const { state: registry, retry } = useRegistry()
+  const { guide, hide: hideGuide } = useGuide()
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [pageLabel, setPageLabel] = useState<string | null>(null)
   // The page's form, reported by the form itself. While it's dirty the top
@@ -197,12 +201,14 @@ export function AppShell({ user }: { user: User }) {
           onMenu={phone ? () => setMenuAt(pathname) : undefined}
         />
         <OfflineBanner />
+        {guide && <GuideTip guide={guide} pathname={pathname} />}
         <main className="app-shell__page">
           <Page
             pathname={pathname}
             search={search}
             apps={apps}
             user={user}
+            guide={guide && <GuidePanel guide={guide} onHide={hideGuide} />}
             onLabelChange={setPageLabel}
             onFormState={setPageForm}
           />
@@ -248,6 +254,7 @@ function Page({
   search,
   apps,
   user,
+  guide,
   onLabelChange,
   onFormState,
 }: {
@@ -255,6 +262,8 @@ function Page({
   search: string
   apps: RegistryApp[] | null
   user: User
+  /** The owner's guide, for the home page; null once it's done or put away. */
+  guide: ReactNode
   onLabelChange: (label: string | null) => void
   onFormState: (state: FormState | null) => void
 }) {
@@ -265,7 +274,7 @@ function Page({
   // Which record page is being edited (by its key), so moving to another record reads it, not edits it.
   const [editing, setEditing] = useState<string | null>(null)
 
-  if (pathname === '/') return <RecentsPage user={user} apps={apps} onLabelChange={onLabelChange} />
+  if (pathname === '/') return <RecentsPage user={user} apps={apps} guide={guide} onLabelChange={onLabelChange} />
   const talk = parseCommandPath(pathname)
   if (talk !== undefined && !viewingAs()) return <CommandPage id={talk} onLabelChange={onLabelChange} />
   if (pathname === '/dev/gallery') return <FieldGallery />

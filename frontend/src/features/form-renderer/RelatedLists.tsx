@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ListRenderer } from '@/features/list-renderer/ListRenderer'
 import { Link } from '@/lib/Link'
+import { cn } from '@/lib/utils'
 import { listPath, openRecord, type ModelRef } from '@/records'
 import type { RelatedListSchema } from '@/types/schema'
 
@@ -52,8 +53,12 @@ export function RelatedList({
     <Button
       type="button"
       // Quiet until wanted: one per list, so a statement with six lists does not carry six boxed buttons.
-      variant="ghost"
-      className="h-[var(--control-height-sm)] gap-[var(--space-2)] px-[var(--control-padding-x)] text-[length:var(--text-sm)] text-[color:var(--text-secondary)]"
+      // The one exception is what a new record is waiting for, while it has none.
+      variant={list.lead && total === 0 ? 'default' : 'ghost'}
+      className={cn(
+        'h-[var(--control-height-sm)] gap-[var(--space-2)] px-[var(--control-padding-x)] text-[length:var(--text-sm)]',
+        !(list.lead && total === 0) && 'text-[color:var(--text-secondary)]',
+      )}
       // A new related record opens in a peek, its link to this record
       // already set and locked.
       onClick={() => openRecord(list.target, 'new', { surface: 'peek', prefill: { [list.field]: String(parent.id) } })}

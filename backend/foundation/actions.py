@@ -25,7 +25,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework.exceptions import APIException
 
-from . import numbering, workflow
+from . import numbering, words, workflow
 from .audit import record_change, snapshot
 from .models import AuditEntry, ClickerModel
 
@@ -118,6 +118,7 @@ def create(ctx, model, *, summary='', run_hooks=True, **values):
     """
     fields = audited_fields(model)
     with transaction.atomic():
+        values = {**words.hidden_defaults(model), **values}
         obj = model(**values, **_server_owned(ctx, model, creating=True), **numbering.assigned_values(model))
         try:
             obj.full_clean()
@@ -186,7 +187,23 @@ def note(ctx, obj, summary):
     )
 
 
-def perform_transition(ctx, obj, name, *, summary=''):
+def _exception(ctx, obj, name, reason):
+    """
+    The words for the trail when a step needs a reason and has one; Refused when it
+    needs one and hasn't, or may not be run past what is missing. None: nothing to say.
+    """
+    found = workflow.gate(ctx.user, obj, name)
+    if found is None:
+        return None
+    missing = ' '.join(p['text'] for p in found['problems'])
+    if not found['allowed']:
+        raise Refused(f'{missing} Fix this first, or ask someone who can allow an exception.')
+    if len(reason) < workflow.REASON_MIN:
+        raise Refused(f'{missing} Open the record to go ahead with a reason.'.strip())
+    return f'Reason: {reason}. Allowed although: {missing}' if missing else f'Reason: {reason}'
+
+
+def perform_transition(ctx, obj, name, *, summary='', reason=''):
     """
     Move `obj` through workflow transition `name` for `ctx.user`, whole:
     lock the row, check the state and the transition's rules, set the new
@@ -195,6 +212,7 @@ def perform_transition(ctx, obj, name, *, summary=''):
     (the API checks the grant; code that acts for someone calls
     `require_grant` first).
     """
+    given = reason or ''
     model = type(obj)
     decl = workflow.declaration(model)
     spec = decl['transitions'][name]
@@ -205,6 +223,10 @@ def perform_transition(ctx, obj, name, *, summary=''):
         reason = workflow.blocked_reason(ctx.user, obj, name)
         if reason:
             raise Refused(reason)
+        said = _exception(ctx, obj, name, str(given).strip())
+        if said:
+            summary = f'{summary} · {said}' if summary else said
+            summary = summary if len(summary) <= 300 else f'{summary[:299]}…'
 
         setattr(obj, decl['field'], spec['to'])
         changed = [decl['field']]

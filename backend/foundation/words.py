@@ -10,6 +10,8 @@ speaks their language. `Workspace.words` holds, as data:
       "states": {"clearance.job": {"booked": "Received"}},
       "off":    ["clearance.container"],
       "fields": {"clearance.job": {"goods": "Description"}},
+      "hidden":   {"water.connection": ["meter_number"]},
+      "defaults": {"water.connection": {"district": "central"}},
       "look":   {"clearance.job": {"icon": "briefcase", "prefix": "PRJ"}}
     }
 
@@ -60,6 +62,16 @@ def state_name(model, value, default):
 
 def is_off(model):
     return _model_key(model) in (chosen_words().get('off') or ())
+
+
+def hidden_fields(model):
+    """Fields this company doesn't use at all: not readable, not writable, not anywhere."""
+    return set((chosen_words().get('hidden') or {}).get(_model_key(model)) or ())
+
+
+def hidden_defaults(model):
+    """What the server puts in a hidden field the database still needs, on a new record."""
+    return dict((chosen_words().get('defaults') or {}).get(_model_key(model)) or {})
 
 
 def _swap(match, new):

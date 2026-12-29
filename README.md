@@ -1,6 +1,9 @@
 # Clicker
 
-A framework that generates business applications from model definitions.
+Business software for any company: a shared core (contacts, products, invoices,
+payments) plus whichever industry packs fit the way it works.
+
+Underneath, a framework that generates business applications from model definitions.
 
 Define a model. Get an API, a list view, a form view, filters, and permissions.
 No screen is designed twice.
@@ -56,4 +59,4 @@ Architecture, module specs, decisions, and the master plan live in Notion.
 
 ## Status
 
-Phase 1 — building the schema-to-UI engine. Nothing is production ready.
+A new company sets itself up in the app, starting empty, and its owner reaches a first posted bill. Nothing is production ready.

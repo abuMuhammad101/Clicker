@@ -93,9 +93,12 @@ class SavedViewListView(APIView):
         views = []
         for declared in query.declared_views(model):
             state, dropped = query.narrow_view(declared, fields)
-            if len(state['filters']) < len(declared.get('filters') or []):
+            unasked = len(state['filters']) < len(declared.get('filters') or [])
+            unsplit = declared.get('group_by') and not state.get('group_by')
+            if unasked or unsplit:
                 # A view whose question can't be asked here (demurrage, with no containers,
-                # or a field this person can't read) would show every row under its name.
+                # or a field this person can't read) would show every row under its name,
+                # and "By district" with no district would not be split at all.
                 continue
             views.append({
                 'id': f'module:{declared["key"]}',

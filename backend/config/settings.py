@@ -39,11 +39,25 @@ if CLICKER_ENV not in ('development', 'production'):
     raise ImproperlyConfigured(f'CLICKER_ENV must be development or production, not {CLICKER_ENV!r}.')
 IS_PRODUCTION = CLICKER_ENV == 'production'
 
-# Which demo journey this deployment runs. Journeys share one codebase and never one
+# Which way of working (journey) this deployment is fixed to, when a host should decide and
+# not the company; normally empty. Journeys share one codebase and never one
 # database: a journey's own apps are exposed only when it is the one running, and its
-# roles are the only roles that exist. Empty (tests, plain development): everything.
+# roles are the only roles that exist. Empty: whichever packs
+# the company chose in setup, and everything before it has chosen (tests, plain development).
 CLICKER_JOURNEY = env('CLICKER_JOURNEY', default='')
 CLICKER_JOURNEYS = {
+    # No industry apps: the shared core (contacts, products, invoices, payments) on its own.
+    'general': {
+        'apps': [],
+        'top_role': 'Owner',
+        'roles': ['Owner', 'Accounts', 'Clerk', 'Auditor'],
+    },
+    # A shop or distributor: the core, plus what is on the shelves at each branch.
+    'trading': {
+        'apps': ['stock'],
+        'top_role': 'Owner',
+        'roles': ['Owner', 'Salesperson', 'Accounts', 'Auditor'],
+    },
     'water': {
         'apps': ['water'],
         'top_role': 'Manager',
@@ -65,6 +79,13 @@ if IS_PRODUCTION and DEBUG:
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
 
+# Render gives every web service its public hostname in this variable. Trust
+# it without a second copy in ALLOWED_HOSTS, so the first deploy needs no
+# edit once the service's address is known. Unset everywhere else.
+RENDER_EXTERNAL_HOSTNAME = env('RENDER_EXTERNAL_HOSTNAME', default='')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
 # The Vite dev server's default origin. Explicit allow-list rather than
 # CORS_ALLOW_ALL_ORIGINS — this is dev-only today but cheap to keep correct.
 CORS_ALLOWED_ORIGINS = env.list(
@@ -77,6 +98,8 @@ CORS_ALLOWED_ORIGINS = env.list(
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = (*default_headers, 'x-view-as-role')
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=CORS_ALLOWED_ORIGINS)
+if RENDER_EXTERNAL_HOSTNAME:
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_EXTERNAL_HOSTNAME}')
 
 
 # Authentication
@@ -103,18 +126,6 @@ SESSION_SAVE_EVERY_REQUEST = True
 # And an absolute limit, which activity doesn't extend: however busy the
 # session, it ends this long after sign-in (foundation.middleware).
 CLICKER_SESSION_MAX_AGE = env.int('CLICKER_SESSION_MAX_AGE', default=60 * 60 * 24)
-# Demo machines only: one number, in hours, for both limits above, so a presentation never
-# signs out mid-sentence (or overnight, if the laptop is signed in the evening before). Unset
-# everywhere else. Production refuses to start with it set; its limits stay 12 hours idle and
-# 24 hours absolute.
-CLICKER_DEMO_SESSION_HOURS = env.int('CLICKER_DEMO_SESSION_HOURS', default=0)
-if CLICKER_DEMO_SESSION_HOURS:
-    if IS_PRODUCTION:
-        from django.core.exceptions import ImproperlyConfigured
-
-        raise ImproperlyConfigured('CLICKER_DEMO_SESSION_HOURS is for demo machines only; unset it in production.')
-    SESSION_COOKIE_AGE = CLICKER_DEMO_SESSION_HOURS * 60 * 60
-    CLICKER_SESSION_MAX_AGE = CLICKER_DEMO_SESSION_HOURS * 60 * 60
 
 # Login throttling (django-axes). Failed sign-ins are counted per username
 # *and* IP together: the 6th failure for the same name from the same address
@@ -175,6 +186,7 @@ INSTALLED_APPS = [
     'billing',
     'water',
     'clearance',
+    'stock',
     'schema',
     'data',
     'userstate',
@@ -193,6 +205,8 @@ if CLICKER_LAB or (len(sys.argv) > 1 and sys.argv[1] == 'test'):
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Serves collected static files and the built frontend (see "One link").
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -310,6 +324,21 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+
+# One link
+#
+# Deployed, Django serves the built frontend itself, so the app and its API
+# share one origin and the SameSite=Lax session cookie just works, with no
+# custom domain. FRONTEND_DIST points at `frontend/dist` (the Dockerfile sets
+# it); WhiteNoise serves its files at the site root and config.urls answers
+# every other non-API path with its index.html. Unset in development, where
+# Vite serves the frontend on its own port.
+FRONTEND_DIST = Path(env('FRONTEND_DIST')) if env('FRONTEND_DIST', default='') else None
+if FRONTEND_DIST:
+    WHITENOISE_ROOT = str(FRONTEND_DIST)
+    WHITENOISE_INDEX_FILE = True
 
 
 # Email
@@ -322,7 +351,9 @@ MAILERS = {
 }
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Clicker <no-reply@localhost>')
 # Where the app's screens live, for links in emails (invitations, new passwords).
-CLICKER_APP_URL = env('CLICKER_APP_URL', default='http://localhost:5173')
+CLICKER_APP_URL = env('CLICKER_APP_URL', default='') or (
+    f'https://{env("RENDER_EXTERNAL_HOSTNAME")}' if env('RENDER_EXTERNAL_HOSTNAME', default='') else 'http://localhost:5173'
+)
 # A set-password link lasts three days.
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 

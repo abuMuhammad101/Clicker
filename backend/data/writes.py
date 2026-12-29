@@ -43,6 +43,7 @@ def server_owned(user, model, creating):
     values = {'updated_by': user}
     if creating:
         values['created_by'] = user
+        values.update(words.hidden_defaults(model))
     return values
 
 

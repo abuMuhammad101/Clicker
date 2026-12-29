@@ -2,7 +2,7 @@ from django.apps import AppConfig
 
 
 class WaterConfig(AppConfig):
-    """Journey A: a water utility's bulk billing and recovery, built on the billing core."""
+    """The Recurring billing pack: billing runs, connections and recovery, on the billing core."""
 
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'water'

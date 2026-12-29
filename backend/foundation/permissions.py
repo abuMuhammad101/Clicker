@@ -36,6 +36,8 @@ they narrow *which rows*, so they live in `data.access.scoped_queryset`.
 from django.contrib.auth import get_user_model
 from django.db import models as djm
 
+from . import words
+
 ACTIONS = ('view', 'add', 'change', 'delete')
 READ = 'read'
 WRITE = 'write'
@@ -65,7 +67,14 @@ def can(user, model, action):
         return False
     if action != 'view' and is_system_managed(model):
         return False
+    if action in ('change', 'delete') and is_append_only(model):
+        return False
     return user.has_perm(model_permission(model, action))
+
+
+def is_append_only(model):
+    """A record of what happened (a stock entry): added, read, and never changed by anyone."""
+    return bool(getattr(getattr(model, 'Schema', None), 'append_only', False))
 
 
 def is_system_managed(model):
@@ -107,7 +116,11 @@ def field_access(user, model, field_names):
     may_change_model = can(user, model, 'change') or can(user, model, 'add')
     meta = model._meta
     access = {}
+    # A field this company doesn't use (a meter number at a gym) isn't there for anyone.
+    unused = words.hidden_fields(model)
     for name in field_names:
+        if name in unused:
+            continue
         field = meta.get_field(name)
 
         if name in restricted and not _has_field_grant(user, model, name, 'view'):

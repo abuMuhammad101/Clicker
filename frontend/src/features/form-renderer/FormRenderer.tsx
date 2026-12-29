@@ -28,6 +28,7 @@ import { useModelSchema } from '@/lib/useModelSchema'
 import { isVisible } from '@/lib/visibility'
 import type { RecordEnvelope } from '@/types/record'
 import type { ModelSchema, WorkflowTransition } from '@/types/schema'
+import { GateDialog } from '../workflow/GateDialog'
 import { chooseSteps } from '../workflow/WorkflowBar'
 import { WorkflowDock } from '../workflow/WorkflowDock'
 import { ActivityTrail } from './ActivityTrail'
@@ -380,11 +381,23 @@ function EditableForm({
   // unsaved-changes dialog — the href it would have gone to.
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(null)
 
+  const latestAbsorb = useRef<(saved: RecordEnvelope) => void>(() => {})
   // A record this form points at was renamed somewhere else: its label here
   // follows, so "Country: United States" never lags behind the real name.
   useRecordChanged((change) => {
     // This very record, changed from somewhere else on the screen: show it as it now is.
     if (record && change.record.id === record.id && change.model.app_label === appLabel && change.model.model === model) absorb(change.record)
+    // One of this record's own (a line on it): what is calculated from them, and the steps open now, follow.
+    else if (
+      record &&
+      schema.related_lists?.some(({ target }) => target.app_label === change.model.app_label && target.model === change.model.model)
+    ) {
+      void apiGet<RecordEnvelope>(`/data/${appLabel}/${model}/${record.id}/`)
+        .then((fresh) => latestAbsorb.current(fresh))
+        .catch(() => {
+          // What is on screen is still the record as it was loaded.
+        })
+    }
     setLabels((current) => {
       let next = current
       for (const [name, field] of Object.entries(schema.fields)) {
@@ -532,6 +545,11 @@ function EditableForm({
     setLabels(saved.labels)
   }
 
+  // For a record that arrives later: whatever was typed meanwhile is kept, not what had been typed when it was asked for.
+  useEffect(() => {
+    latestAbsorb.current = absorb
+  })
+
   /** The same, for a change made here. */
   const accept = (saved: RecordEnvelope) => {
     absorb(saved)
@@ -540,14 +558,18 @@ function EditableForm({
     emitRecordChanged({ app_label: appLabel, model }, saved)
   }
 
-  const runTransition = async (transition: WorkflowTransition) => {
+  const [gated, setGated] = useState<WorkflowTransition | null>(null)
+
+  const runTransition = async (transition: WorkflowTransition, reason?: string) => {
     if (!record || !workflow) return
     setConfirmTransition(null)
+    setGated(null)
     setRunning(transition.name)
     try {
       const saved = await apiSend<RecordEnvelope>(
         'POST',
         `/data/${appLabel}/${model}/${record.id}/transitions/${transition.name}/`,
+        reason ? { reason } : undefined,
       )
       accept(saved)
       const to = workflow.states.find((s) => s.value === transition.to)?.label ?? transition.to
@@ -571,7 +593,8 @@ function EditableForm({
     transition ? (record?.workflow?.confirms?.[transition.name] ?? transition.confirm) : undefined
 
   const askToRun = (transition: WorkflowTransition) => {
-    if (transition.confirm) setConfirmTransition(transition)
+    if (record?.workflow?.gates?.[transition.name]) setGated(transition)
+    else if (transition.confirm) setConfirmTransition(transition)
     else void runTransition(transition)
   }
 
@@ -964,6 +987,17 @@ function EditableForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {gated && record?.workflow?.gates?.[gated.name] && (
+        <GateDialog
+          gate={record.workflow.gates[gated.name]}
+          title={`${gated.label} ${record.display}?`}
+          action={gated.label}
+          consequence={confirmText(gated) ?? gated.hint}
+          onRun={(reason) => void runTransition(gated, reason)}
+          onClose={() => setGated(null)}
+        />
+      )}
 
       <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
         <AlertDialogContent>

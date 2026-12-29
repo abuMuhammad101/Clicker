@@ -52,6 +52,19 @@ Behaviour a model supplies as methods, named in the transition (all optional):
   person, or by two above a threshold). One that doesn't apply is simply not
   offered; `unavailable` is the sentence if someone asks for it anyway.
 
+What a step asks for before it runs, all optional:
+
+- **`needs`**: a method `(self, user)` returning what is missing or doesn't
+  add up, as a list of {'text': sentence, 'record': model instance or absent}.
+  An empty list costs nothing: the step stays one click. Otherwise the step
+  runs only as an exception, with a reason, by someone holding
+  `<app>.override_<transition>_<model>` (only the top roles, unless a module
+  grants it). The problems and the reason go on the activity trail.
+- **`reason`**: the states from which running it always asks for a reason.
+- **`optional`**: a way out (Cancel), not the next step: nobody is "waiting"
+  for it. **`owner_may`** lifts `not_by` for the business owner (a top role
+  or superuser), who has no one above them to ask. **`barred`** is the sentence for someone `not_by` keeps from it.
+
 And for how it reads on screen, all optional:
 
 - **`path`**: the main line of states, in order, which the record header draws
@@ -98,7 +111,7 @@ def _check(model, decl):
             if key in spec:
                 for field_name in ([spec[key]] if isinstance(spec[key], str) else spec[key]):
                     meta.get_field(field_name)  # raises FieldDoesNotExist on a typo
-        for key in ('run', 'check', 'when'):
+        for key in ('run', 'check', 'when', 'needs'):
             if spec.get(key) and not callable(getattr(model, spec[key], None)):
                 raise ImproperlyConfigured(
                     f'{model.__name__} transition "{name}" names {key}="{spec[key]}", which is not a method.'
@@ -167,11 +180,20 @@ def blocked_reason(user, obj, name, check=True):
 def barred_reason(user, obj, spec):
     """Why this user is barred from the transition by `not_by` (they made the request), or None."""
     model = type(obj)
+    if spec.get('owner_may') and is_business_owner(user):
+        return None
     for not_by in not_by_fields(spec):
         if getattr(obj, model._meta.get_field(not_by).attname) == user.pk:
             field_label = model._meta.get_field(not_by).verbose_name
             return f'You are this {words.singular(model)}’s {field_label}, so someone else has to do this.'
     return None
+
+
+def is_business_owner(user):
+    """Does `user` run the business: a superuser, or in the role that may do everything here?"""
+    from .roles import top_roles
+
+    return user.is_superuser or user.groups.filter(name__in=top_roles()).exists()
 
 
 def not_by_fields(spec):
@@ -183,6 +205,43 @@ def not_by_fields(spec):
 def applies(obj, spec):
     """Does this transition apply to this record at all (its `when`, if it has one)?"""
     return not spec.get('when') or bool(getattr(obj, spec['when'])())
+
+
+REASON_MIN = 5
+
+
+def may_override(user, model, name):
+    """May `user` run this step although something it needs is missing?"""
+    return user.has_perm(f'{model._meta.app_label}.override_{transition_codename(model, name)}')
+
+
+def gate(user, obj, name):
+    """
+    What stands between `user` and one click on `name`, or None when nothing does:
+    {'problems': [{'text', 'record'?}], 'allowed': may they go ahead with a reason}.
+    """
+    model = type(obj)
+    spec = declaration(model)['transitions'][name]
+    problems = getattr(obj, spec['needs'])(user) if spec.get('needs') else []
+    if not problems and state_of(obj) not in spec.get('reason', ()):
+        return None
+    return {'problems': problems, 'allowed': not problems or may_override(user, model, name)}
+
+
+def _gate_json(found):
+    problems = []
+    for problem in found['problems']:
+        entry = {'text': problem['text']}
+        record = problem.get('record')
+        if record is not None:
+            entry['record'] = {'app_label': record._meta.app_label, 'model': record._meta.model_name, 'id': record.pk}
+        problems.append(entry)
+    return {'problems': problems, 'allowed': found['allowed']}
+
+
+def _gates(user, obj, names):
+    found = ((name, gate(user, obj, name)) for name in names)
+    return {name: _gate_json(value) for name, value in found if value}
 
 
 def granted(user, model):
@@ -296,7 +355,7 @@ def schema_for(user, model):
             # `confirm_with` names a method that words the question for one record
             # ("This creates a draft invoice for Rs 12,48,500…"); the record carries that
             # sentence, and this is only the fallback.
-            entry['confirm'] = spec.get('confirm') or 'Go ahead?'
+            entry['confirm'] = words.reword(model, spec.get('confirm') or 'Go ahead?')
         hint = _hint(model, decl, spec)
         if hint:
             entry['hint'] = hint
@@ -355,13 +414,17 @@ def record_status(user, obj, roles_cache=None, checks=False):
         # record only; empty for a list.
         'held_back': _held_back(user, obj) if checks else [],
         'confirms': _confirms(user, obj) if checks else {},
+        'gates': _gates(user, obj, available_now) if checks else {},
         # When it came to its present state (the audit entry that last changed the state field), so the
         # header can say how long it has been there. One record only: a list can't afford the lookup.
         'since': _state_since(obj, decl) if checks else None,
     }
     if available_now:
         return status
-    pending = [(n, s) for n, s in decl['transitions'].items() if state in s['from'] and applies(obj, s)]
+    pending = [
+        (n, s) for n, s in decl['transitions'].items()
+        if state in s['from'] and applies(obj, s) and not s.get('optional')
+    ]
     if checks:
         # Held back by its own check (the reason is on the click), not waiting on someone else.
         pending = [(n, s) for n, s in pending if blocked_reason(user, obj, n, check=False) is not None or n not in granted(user, model)]
@@ -418,7 +481,10 @@ def _held_back(user, obj):
     model = type(obj)
     reasons = []
     for name in granted(user, model):
-        if blocked_reason(user, obj, name, check=False) is None:
+        spec = declaration(model)['transitions'][name]
+        if spec.get('barred') and state_of(obj) in spec['from'] and barred_reason(user, obj, spec):
+            reasons.append(words.reword(model, spec['barred']))
+        elif blocked_reason(user, obj, name, check=False) is None:
             reason = blocked_reason(user, obj, name, check=True)
             if reason:
                 reasons.append(reason)
@@ -441,3 +507,9 @@ def ensure_transition_permissions(models):
                 codename=transition_codename(model, name),
                 defaults={'name': f'Can {spec["label"].lower()} {model._meta.verbose_name}'},
             )
+            if spec.get('needs'):
+                Permission.objects.get_or_create(
+                    content_type=content_type,
+                    codename=f'override_{transition_codename(model, name)}',
+                    defaults={'name': f'Can {spec["label"].lower()} {model._meta.verbose_name} as an exception'},
+                )

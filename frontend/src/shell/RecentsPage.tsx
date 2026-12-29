@@ -1,5 +1,5 @@
 import { useWorkspace } from '@/features/setup/workspace'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CloudOff, History } from 'lucide-react'
 import { StatePanel } from '@/components/StatePanel'
 import { Button } from '@/components/ui/button'
@@ -36,11 +36,14 @@ type State =
 export function RecentsPage({
   user,
   apps,
+  guide,
   onLabelChange,
 }: {
   user: User
   /** From the registry, so the empty state can point at a real first step. */
   apps: RegistryApp[] | null
+  /** The owner's guide while the company is being built. */
+  guide?: ReactNode
   onLabelChange: (label: string | null) => void
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -81,6 +84,7 @@ export function RecentsPage({
       </h1>
       {/* With nothing to pick up, the line under the greeting would promise what isn't there. */}
       {!(state.status === 'ready' && state.items.length === 0) && <p className="recents__sub">Pick up where you left off.</p>}
+      {guide && <div className="recents__guide">{guide}</div>}
       <WaitingForYou />
 
       {state.status === 'loading' && (
@@ -111,7 +115,7 @@ export function RecentsPage({
         </StatePanel>
       )}
 
-      {state.status === 'ready' && state.items.length === 0 && (
+      {state.status === 'ready' && state.items.length === 0 && !guide && (
         <StatePanel
           icon={History}
           title="Nothing here yet"

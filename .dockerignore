@@ -1,0 +1,16 @@
+.git
+.env
+*.env
+**/node_modules
+**/__pycache__
+**/.venv
+**/venv
+frontend/dist
+backend/staticfiles
+backend/.scratch
+*.sqlite3
+.scratch-demo
+docs
+scripts
+Blur-10-20.png
+.claude

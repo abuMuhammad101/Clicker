@@ -47,6 +47,14 @@ export interface RecordWorkflow {
   since?: string | null
   /** For a transition whose question depends on the record: the sentence to confirm with. */
   confirms?: Record<string, string>
+  /** For a transition that isn't one click: what is missing, or that it asks why (one record, not a list). */
+  gates?: Record<string, TransitionGate>
+}
+
+export interface TransitionGate {
+  problems: { text: string; record?: { app_label: string; model: string; id: number } }[]
+  /** May this user go ahead, with a reason? */
+  allowed: boolean
 }
 
 export interface RecordPerson {

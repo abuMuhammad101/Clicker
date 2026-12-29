@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
 import { Button } from '@/components/ui/button'
 import { ApiError, apiSend } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ModelIcon } from '@/shell/ModelIcon'
+import { fetchGuide, type Guide, type GuideStep } from '@/features/guide/guide'
+import { QuickAdd, type Live } from '@/features/guide/QuickAdd'
+import type { RecordEnvelope } from '@/types/record'
+import { ExampleBill } from './ExampleBill'
+import { exampleBill } from './bill'
 import type { PackOption, Workspace } from './workspace'
 import './setup.css'
 
 type Errors = Record<string, string[]>
-type Question = 'name' | 'pack' | 'noun' | 'steps' | 'parts'
-type Phase = 'asking' | 'building' | 'ready'
+type Question = 'name' | 'pack' | 'also' | 'noun' | 'steps' | 'parts'
+type Phase = 'asking' | 'building' | 'filling' | 'ready'
 
 const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1)
 /** How long each line of the build list waits before it ticks: the work is real, the pacing is for reading it. */
@@ -21,15 +26,16 @@ function reducedMotion() {
 }
 
 /**
- * Setting the company up: one question at a time, with Clicker assembling
- * itself beside the questions as they are answered (the company's name in
- * the sidebar, the pack's lists, the company's word for one piece of work,
- * the steps it moves through). Then the real setup runs, each thing it did
- * ticks off, and the person lands in the list they just named.
+ * Setting the company up: one question at a time on the left, and on the right
+ * an example of the bill it all leads to, filling in with their own names and
+ * prices as they answer. Then the real setup runs, each thing it did ticks off, and the same page goes on to ask what only the owner knows
+ * (their branches, what they sell, who works there), each answer a real record
+ * the moment it is added. Every one of those can be skipped: the home page
+ * carries on from wherever they stopped.
  *
  * Every question, option and preview line comes from GET /api/workspace/, so
  * a new pack appears here with no change. The page only posts what the server
- * already allowlists: {name, pack, noun, off, states}.
+ * already allowlists: {name, pack, also, noun, off, states}.
  */
 export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone: (next: Workspace) => void }) {
   const [at, setAt] = useState<Question>('name')
@@ -37,13 +43,27 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const [name, setName] = useState('')
   const [packKey, setPackKey] = useState<string | null>(null)
   const [noun, setNoun] = useState<string | null>(null)
+  const [also, setAlso] = useState<string[]>([])
   const [off, setOff] = useState<string[]>([])
   const [steps, setSteps] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Errors>({})
   const [ticked, setTicked] = useState(0)
   const [result, setResult] = useState<Workspace | null>(null)
+  // What the owner adds once the company exists: the steps that ask a question, one at a time.
+  const [guide, setGuide] = useState<Guide | null>(null)
+  const [filling, setFilling] = useState(0)
+  // What they have added in each list, newest first, and what is in the form now: the example bill reads both.
+  const [records, setRecords] = useState<Record<string, RecordEnvelope[]>>({})
+  const [lives, setLives] = useState<Record<string, Live>>({})
+  const noteLive = useCallback((live: Live) => setLives((all) => ({ ...all, [live.route]: live })), [])
   const firstField = useRef<HTMLElement | null>(null)
   const pack = workspace.packs.find((option) => option.key === packKey) ?? null
+  // Other ways of working that can run beside the chosen one. The core alone has nothing to add to.
+  const extras = useMemo(
+    () => (pack?.addable ? workspace.packs.filter((option) => option.addable && option.key !== pack.key) : []),
+    [workspace.packs, pack],
+  )
+  const added = extras.filter((option) => also.includes(option.key))
 
   useEffect(() => {
     document.title = 'Set up · Clicker'
@@ -53,12 +73,13 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const questions = useMemo<Question[]>(() => {
     const list: Question[] = ['name', 'pack']
     if (!pack) return [...list, 'noun', 'steps']
+    if (extras.length) list.push('also')
     if (pack.nouns.length > 1) list.push('noun')
     // Parts first: saying no to the pack's industry part changes the steps' starting names.
     if (pack.optional.length) list.push('parts')
     if (pack.steps.length) list.push('steps')
     return list
-  }, [pack])
+  }, [pack, extras])
   const index = questions.indexOf(at)
   const last = index === questions.length - 1
 
@@ -73,12 +94,15 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const many = (pack?.plurals?.[nounIndex] ?? (noun ? `${noun}s` : null)) || null
 
   // A step's name before the company renames it: the pack's neutral one when its industry part is off.
-  const neutral = Boolean(pack?.neutral_when_off && off.includes(pack.neutral_when_off))
+  const neutral =
+    Boolean(pack?.neutral_when_off && off.includes(pack.neutral_when_off)) ||
+    Boolean(pack?.neutral_unless_noun && noun && noun !== pack.neutral_unless_noun)
   const startName = (s: { value: string; label: string }) => (neutral && pack?.neutral_states?.[s.value]) || s.label
 
   function choosePack(option: PackOption) {
     setPackKey(option.key)
     setNoun(option.nouns[0] ?? null)
+    setAlso([])
     setOff([])
     setSteps({})
     setErrors({})
@@ -117,6 +141,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       const next = await apiSend<Workspace>('POST', '/workspace/', {
         name: name.trim(),
         pack: pack.key,
+        ...(also.length ? { also } : {}),
         ...(noun ? { noun } : {}),
         off,
         states: renamed,
@@ -126,7 +151,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       setPhase('asking')
       if (error instanceof ApiError && error.validation) {
         setErrors(error.validation)
-        const back = (['name', 'pack', 'noun', 'steps', 'parts'] as const).find((q) =>
+        const back = (['name', 'pack', 'also', 'noun', 'steps', 'parts'] as const).find((q) =>
           q === 'steps' ? error.validation?.states : q === 'parts' ? error.validation?.off : error.validation?.[q],
         )
         if (back && questions.includes(back)) setAt(back)
@@ -139,29 +164,61 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const work = pack
     ? [
         `Naming the workspace ${company}`,
-        `Adding ${[capital(many ?? pack.label), ...(pack.parts ?? []).filter((p) => !p.home && !off.includes(p.model)).map((p) => (neutral && p.neutral_label) || p.label)].join(', ')}`,
+        `Adding ${[
+          capital(many ?? pack.home_label ?? pack.label),
+          ...(pack.parts ?? []).filter((p) => !p.home && !off.includes(p.model)).map((p) => (neutral && p.neutral_label) || p.label),
+          ...added.flatMap((option) => (option.added ?? []).map((p) => p.label)),
+        ].join(', ')}`,
         ...(pack.steps.length ? [`Setting the ${pack.steps.length} steps a ${one} moves through`] : []),
         ...(pack.roles?.length
-          ? [
-              `Creating roles: ${pack.roles
-                .map((role) =>
-                  pack.neutral_roles && off.includes(pack.neutral_roles.when_off)
-                    ? (pack.neutral_roles.names[role] ?? role)
-                    : role,
-                )
-                .join(', ')}`,
-            ]
+          ? [`Creating roles: ${roleNames(pack, off, added).join(', ')}`]
           : []),
         ...(pack.top_role ? [`Making you the ${pack.top_role}`] : []),
       ]
     : []
+
+  const asks = (guide?.steps ?? []).filter((step) => step.ask)
+  const asking = phase === 'filling' ? asks[filling] : undefined
+
+  /** The guide as the server counts it now. Without it, setup still finishes. */
+  async function readGuide() {
+    const next = await fetchGuide().catch(() => null)
+    if (next) setGuide(next)
+    return next
+  }
+
+  async function startFilling() {
+    const next = await readGuide()
+    setPhase(next?.steps.some((step) => step.ask) ? 'filling' : 'ready')
+  }
+
+  async function nextAsk() {
+    // Read again first: the shelves to count are the products just added.
+    await readGuide()
+    if (filling < asks.length - 1) setFilling(filling + 1)
+    else setPhase('ready')
+  }
+
+  /** Shown at once; the server's own count replaces it at the next question. */
+  function noteAdded(step: GuideStep, record: RecordEnvelope) {
+    setRecords((all) => ({ ...all, [step.route]: [record, ...(all[step.route] ?? [])] }))
+    setGuide(
+      (current) =>
+        current && {
+          ...current,
+          steps: current.steps.map((s) =>
+            s.route === step.route ? { ...s, count: s.count + 1, done: true, named: [record.display, ...s.named].slice(0, 8) } : s,
+          ),
+        },
+    )
+  }
 
   useEffect(() => {
     if (phase !== 'building') return
     if (reducedMotion()) {
       if (result) {
         setTicked(work.length)
-        setPhase('ready')
+        void startFilling()
       }
       return
     }
@@ -171,16 +228,39 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       return () => window.clearTimeout(timer)
     }
     if (result && ticked >= work.length) {
-      const timer = window.setTimeout(() => setPhase('ready'), TICK_MS * 2)
+      const timer = window.setTimeout(() => void startFilling(), TICK_MS * 2)
       return () => window.clearTimeout(timer)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, ticked, result, work.length])
 
+  const built = (guide?.steps ?? []).filter((step) => step.ask && step.count > 0)
   const formError = (errors.form || errors.detail)?.[0]
   const doing = phase === 'building' ? work[Math.min(ticked, work.length - 1)] : null
 
+  /** The question has been reached, so its answer (or its usual answer) may show. */
+  const reached = (question: Question) => phase !== 'asking' || (questions.includes(question) && index >= questions.indexOf(question))
+
+  // The example bill: their own answers, on the thing it all leads to.
+  const example = exampleBill({
+    steps: asks,
+    records,
+    lives,
+    asking,
+    word: reached('noun') && noun ? capital(noun) : undefined,
+  })
+  const note =
+    phase === 'asking' && at === 'steps' && pack?.steps[0]
+      ? `Every ${one} starts at ${(steps[pack.steps[0].value] ?? '').trim() || startName(pack.steps[0])}`
+      : phase === 'ready' && example.complete
+        ? 'Ready to send your first real one'
+        : asking?.bill?.part === 'shelf' && example.shelf
+          ? `Sell this, and ${example.shelf.place ?? 'the shelf'} drops from ${example.shelf.from} to ${example.shelf.to} by itself`
+          : null
+
   return (
     <main className="setup">
+      <div className="setup__side">
       <header className="setup__top">
         <BrandMark size={20} />
         {phase === 'asking' && (
@@ -190,9 +270,14 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
             ))}
           </span>
         )}
+        {asking && (
+          <span className="setup__count" aria-label={`Question ${filling + 1} of ${asks.length}`}>
+            {asks.map((step, i) => (
+              <span key={step.route} className={cn('setup__dot', i <= filling && 'setup__dot--on')} />
+            ))}
+          </span>
+        )}
       </header>
-
-      <Orbit company={company} named={Boolean(name.trim())} pack={pack} many={many} off={off} phase={phase} ticked={ticked} neutral={neutral} />
 
       {phase === 'asking' && (
         <form className="setup__form" onSubmit={forward} noValidate>
@@ -261,6 +346,39 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
                   </p>
                 )}
                 {errors.pack && <p className="setup__error">{errors.pack[0]}</p>}
+              </>
+            )}
+
+            {at === 'also' && pack && (
+              <>
+                <h1 className="setup__title">Does {company} also work another way?</h1>
+                <p className="setup__lead">Add it beside {pack.label.toLowerCase()}, or just continue.</p>
+                <fieldset className="setup__options" aria-label="Also how work runs">
+                  {extras.map((option, i) => (
+                    <label key={option.key} className={cn('setup-option', also.includes(option.key) && 'setup-option--on')}>
+                      <input
+                        ref={(el) => {
+                          if (i === 0) firstField.current = el
+                        }}
+                        type="checkbox"
+                        checked={also.includes(option.key)}
+                        onChange={(event) =>
+                          setAlso((all) =>
+                            event.target.checked ? [...all, option.key] : all.filter((key) => key !== option.key),
+                          )
+                        }
+                        className="setup__radio"
+                      />
+                      <ModelIcon name={option.icon} className="setup-option__icon" />
+                      <span className="setup-option__text">
+                        <span className="setup-option__name">{option.label}</span>
+                        <span className="setup-option__hint">{option.promise}</span>
+                      </span>
+                      <Check className="setup-option__tick" aria-hidden />
+                    </label>
+                  ))}
+                </fieldset>
+                {errors.also && <p className="setup__error">{errors.also[0]}</p>}
               </>
             )}
 
@@ -387,88 +505,63 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
         </div>
       )}
 
+      {asking && (
+        <div className="setup__form">
+          <div className="setup__question" key={asking.route}>
+            <span className="setup__badge" aria-hidden>
+              <ModelIcon name={asking.icon} />
+            </span>
+            <h1 className="setup__title">{asking.ask}</h1>
+            <p className="setup__lead">{asking.why}</p>
+            <QuickAdd step={asking} onAdded={noteAdded} onLive={noteLive} onNext={() => void nextAsk()} />
+          </div>
+        </div>
+      )}
+
       {phase === 'ready' && result && pack && (
         <div className="setup__form">
           <div className="setup__question">
-            <h1 className="setup__title">Welcome to your Clicker, {company}</h1>
+            <h1 className="setup__title">{built.length ? `${company}, built by you` : `Welcome to your Clicker, ${company}`}</h1>
+            {built.length > 0 && (
+              <p className="setup__tally">
+                {built.map((step) => (
+                  <span key={step.route}>
+                    <strong>{step.count}</strong> {step.count === 1 ? step.noun : step.nouns.toLowerCase()}
+                  </span>
+                ))}
+              </p>
+            )}
             <p className="setup__lead">
-              It speaks your language now. Every new {one} starts at{' '}
-              {pack.steps[0] ? (steps[pack.steps[0].value] ?? '').trim() || startName(pack.steps[0]) : 'its first step'}
-              {pack.top_role ? `, and you’re the ${pack.top_role}` : ''}. Press <kbd>Ctrl</kbd> <kbd>K</kbd> to find
-              anything.
+              It speaks your language now.
+              {pack.steps[0]
+                ? ` Every new ${one} starts at ${(steps[pack.steps[0].value] ?? '').trim() || startName(pack.steps[0])}.`
+                : ''}
+              {pack.top_role ? ` You’re the ${pack.top_role}.` : ''} Press <kbd>Ctrl</kbd> <kbd>K</kbd> to find anything.
             </p>
           </div>
           <div className="setup__foot">
             <Button type="button" className="setup__go" autoFocus onClick={() => onDone(result)}>
-              Open {capital(many ?? pack.label)}
+              See {company}
               <ArrowRight aria-hidden />
             </Button>
           </div>
         </div>
       )}
+      </div>
+
+      <div className={cn('setup__stage', phase === 'ready' && 'setup__stage--ready')}>
+        <ExampleBill company={name.trim()} bill={example} note={note} />
+      </div>
     </main>
   )
 }
 
-/**
- * The company at the centre, its lists on a ring around it: drawn from the
- * answers so far, so every answer visibly lands somewhere. Names only, never
- * records. While setup runs, each list fills in as the work reaches it.
- */
-function Orbit({
-  company,
-  named,
-  pack,
-  many,
-  off,
-  phase,
-  ticked,
-  neutral,
-}: {
-  company: string
-  named: boolean
-  pack: PackOption | null
-  many: string | null
-  off: string[]
-  phase: Phase
-  ticked: number
-  neutral: boolean
-}) {
-  const parts = (pack?.parts ?? []).filter((part) => !off.includes(part.model))
-  const size = 300
-  const radius = 120
-  const placed = parts.map((part, i) => {
-    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(parts.length, 1)
-    return { part, x: size / 2 + radius * Math.cos(angle), y: size / 2 + radius * Math.sin(angle) }
-  })
-
-  return (
-    <div className="setup-orbit" style={{ width: size, height: size }} aria-hidden>
-      <svg className="setup-orbit__lines" width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={radius} className="setup-orbit__ring" />
-        {placed.map(({ part, x, y }) => (
-          <line key={part.model} x1={size / 2} y1={size / 2} x2={x} y2={y} className="setup-orbit__spoke" />
-        ))}
-      </svg>
-      <span className={cn('setup-orbit__core', !named && 'setup-orbit__core--empty')} key={company}>
-        {company}
-      </span>
-      {placed.map(({ part, x, y }) => (
-        <span
-          key={`${pack?.key}-${part.model}`}
-          className={cn(
-            'setup-orbit__node',
-            part.home && 'setup-orbit__node--home',
-            phase !== 'asking' && ticked >= 2 && 'setup-orbit__node--live',
-          )}
-          style={{ left: x, top: y }}
-        >
-          <ModelIcon name={part.icon} />
-          <span key={part.home ? many ?? '' : ''}>
-            {part.home && many ? capital(many) : (neutral && part.neutral_label) || part.label}
-          </span>
-        </span>
-      ))}
-    </div>
-  )
+/** The roles setup will create, in the names the company will read; a second pack adds its own. */
+function roleNames(pack: PackOption, off: string[], added: PackOption[]) {
+  const otherTops = new Set(added.map((option) => option.top_role).filter((role) => role !== pack.top_role))
+  const roles = new Set([...(pack.roles ?? []), ...added.flatMap((option) => option.roles ?? [])])
+  const renamed = pack.neutral_roles && off.includes(pack.neutral_roles.when_off) ? pack.neutral_roles.names : {}
+  // A pack added later arrives in plain words, its roles included.
+  const plain = Object.assign({}, ...added.map((option) => option.neutral_roles?.names ?? {}), renamed)
+  return [...roles].filter((role) => !otherTops.has(role)).map((role) => plain[role] ?? role)
 }

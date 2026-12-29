@@ -20,6 +20,8 @@ interface Fact {
 interface PrintableDocument {
   title: string
   from: string
+  /** The branch it comes from, its address and phone. */
+  from_lines?: string[]
   to: { name: string; lines: { label: string; value: string }[] }
   facts: Fact[]
   columns: { name: string; label: string; type: FieldType }[]
@@ -87,7 +89,16 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
             <h1 className="document-head__title">{sheet.title}</h1>
             {sheet.not_final && <p className="document-head__mark">{sheet.not_final}</p>}
           </div>
-          {sheet.from && <p className="document-head__from">{sheet.from}</p>}
+          {sheet.from && (
+            <div>
+              <p className="document-head__from">{sheet.from}</p>
+              {sheet.from_lines?.map((line) => (
+                <p key={line} className="document-head__line">
+                  {line}
+                </p>
+              ))}
+            </div>
+          )}
         </header>
         <section className="document-meta">
           <div>

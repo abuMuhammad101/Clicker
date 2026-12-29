@@ -136,7 +136,7 @@ def _field_schema(field, overrides):
 
     help_text = getattr(field, 'help_text', '')
     if help_text:
-        entry['help_text'] = str(help_text)
+        entry['help_text'] = words.reword(field.model, help_text)
 
     if field.has_default():
         entry['default'] = json_safe(field.get_default())
@@ -209,7 +209,7 @@ def get_exposed_model(app_label, model_name):
 def is_exposed(model):
     """
     A model is part of Clicker's UI and API exactly when it declares a Schema, and
-    (when a demo journey is running) it isn't another journey's: the water
+    (when a pack is running) it isn't another pack's: the water
     board's models don't exist in the clearing agency's deployment.
     """
     if not hasattr(model, 'Schema'):
@@ -222,15 +222,13 @@ def is_exposed(model):
 def _other_journeys_apps():
     from django.conf import settings
 
-    from foundation.packs import running_journey
+    from foundation.packs import running_journeys
 
-    running = running_journey()
-    return {
-        app
-        for name, journey in settings.CLICKER_JOURNEYS.items()
-        if running and name != running
-        for app in journey['apps']
-    }
+    running = running_journeys()
+    if not running:
+        return set()
+    every = {app for journey in settings.CLICKER_JOURNEYS.values() for app in journey['apps']}
+    return every - {app for key in running for app in settings.CLICKER_JOURNEYS[key]['apps']}
 
 
 def _sentence_case(text):
@@ -444,7 +442,8 @@ def related_lists(model, user):
     A list appears only if the user can view the target model and read the
     linking field on it; `can_add` only if they may create a target record and
     set that field. The frontend renders each with the ordinary list renderer,
-    filtered to this record.
+    filtered to this record. `lead: True` marks the list a new record is waiting
+    for (a bill's items): it stays in view while empty, with its Add button plain to see.
     """
     schema_cls = getattr(model, 'Schema', None)
     entries = []
@@ -470,6 +469,7 @@ def related_lists(model, user):
             'field': link,
             'columns': [c for c in declared.get('columns', []) if c in shown],
             'can_add': can(user, target, 'add') and target_access[link] == WRITE,
+            'lead': bool(declared.get('lead')),
         })
     return entries
 
@@ -508,7 +508,7 @@ def _computed_entry(model, spec):
         'visible_when': None,
         'computed': {
             'from': computed_fields.dependencies(spec),
-            'description': computed_fields.describe(model, spec),
+            'description': words.reword(model, computed_fields.describe(model, spec)),
         },
     }
     if spec['type'] in ('currency', 'decimal'):

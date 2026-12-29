@@ -1,0 +1,319 @@
+/* The owner's guide: hairlines and small type, like the lists around it. Tokens only. */
+.guide {
+  margin: 0 0 var(--space-10);
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.guide__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+}
+.guide__title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+.guide__count,
+.guide__built {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.guide__built {
+  margin-top: var(--space-3);
+}
+.guide__hide {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.guide__hide:hover {
+  color: var(--text);
+}
+.guide__track {
+  height: 3px;
+  margin: var(--space-5) 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--border);
+  overflow: hidden;
+}
+.guide__track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+.guide__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.guide-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: var(--row-height);
+  border-top: 1px solid var(--border-subtle);
+}
+.guide-step:first-child {
+  border-top: 0;
+}
+.guide-step--next {
+  padding: var(--space-5) 0;
+}
+.guide-step__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-full);
+}
+.guide-step--next .guide-step__mark {
+  border-color: var(--accent);
+}
+.guide-step__mark--done {
+  border-color: transparent;
+  color: var(--accent);
+}
+.guide-step__mark svg {
+  width: 14px;
+  height: 14px;
+}
+.guide-step__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+}
+.guide-step__title {
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+  text-decoration: none;
+}
+.guide-step__title:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.guide-step--next .guide-step__text {
+  flex-direction: column;
+}
+.guide-step--next .guide-step__title {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.guide-step__what {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The one-line tip above a screen */
+.guide-tip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 36px;
+  padding: var(--space-3) var(--page-gutter);
+  border-bottom: 1px solid var(--accent-border);
+  background: var(--accent-subtle);
+  font-size: var(--text-sm);
+}
+.guide-tip__icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.guide-tip__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-secondary);
+}
+.guide-tip__text strong {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.guide-tip__next {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+.guide-tip__next svg,
+.guide-tip__close svg {
+  width: 14px;
+  height: 14px;
+}
+.guide-tip__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.guide-tip__close:hover {
+  color: var(--text);
+}
+
+/* Setup's questions that add real records */
+.quick-add {
+  width: 100%;
+}
+.quick-add__wait {
+  height: 96px;
+}
+.quick-add__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5) var(--space-4);
+}
+.quick-add__field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The name has the first line; what goes with it sits under it, beside Add. */
+.quick-add__field--lead {
+  flex-basis: 100%;
+}
+.quick-add {
+  --form-field-max-width: none;
+  --field-direction: column;
+  --field-items: stretch;
+  --field-gap: var(--space-2);
+  --field-label-justify: flex-start;
+  --field-label-align: left;
+  --field-label-padding-top: 0;
+  --field-label-size: var(--text-micro);
+  --field-label-color: var(--text-muted);
+}
+.quick-add .field-shell__type {
+  display: none;
+}
+.quick-add__add {
+  flex: none;
+}
+.quick-add__added {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+}
+.quick-add__added li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 24px;
+  max-width: 220px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font-size: var(--text-micro);
+  animation: setup-fade var(--duration-slow) var(--ease-out);
+}
+.quick-add__added svg,
+.fill-down__saved svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+.quick-add .quick-add__places {
+  margin-bottom: var(--space-5);
+}
+.fill-down {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  text-align: left;
+}
+.fill-down__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 42px;
+  padding: var(--space-2) var(--space-5);
+}
+.fill-down__row + .fill-down__row {
+  border-top: 1px solid var(--border-subtle);
+}
+.fill-down__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fill-down__field,
+.fill-down__saved {
+  width: 120px;
+}
+/* The row already says what it is; the label stays for screen readers. */
+.fill-down .field-shell__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.fill-down__saved {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.fill-down__hint {
+  width: 64px;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+}
+
+@media (max-width: 720px) {
+  .quick-add__fields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .quick-add__field {
+    flex: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide__track span {
+    transition: none;
+  }
+  .quick-add__added li {
+    animation: none;
+  }
+}
