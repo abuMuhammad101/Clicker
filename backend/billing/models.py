@@ -51,6 +51,7 @@ from foundation.computed import over
 from foundation.models import ClickerModel
 from foundation.money import format_money, money_token, quantize
 from foundation.rules import USER
+from stock import services as stock
 
 from . import services
 from .expressions import BALANCE, MONEY, ZERO, customer_advance, customer_outstanding
@@ -114,6 +115,10 @@ class Bill(ClickerModel):
 
     number = models.CharField(max_length=32, blank=True, editable=False)
     customer = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name='bills')
+    branch = models.ForeignKey(
+        'core.Branch', on_delete=models.PROTECT, related_name='bills', null=True, blank=True,
+        help_text='Where it was sold from. Leave blank if you have one branch.',
+    )
     issue_date = models.DateField(default=timezone.localdate)
     due_date = models.DateField(
         null=True, blank=True, help_text='Leave blank to use the customer’s payment terms.'
@@ -150,6 +155,8 @@ class Bill(ClickerModel):
         document = {
             'title': 'Invoice',
             'to': 'customer',
+            'from_record': 'branch',
+            'from_fields': ['address', 'city', 'phone'],
             'to_fields': ['street', 'street2', 'city', 'tax_id'],
             'facts': ['number', 'issue_date', 'due_date'],
             'lines': 'lines',
@@ -169,14 +176,14 @@ class Bill(ClickerModel):
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]
 
         groups = [
-            {'label': 'Bill', 'fields': ['number', 'customer', 'issue_date', 'due_date', 'notes']},
+            {'label': 'Bill', 'fields': ['number', 'customer', 'branch', 'issue_date', 'due_date', 'notes']},
             {
                 'label': 'Amounts',
                 'fields': ['amount_total', 'amount_paid', 'amount_adjusted', 'balance', 'payment_status', 'days_overdue'],
             },
         ]
         related_lists = [
-            {'relation': 'lines', 'label': 'Lines', 'columns': ['description', 'quantity', 'unit_price', 'amount', 'pass_through']},
+            {'relation': 'lines', 'label': 'Lines', 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']},
             {'relation': 'allocations', 'label': 'Payments applied', 'columns': ['payment', 'amount', 'reversed']},
             {'relation': 'adjustments', 'label': 'Adjustments', 'columns': ['number', 'kind', 'amount', 'state']},
         ]
@@ -261,6 +268,13 @@ class Bill(ClickerModel):
             },
             {'key': 'drafts', 'label': 'Drafts', 'filters': ['state:in:draft'], 'ordering': '-issue_date'},
         ]
+        guide = {
+            'order': 60,
+            'title': 'Send your first bill',
+            'why': 'With your name at the top. Clicker watches who has paid.',
+            'tip': 'Choose the customer and save, add what they’re paying for, then Post. Print it from the same screen.',
+            'filter': {'state': 'posted'},
+        }
         workflow = {
             'field': 'state',
             'path': ['draft', 'posted'],
@@ -280,6 +294,7 @@ class Bill(ClickerModel):
                     'from': ['draft', 'posted'],
                     'to': 'cancelled',
                     'check': 'check_cancel',
+                    'run': 'return_stock',
                     'confirm': 'It keeps its number and can’t be posted afterwards.',
                 },
             },
@@ -288,6 +303,7 @@ class Bill(ClickerModel):
         default_grants = {
             BILLING_OFFICER: ['view_bill', 'add_bill', 'change_bill', 'post_bill'],
             'Cashier': ['view_bill'],
+            'Salesperson': ['view_bill', 'add_bill', 'change_bill', 'post_bill'],
             RECOVERY_OFFICER: ['view_bill'],
             # A clearing agency: Accounts prepares and posts invoices; the Coordinator reads them.
             'Accounts': ['view_bill', 'add_bill', 'change_bill', 'post_bill', 'cancel_bill'],
@@ -338,7 +354,14 @@ class Bill(ClickerModel):
         self.refresh_from_db()
         if self.amount_total <= 0:
             raise actions.Refused('This bill needs a total above zero before it can be posted.')
+        if self.branch_id is None:
+            self.branch = stock.only_branch()
+            self.save(update_fields=['branch'])
+        stock.sell(ctx, self)
         services.apply_advances(ctx, self)
+
+    def return_stock(self, ctx):
+        stock.unsell(ctx, self)
 
     def check_cancel(self, user):
         if self.amount_paid or self.amount_adjusted:
@@ -348,9 +371,13 @@ class Bill(ClickerModel):
 
 class BillLine(ClickerModel):
     bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='lines')
-    description = models.CharField(max_length=255)
+    product = models.ForeignKey(
+        'catalog.Product', on_delete=models.PROTECT, related_name='bill_lines', null=True, blank=True,
+        help_text='Pick one and its name and price fill in when you save.',
+    )
+    description = models.CharField(max_length=255, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=3, default=1, validators=[MinValueValidator(Decimal('0'))])
-    unit_price = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal('0'))])
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2, blank=True, validators=[MinValueValidator(Decimal('0'))])
     pass_through = models.BooleanField(
         default=False,
         help_text='Money paid to someone else on the customer’s behalf and billed back at cost: the agency’s own charge is not this.',
@@ -366,7 +393,7 @@ class BillLine(ClickerModel):
         display_field = 'description'
         field_types = {'unit_price': 'currency'}
         on_save = 'on_save'
-        list_display = ['description', 'quantity', 'unit_price', 'amount', 'pass_through']
+        list_display = ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']
         list_sort = [{'field': 'id', 'direction': 'asc'}]
         computed = {
             'amount': {
@@ -382,6 +409,7 @@ class BillLine(ClickerModel):
         default_grants = {
             BILLING_OFFICER: ['view_billline', 'add_billline', 'change_billline'],
             'Cashier': ['view_billline'],
+            'Salesperson': ['view_billline', 'add_billline', 'change_billline'],
             RECOVERY_OFFICER: ['view_billline'],
             'Accounts': ['view_billline', 'add_billline', 'change_billline'],
             'Coordinator': ['view_billline'],
@@ -392,6 +420,25 @@ class BillLine(ClickerModel):
             raise ValidationError(
                 {'bill': f'This bill is {self.bill.get_state_display()}, so its lines can’t be changed.'}
             )
+        self._from_product()
+        errors = {}
+        if not self.description:
+            errors['description'] = 'Say what this is, or pick a product.'
+        if self.unit_price is None:
+            errors['unit_price'] = 'Give a price, or pick a product that has one.'
+        if errors:
+            raise ValidationError(errors)
+
+    def _from_product(self):
+        """What the line leaves blank, its product answers."""
+        if self.product_id:
+            self.description = self.description or self.product.name
+            if self.unit_price is None:
+                self.unit_price = self.product.sales_price
+
+    def save(self, *args, **kwargs):
+        self._from_product()
+        super().save(*args, **kwargs)
 
     @property
     def amount_value(self):
@@ -548,6 +595,7 @@ class Payment(ClickerModel):
         record_rules = [{'role': RECOVERY_OFFICER, 'filter': OWN_CUSTOMERS}]
         default_grants = {
             CASHIER: ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
+            'Salesperson': ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
             BILLING_OFFICER: ['view_payment'],
             RECOVERY_OFFICER: ['view_payment'],
             'Accounts': ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
@@ -607,6 +655,7 @@ class PaymentAllocation(ClickerModel):
             CASHIER: ['view_paymentallocation'],
             BILLING_OFFICER: ['view_paymentallocation'],
             RECOVERY_OFFICER: ['view_paymentallocation'],
+            'Salesperson': ['view_paymentallocation'],
             'Accounts': ['view_paymentallocation'],
         }
 

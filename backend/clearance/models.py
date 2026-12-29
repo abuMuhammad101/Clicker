@@ -96,6 +96,12 @@ class Job(ClickerModel):
         # Chips drawn beside the state in the record's header: what the person must see before anything else.
         header_fields = ['demurrage_status']
         field_types = {'service_fee': 'currency'}
+        guide = {
+            'order': 55,
+            'title': 'Open your first {one}',
+            'why': 'Everything about it in one place, from the first call to the final bill.',
+            'tip': 'Choose the customer and say what it’s about. The rest can wait until you know it.',
+        }
         domains = {'client': {'is_customer': True}, 'assigned_to': {'active': True, 'role': FIELD_AGENT}}
         empty_groups = ['state']
         search_fields = ['number', 'reference', 'bl_number', 'vessel', 'goods']

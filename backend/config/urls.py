@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from foundation.guide import GuideView
 from foundation.setup import WorkspaceView
 from foundation.viewas import RolesView, StartView
 from schema.views import RegistryView
@@ -24,6 +25,7 @@ from schema.views import RegistryView
 urlpatterns = [
     path('api/registry/', RegistryView.as_view(), name='registry'),
     path('api/workspace/', WorkspaceView.as_view(), name='workspace'),
+    path('api/guide/', GuideView.as_view(), name='guide'),
     path('admin/', admin.site.urls),
     path('api/auth/', include('accounts.urls')),
     path('api/view-as/roles/', RolesView.as_view(), name='view-as-roles'),

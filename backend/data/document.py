@@ -54,6 +54,25 @@ def _addressee(user, record, declared):
     return {'name': display_label(party), 'lines': lines}
 
 
+def _sender(user, record, declared):
+    """
+    Where it comes from, under the company's name: the lines of the record the
+    model names (its branch). Unlike the addressee it is optional, so a document
+    without one is still whole.
+    """
+    name = declared.get('from_record')
+    if not name or getattr(record, record._meta.get_field(name).attname) is None:
+        return []
+    target = record._meta.get_field(name).related_model
+    if not can(user, target, 'view'):
+        return []
+    place = getattr(record, name)
+    readable = build_schema(target, user)['fields']
+    return [display_label(place)] + [
+        str(getattr(place, field)) for field in declared.get('from_fields', []) if field in readable and getattr(place, field)
+    ]
+
+
 class ModelDocumentView(APIView):
     def get(self, request, app_label, model_name, pk):
         user = request.user
@@ -77,6 +96,7 @@ class ModelDocumentView(APIView):
         return Response({
             'title': declared['title'],
             'from': Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('name', flat=True).first() or '',
+            'from_lines': _sender(user, record, declared),
             'to': _addressee(user, record, declared),
             'facts': [_value(record, name, fields[name]) for name in declared['facts']],
             'columns': [

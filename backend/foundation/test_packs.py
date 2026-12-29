@@ -48,7 +48,7 @@ class PackSetupTests(TestCase):
         self.assertEqual(models[0], 'clearance.job')
         self.assertTrue(all(model.startswith('clearance.') for model in models))
         self.assertIn('Owner', jobs['roles'])
-        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][3])
+        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][4])
 
     def test_choosing_a_pack_sets_the_company_up_and_audits_it(self):
         response = self.choose(name='Harbour Gate', pack='jobs')
@@ -95,7 +95,7 @@ class PackSetupTests(TestCase):
         self.assertFalse(Workspace.objects.exists())
 
     def test_a_pack_that_is_not_ready_is_refused(self):
-        response = self.choose(name='Shop', pack='trading')
+        response = self.choose(name='Shop', pack='spend')
         self.assertEqual(response.status_code, 400)
         self.assertIn('pack', response.json())
         self.assertEqual(self.choose(name='Shop', pack='nonsense').status_code, 400)
@@ -360,7 +360,7 @@ class AnyBusinessTests(TestCase):
         self.assertEqual(self.schema('clearance/job').json()['verbose_name'], 'case')
 
     def test_only_ready_packs_can_be_added(self):
-        for also in (['trading'], ['general'], ['jobs'], ['nonsense'], 'recurring'):
+        for also in (['spend'], ['general'], ['jobs'], ['nonsense'], 'recurring'):
             self.assertIn('also', self.setup(pack='jobs', also=also).json())
         self.assertFalse(Workspace.objects.exists())
 

@@ -50,6 +50,12 @@ CLICKER_JOURNEYS = {
         'top_role': 'Owner',
         'roles': ['Owner', 'Accounts', 'Clerk', 'Auditor'],
     },
+    # A shop or distributor: the core, plus what is on the shelves at each branch.
+    'trading': {
+        'apps': ['stock'],
+        'top_role': 'Owner',
+        'roles': ['Owner', 'Salesperson', 'Accounts', 'Auditor'],
+    },
     'water': {
         'apps': ['water'],
         'top_role': 'Manager',
@@ -181,6 +187,7 @@ INSTALLED_APPS = [
     'billing',
     'water',
     'clearance',
+    'stock',
     'schema',
     'data',
     'userstate',
