@@ -87,6 +87,8 @@ export interface RelatedListSchema {
   field: string
   columns: string[]
   can_add: boolean
+  /** What a new record is waiting for: in view even while it is empty. */
+  lead?: boolean
 }
 
 export interface FieldGroup {

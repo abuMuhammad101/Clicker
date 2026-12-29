@@ -209,7 +209,7 @@ def get_exposed_model(app_label, model_name):
 def is_exposed(model):
     """
     A model is part of Clicker's UI and API exactly when it declares a Schema, and
-    (when a demo journey is running) it isn't another journey's: the water
+    (when a pack is running) it isn't another pack's: the water
     board's models don't exist in the clearing agency's deployment.
     """
     if not hasattr(model, 'Schema'):
@@ -442,7 +442,8 @@ def related_lists(model, user):
     A list appears only if the user can view the target model and read the
     linking field on it; `can_add` only if they may create a target record and
     set that field. The frontend renders each with the ordinary list renderer,
-    filtered to this record.
+    filtered to this record. `lead: True` marks the list a new record is waiting
+    for (a bill's items): it stays in view while empty, with its Add button plain to see.
     """
     schema_cls = getattr(model, 'Schema', None)
     entries = []
@@ -468,6 +469,7 @@ def related_lists(model, user):
             'field': link,
             'columns': [c for c in declared.get('columns', []) if c in shown],
             'can_add': can(user, target, 'add') and target_access[link] == WRITE,
+            'lead': bool(declared.get('lead')),
         })
     return entries
 

@@ -19,7 +19,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from billing.expressions import MONEY, ZERO
-from core.models import Contact
+from core.models import Branch, Contact
 from foundation import actions, words
 from foundation.computed import over
 from foundation.models import ClickerModel
@@ -58,7 +58,14 @@ class Plan(ClickerModel):
         field_types = {'price': 'currency'}
         search_fields = ['name']
         list_display = ['name', 'frequency', 'basis', 'price', 'unit']
-        visible_when = {'unit': {'field': 'basis', 'equals': ['quantity', 'reading']}}
+        guide = {
+            'order': 25,
+            'title': 'Add what you charge',
+            'why': 'Each {one} once, with its price. Everyone on it is billed from here.',
+            'tip': 'One {one} for each price you charge. You can add more later.',
+            'ask': 'What does {company} charge?',
+            'quick': ['name', 'price'],
+        }
         default_grants = {BILLING_OFFICER: ['view_plan', 'add_plan', 'change_plan'], CASHIER: ['view_plan']}
 
     def clean(self):
@@ -85,6 +92,7 @@ class Subscription(ClickerModel):
         max_digits=12, decimal_places=3, default=1, validators=NOT_NEGATIVE,
         help_text='Used when the plan charges price × quantity.',
     )
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='subscriptions')
     first_bill_on = models.DateField(
         default=timezone.localdate, verbose_name='bill from',
         help_text='The first period Clicker bills. Every period from this date gets an invoice.',
@@ -108,6 +116,12 @@ class Subscription(ClickerModel):
         domains = {'customer': {'is_customer': True}, 'plan': {'active': True}}
         search_fields = ['number']
         list_display = ['number', 'customer', 'plan', 'quantity', 'next_bill_on', 'state']
+        guide = {
+            'order': 55,
+            'title': 'Open your first {one}',
+            'why': 'It ties a customer to what they pay each time.',
+            'tip': 'Choose the customer and what they are on. Each billing run does the rest.',
+        }
         related_lists = [
             {'relation': 'items', 'label': 'Invoices', 'columns': ['period', 'bill', 'quantity', 'amount']},
             {'relation': 'readings', 'label': 'Readings', 'columns': ['read_on', 'value']},
@@ -331,7 +345,9 @@ class Run(ClickerModel):
                 if quantize(quantity * plan.price) <= 0:
                     waiting += 1
                     break
-                bill = actions.create(ctx, Bill, customer=subscription.customer, issue_date=self.issue_date)
+                bill = actions.create(
+                    ctx, Bill, customer=subscription.customer, issue_date=self.issue_date, branch=subscription.branch
+                )
                 detail = f' ({quantity.normalize():f} {plan.unit})' if plan.basis != 'flat' and plan.unit else ''
                 actions.create(
                     ctx, BillLine, bill=bill, description=f'{plan.name}, from {period:%d %b %Y}{detail}',

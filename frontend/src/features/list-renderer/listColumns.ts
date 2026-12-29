@@ -54,7 +54,9 @@ function columnRank(schema: ModelSchema, names: string[], name: string, index: n
   if (index === 0) return 0
   const field = schema.fields[name]
   // Of several amounts the last is the one the others lead to: a line's amount, a bill's balance.
-  const lastAmount = names.findLast((other) => schema.fields[other].type === 'currency')
+  // With no money in the row, its last quantity is what it is looked up for.
+  const last = (type: string) => names.findLast((other) => schema.fields[other].type === type)
+  const lastAmount = last('currency') ?? last('decimal')
   return name === lastAmount || field.tones || schema.workflow?.field === name ? 1 : 2
 }
 

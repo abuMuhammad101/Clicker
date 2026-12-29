@@ -1,7 +1,7 @@
 """
 Packs: a way of working that a business picks once, when it sets Clicker up.
 
-A pack is the generic name for what the demo sprint called a journey. It
+A pack runs one or more journeys (the apps and roles in `settings`). It
 says which apps a company runs, which roles exist and which model its home
 page points at first. A pack is named after how the work runs ("Jobs and
 projects"), never after one industry, so a clearing agency, a repair
@@ -14,8 +14,8 @@ of working adds the second pack to the first.
 
 Which pack runs is decided in this order:
 
-1. `CLICKER_JOURNEY` in the environment (the rehearsed demo machines, set
-   per database). It can't be changed from the app.
+1. `CLICKER_JOURNEY` in the environment (a host that fixes
+   it, set per database). It can't be changed from the app.
 2. The company's own choice, stored in `Workspace` (one row: one company,
    one database).
 3. Nothing chosen yet: every app is exposed (tests and plain development),
@@ -34,6 +34,8 @@ PACKS = {
         'fits': ['Clearing and forwarding', 'Repair workshops', 'Contractors', 'Print and event agencies'],
         'journey': 'clearance',
         'home': 'clearance.job',
+        # What its owner is walked through (see foundation.guide); each model says its own part.
+        'guide': ['core.branch', 'core.staff', 'core.contact', 'clearance.job', 'billing.bill'],
         'icon': 'briefcase',
         'available': True,
         # What the company calls one piece of work: renames the home model everywhere.
@@ -100,68 +102,21 @@ PACKS = {
     },
     'recurring': {
         'label': 'Recurring billing and collections',
-        'promise': 'Bill everyone every cycle, take payments, and chase what is overdue.',
-        'fits': ['Schools and academies', 'Housing societies', 'Gyms and clubs', 'Internet and cable'],
-        'journey': 'water',
-        'home': 'water.connection',
+        'promise': 'Bill everyone every cycle, take payments, and see what is overdue.',
+        'fits': ['Rentals and storage', 'Schools and academies', 'Gyms and clubs', 'Internet and cable'],
+        'journey': 'recurring',
+        'home': 'recurring.subscription',
+        'guide': ['core.branch', 'recurring.plan', 'core.staff', 'core.contact', 'recurring.subscription', 'billing.bill'],
         'icon': 'repeat',
         'available': True,
-        'nouns': [['account', 'accounts'], ['member', 'members'], ['student', 'students'], ['subscriber', 'subscribers'], ['connection', 'connections']],
+        'nouns': [
+            ['account', 'accounts'], ['member', 'members'], ['student', 'students'], ['subscriber', 'subscribers'],
+            ['rental', 'rentals'], ['subscription', 'subscriptions'],
+        ],
         'group': 'Accounts',
-        'optional': {'water.recoverycase': 'Do you chase overdue accounts through recovery cases?'},
+        # Active, paused and ended are what a subscription is, not a company's way of working.
+        'fixed_steps': True,
         'as_extra': {'noun': 'account'},
-        # The pack was born at a utility. Unless the company bills "connections", it
-        # reads as ordinary recurring billing: utility-only fields are not there (the
-        # server fills the ones the database needs), and the rest is in plain words.
-        'neutral_words': {
-            'unless_noun': 'connection',
-            'hidden': {
-                'water.connection': ['district', 'size_mm', 'billing_basis', 'meter_number'],
-                'water.tariff': ['category', 'sewerage_percent'],
-                'water.billingrun': ['district'],
-            },
-            'defaults': {
-                'water.connection': {'district': 'central', 'size_mm': 15, 'billing_basis': 'average'},
-                'water.tariff': {'category': 'commercial'},
-            },
-            'fields': {
-                'water.connection': {'consumer': 'Customer', 'tariff': 'Plan', 'assessed_monthly_kgal': 'Quantity each month'},
-                'water.tariff': {'rate_per_kgal': 'Price'},
-                'water.recoverycase': {'consumer': 'Customer'},
-            },
-            'icons': {'water.connection': 'repeat'},
-            'models': {
-                'water.tariff': {'singular': 'plan', 'plural': 'plans'},
-                'water.connectionbill': {'singular': 'billed item', 'plural': 'billed items'},
-            },
-            'choices': {'water.connection': {'status': {'disconnected': 'Stopped'}}},
-            'other_states': {'water.recoverycase': {'disconnection_ordered': 'Suspension ordered'}},
-            'phrases': {
-                'water.connection': {
-                    'What the bill is based on. For an average connection it is the average; for a metered one, the last reading’s monthly use.':
-                        'The plan’s price is multiplied by this on each bill. Use 1 for a flat fee.',
-                    'Assessed (thousand gallons a month)': 'Quantity each month, in all',
-                },
-                'water.billingrun': {
-                    'One draft bill for every active connection in scope. A month is billed once per connection.':
-                        'One draft bill for everyone active. Nobody is billed twice for the same month.',
-                },
-                'water.recoverycase': {
-                    'Order disconnection': 'Suspend service',
-                    'order disconnection on {this}': 'suspend service on {this}',
-                    'A Manager orders this. Nothing is disconnected automatically.':
-                        'A Manager decides this. Nothing is switched off automatically.',
-                    'What the consumer owed the day the case was opened, kept for comparison.':
-                        'What the customer owed the day the case was opened, kept for comparison.',
-                    'Everything this consumer owes on posted bills today': 'Everything this customer owes on posted bills today',
-                    'Days since the consumer’s oldest unpaid bill fell due': 'Days since the customer’s oldest unpaid bill fell due',
-                },
-                'core.contact': {
-                    'Recovery cases for this consumer that are not yet settled or written off':
-                        'Recovery cases for this customer that are not yet settled or written off',
-                },
-            },
-        },
     },
     'general': {
         'label': 'Customers, products and invoices',
@@ -169,19 +124,23 @@ PACKS = {
         'fits': ['Shops', 'Consultants and freelancers', 'Any other business'],
         'journey': 'general',
         'home': 'core.contact',
+        'guide': ['core.branch', 'catalog.product', 'core.staff', 'core.contact', 'billing.bill'],
         'icon': 'building-2',
         'available': True,
         # The lists the setup page draws: the core has no app of its own to read them from.
         'preview': ['core.contact', 'catalog.product', 'billing.bill', 'billing.payment'],
     },
     'trading': {
-        'label': 'Trading and distribution',
-        'promise': 'Take orders, deliver them, and collect from every shop on time.',
-        'fits': ['Wholesalers', 'Distributors', 'FMCG dealers', 'Building materials'],
-        'journey': None,
-        'home': None,
-        'icon': 'package',
-        'available': False,
+        'label': 'Shop, stock and sales',
+        'promise': 'Know what every branch holds, sell it, and collect what you’re owed.',
+        'fits': ['Shops and wholesalers', 'Food and dry goods', 'Distributors'],
+        'journey': 'trading',
+        'home': 'catalog.product',
+        'guide': ['core.branch', 'catalog.product', 'stock.stockmove', 'core.staff', 'core.contact', 'billing.bill'],
+        'icon': 'store',
+        'available': True,
+        'preview': ['core.branch', 'catalog.product', 'billing.bill', 'billing.payment', 'core.contact'],
+        'as_extra': {},
     },
     'spend': {
         'label': 'Purchases and expenses',
@@ -202,6 +161,8 @@ _cache = {'at': 0.0, 'value': None, 'also': [], 'words': {}, 'loaded': False}
 
 
 def pack_for_journey(journey):
+    # A host still fixed to the water utility runs recurring billing: the module that grew out of it.
+    journey = 'recurring' if journey == 'water' else journey
     return next((key for key, pack in PACKS.items() if pack['journey'] == journey), None)
 
 

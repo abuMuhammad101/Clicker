@@ -16,7 +16,7 @@ only ever added: taking one away would hide records.
 
 Choosing seeds the pack's roles in the same transaction and gives the person
 who chose the pack's top role, so they land in the app they just picked. A
-pack the environment fixes (CLICKER_JOURNEY on the demo machines) can't be
+pack the environment fixes (CLICKER_JOURNEY) can't be
 chosen or changed here.
 """
 from django.apps import apps
@@ -186,7 +186,7 @@ def _pack_entry(key, spec):
         model = _home_model(key)
         decl = workflow.declaration(model)
         entry['home_label'] = _capital(model._meta.verbose_name_plural)
-        if decl:
+        if decl and not spec.get('fixed_steps'):
             entry['steps'] = [{'value': v, 'label': str(l)} for v, l in model._meta.get_field(decl['field']).choices]
         entry.update(_preview(key, spec))
     return entry

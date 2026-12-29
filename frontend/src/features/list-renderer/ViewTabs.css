@@ -64,10 +64,6 @@
   flex: none;
 }
 
-.view-tabs__tab--on .view-tabs__icon {
-  color: var(--accent);
-}
-
 .view-tabs__label {
   overflow: hidden;
   max-width: 220px;
@@ -82,11 +78,6 @@
   font-variant-numeric: tabular-nums;
   line-height: 18px;
   color: var(--text-muted);
-}
-
-.view-tabs__tab--on .view-tabs__count {
-  background: var(--accent-subtle);
-  color: var(--accent);
 }
 
 /* Changed since the view was opened. Amber, not the accent: it is a state, not a selection. */
@@ -116,7 +107,7 @@
 }
 
 .view-tabs__add {
-  color: var(--text-disabled);
+  color: var(--text-muted);
 }
 
 .view-tabs__add:hover {

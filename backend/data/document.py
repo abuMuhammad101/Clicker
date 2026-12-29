@@ -46,12 +46,34 @@ def _addressee(user, record, declared):
     if party is None:
         raise Http404('Not found.')
     readable = build_schema(target, user)['fields']
+    # A document already issued keeps the words it was issued with (Schema.document's `to_frozen`).
+    frozen = getattr(record, declared['to_frozen'], None) if declared.get('to_frozen') else None
+    values = frozen['fields'] if frozen else {name: getattr(party, name) for name in declared.get('to_fields', [])}
     lines = [
-        {'label': readable[name]['label'], 'value': str(getattr(party, name))}
+        {'label': readable[name]['label'], 'value': str(values[name])}
         for name in declared.get('to_fields', [])
-        if name in readable and getattr(party, name)
+        if name in readable and values.get(name)
     ]
-    return {'name': display_label(party), 'lines': lines}
+    return {'name': frozen['name'] if frozen else display_label(party), 'lines': lines}
+
+
+def _sender(user, record, declared):
+    """
+    Where it comes from, under the company's name: the lines of the record the
+    model names (its branch). Unlike the addressee it is optional, so a document
+    without one is still whole.
+    """
+    name = declared.get('from_record')
+    if not name or getattr(record, record._meta.get_field(name).attname) is None:
+        return []
+    target = record._meta.get_field(name).related_model
+    if not can(user, target, 'view'):
+        return []
+    place = getattr(record, name)
+    readable = build_schema(target, user)['fields']
+    return [display_label(place)] + [
+        str(getattr(place, field)) for field in declared.get('from_fields', []) if field in readable and getattr(place, field)
+    ]
 
 
 class ModelDocumentView(APIView):
@@ -77,6 +99,7 @@ class ModelDocumentView(APIView):
         return Response({
             'title': declared['title'],
             'from': Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('name', flat=True).first() or '',
+            'from_lines': _sender(user, record, declared),
             'to': _addressee(user, record, declared),
             'facts': [_value(record, name, fields[name]) for name in declared['facts']],
             'columns': [

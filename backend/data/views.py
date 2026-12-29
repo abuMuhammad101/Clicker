@@ -431,7 +431,8 @@ class ModelRecordTransitionView(APIView):
         model = _resolve(app_label, model_name)
         schema = _user_schema(request.user, model)
         obj = run_transition(
-            request.user, model, pk, name, ip_address=client_ip(request), audited_fields=_audited_fields(model)
+            request.user, model, pk, name, ip_address=client_ip(request), audited_fields=_audited_fields(model),
+            reason=str(request.data.get('reason') or '')[:200],
         )
         return Response(_envelope(request.user, model, schema, get_record(request.user, model, obj.pk)))
 

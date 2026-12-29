@@ -61,8 +61,9 @@ class ClearanceWorld:
 
         return Job.objects.get(pk=response.json()['id'])
 
-    def move(self, client, job, name):
-        return client.post(f'{JOBS}{job.pk}/transitions/{name}/', format='json')
+    def move(self, client, job, name, reason=None):
+        body = {'reason': reason} if reason else None
+        return client.post(f'{JOBS}{job.pk}/transitions/{name}/', body, format='json')
 
     def advance(self, job, to='released', client=None):
         """Walk a job along the main line as the owner (who holds every grant)."""
@@ -70,7 +71,8 @@ class ClearanceWorld:
         path = [('documents_in', 'documents_in'), ('file_gd', 'gd_filed'), ('assess', 'assessed'), ('pay_duty', 'duty_paid'),
                 ('examine', 'examined'), ('release', 'released'), ('gate_out', 'gate_out')]
         for name, state in path:
-            response = self.move(client, job, name)
+            # Test jobs carry no paperwork, so the walk goes past what's missing as an exception.
+            response = self.move(client, job, name, reason='test walk')
             assert response.status_code == 200, (name, response.content)
             if state == to:
                 break

@@ -23,6 +23,16 @@ ended badly. Especially then.
 
 ## Entries
 
+## 2026-12-28 | cloud | golden thread
+
+- Closed the eight gaps between a job and its final invoice. A line can't move to another bill. Whoever posted an invoice or payment can't cancel it, and cancelling asks why. Months can be closed (Billing → Closed months). A posted invoice keeps the name it was issued to. Whoever changed a cost's amount can't approve it. A closed job takes no costs. A new job step, "Bill what is missing", adds late costs or redrafts a cancelled invoice.
+- Workflow steps can declare `needs` (what is missing) and `reason`. Nothing missing is still one click; otherwise a top role may go ahead with a reason, which goes on the trail. Schema-driven: the renderer shows it without knowing the model.
+- Accounts gained `cancel_payment`, so a payment the Owner posted can still be cancelled by someone.
+- Half-finished: nothing. `scripts/demo_stack.sh both` fails on this Vite version ("another Vite dev process"); the second app needs `--bypass-lock`.
+- Next single action: Hassan tries the pull request and judges the warning dialog.
+- For the Decision Log: rules are enforced at the step (post, approve, close), not by blocking typing.
+
+
 ## 2026-09-08 | office | ~1.5h
 
 - Scaffolded `backend/`: Django 6.1.1 + DRF 3.18.1 + django-environ + psycopg 3
@@ -2327,3 +2337,40 @@ Hassan's direction: Clicker is a custom SaaS for any business, using whichever i
 - The browser rehearsal scripts were not run.
 
 **Next single action.** Hassan sets a company up as a business that is neither demo (a school, a gym, a shop) and says which words still sound like someone else's.
+
+## 2026-12-29 | cloud container | Declutter pass on the dense screens
+
+Small tweaks, no new screens and no renderer contract change. List rows: routine states are glyph and word, only warning and danger keep a fill; a real zero amount is muted. List header: Export and Import behind "More actions"; row height, columns and reload behind "Display"; view tabs lose their icons. Summary strips and record figures are a step smaller, icons plain. Read views drop the field-type glyphs. Title tiles are neutral, the stage card drops its ring, and Home shows one record per waiting row with "Open list" on hover or focus. Accessibility: axe (WCAG 2.2 AA rules) reports nothing on nine screens; before, it flagged the faint "Add view", small "Open list" targets and an unnamed-role mark. Frontend: 83 tests, `tsc -b` and build clean; backend untouched; rehearsal not run.
+
+- **Next single action:** Hassan looks at `/mnt/project-files/design/declutter/` or runs the branch, and says what is still loud.
+
+## 2026-12-29 | cloud container | The owner sets the company up (branch `claude/project-thread-w7oin4`)
+
+Hassan's direction: no more demos or rehearsals. An owner who has never used an ERP signs in to an empty company and builds it themselves, during onboarding, with nothing pre-filled. The worked example is a dates and nuts business with branches, staff, stock and sales.
+
+**Done.**
+- **Setup carries on after the packs.** "Where do you work from?", "What do you sell?", "How much is on the shelves today?", "Who works with you?", "Who do you serve?". Each answer is a real record the moment it is added, each step can be skipped, and the ring around the company counts them up. It ends on "<company>, built by you".
+- **The guide.** Home shows what is built and the one thing worth doing next, down to the first posted bill. The screen it leads to gets a one-line tip that can be closed for good. Steps come from each model's `Schema.guide`; "done" is worked out from records.
+- **Shop, stock and sales pack** (`trading`): `core.Branch`, `stock.StockMove` (append-only ledger) and `stock.StockLevel` per product and branch. Bill lines pick a product and fill in its name and price; posting takes goods off that branch's shelf, cancelling returns them. The invoice prints the branch's address.
+- **Removed:** `scripts/`, both `demo.py`, `seed_demo`, `measure_demo`, `rebase.py`, `DEMO_SPRINT.md`, `DEMO_RESET.md`, `CLICKER_DEMO_SESSION_HOURS`. All are in git history. The `water` and `clearance` apps stay: they are the Recurring and Jobs packs.
+- PR 11 and PR 13 are merged into this branch; its billing migrations are 0005 and 0006, after PR 11's.
+- An amount box selects what it holds before the first key lands, so typing 2.5 over "1" is always 2.5.
+
+**Known limits.**
+- A salesperson sees every branch's records; "only my branch" is not enforced.
+- Goods held for someone else (a warehouse's customers) are not tracked. The ledger can take an optional owner later without rewriting data.
+- No screen yet to add a pack after setup; Purchases is still "coming soon".
+- `CLICKER_JOURNEY` still exists for a host that fixes the way of working; nothing here sets it.
+
+**Next single action.** Hassan sets up their own business from an empty company and says where they hesitated.
+
+## 2026-12-29 | cloud container | Recurring charges, for any business
+
+Hassan asked for a generic module instead of the water utility. New app `recurring`: plans (weekly, monthly, three-monthly or yearly; flat, price × quantity, or price × use from readings), subscriptions (pause, resume, end), readings, and billing runs that draft invoices through `billing`. The "Recurring billing and collections" pack now runs it, and the pack's `neutral_words` over water are gone. No renderer change.
+
+- A period is billed once (unique per subscription and period). Periods are counted from "bill from", so a 31st doesn't drift.
+- A reading plan with no new use is left out and counted on the run.
+- Paused periods are not billed on resume.
+- The `water` app stays installed but no company is offered it. A company that had chosen the recurring pack before this keeps its water records in the database but no longer sees them.
+- **Not moved:** recovery cases (chasing overdue accounts). Overdue invoices still show in the invoice views.
+- **Next single action:** Spaces and goods, on the stock ledger.

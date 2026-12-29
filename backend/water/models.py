@@ -1,5 +1,5 @@
 """
-Journey A: a water utility tracking billing and recovery for bulk consumers.
+The Recurring billing pack, first built for a water utility tracking billing and recovery for bulk consumers.
 
 Everything money-shaped (bills, payments, reductions) is the shared `billing`
 app. What lives here is what only a water utility has: tariffs, connections
@@ -78,7 +78,7 @@ class Tariff(ClickerModel):
         verbose_name='sewerage %',
         help_text='Charged on top of the water charge, as a percentage of it.',
     )
-    effective_from = models.DateField()
+    effective_from = models.DateField(default=timezone.localdate)
 
     class Meta:
         ordering = ['category', 'name']

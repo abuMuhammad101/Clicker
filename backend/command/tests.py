@@ -238,6 +238,7 @@ class DoingTests(Talk, TestCase):
         self.assertEqual((str(payment.amount), payment.reference, payment.state), ('150000.00', 'CHQ-77', 'posted'))
 
     def test_several_steps_in_one_sentence_are_all_or_nothing(self):
+        self.make_disbursement(self.job, '5000.00', 'customs_duty', 'CUS-9', client=self.coordinator_client)
         plan = self.block(self.say(self.owner_client, f'move {self.job.number} to assessed'), 'plan')
         change = plan['effects'][0]['changes'][0]
         self.assertEqual((change['before'], change['via'], change['after']), ('Booked', ['Documents in', 'GD filed'], 'Assessed'))

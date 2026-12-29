@@ -35,6 +35,7 @@ class Country(ClickerModel):
             'Clerk': ['view_country'],
             'Billing officer': ['view_country'],
             'Cashier': ['view_country'],
+            'Salesperson': ['view_country'],
             'Recovery officer': ['view_country'],
         }
         list_display = ['name', 'code']
@@ -44,6 +45,51 @@ class Country(ClickerModel):
     def save(self, *args, **kwargs):
         self.code = self.code.upper()
         super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class Branch(ClickerModel):
+    """A place the business works from: a shop, a warehouse, an office."""
+
+    name = models.CharField(max_length=120, unique=True)
+    city = models.CharField(max_length=100, blank=True)
+    address = models.CharField(max_length=255, blank=True, help_text='Printed on this branch’s invoices.')
+    phone = models.CharField(max_length=50, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = 'branches'
+
+    class Schema:
+        icon = 'store'
+        display_field = 'name'
+        archive_field = 'active'
+        list_display = ['name', 'city', 'phone', 'address']
+        list_sort = [{'field': 'name', 'direction': 'asc'}]
+        search_fields = ['name', 'city']
+        groups = [{'label': 'Branch', 'fields': ['name', 'city', 'address', 'phone', 'active']}]
+        related_lists = [
+            {'relation': 'staff', 'label': 'People here', 'columns': ['display_name', 'role']},
+            {'relation': 'stock_levels', 'label': 'Stock here', 'columns': ['product', 'quantity']},
+        ]
+        default_grants = {
+            role: ['view_branch']
+            for role in (
+                'Clerk', 'Salesperson', 'Accounts', 'Billing officer', 'Cashier', 'Recovery officer',
+                'Coordinator', 'Documentation', 'Field agent',
+            )
+        }
+        guide = {
+            'order': 10,
+            'title': 'Add your branches',
+            'why': 'Every shop, warehouse or office you have.',
+            'tip': 'A name is enough. The address and phone print on that branch’s invoices.',
+            'ask': 'Where does {company} work from?',
+            'quick': ['name', 'city'],
+        }
 
     def __str__(self):
         return self.name
@@ -168,7 +214,18 @@ class Contact(ClickerModel):
         # creates contacts and keeps them current, but can't archive one or
         # change its credit limit; they read all three. A Clerk adding a
         # company enters its tax ID, and only a Manager can change it after.
+        guide = {
+            'order': 50,
+            'title': 'Add a customer',
+            'why': 'Their balance and history build up by themselves from here.',
+            'tip': 'A name is enough to start. Turn on “Is customer” so you can bill them.',
+            'ask': 'Who does {company} serve?',
+            'quick': ['name', 'phone'],
+            'preset': {'is_customer': True},
+            'filter': {'is_customer': True},
+        }
         default_grants = {
+            'Salesperson': ['view_contact', 'add_contact', 'change_contact', 'view_contact_active'],
             'Clerk': [
                 'view_contact',
                 'add_contact',
@@ -380,7 +437,7 @@ class Contact(ClickerModel):
 ROLE_CHOICES = [
     {'value': name, 'label': name}
     for name in (
-        'Manager', 'Owner', 'Billing officer', 'Cashier', 'Recovery officer', 'Auditor', 'Clerk',
+        'Manager', 'Owner', 'Salesperson', 'Billing officer', 'Cashier', 'Recovery officer', 'Auditor', 'Clerk',
         'Coordinator', 'Documentation', 'Field agent', 'Accounts',
     )
 ]
@@ -435,6 +492,10 @@ class Staff(ClickerModel):
         max_length=24, blank=True, choices=[(c['value'], c['label']) for c in ROLE_CHOICES],
         help_text='What this person may see and do. Changing it changes what they see the next time they open a screen.',
     )
+    branch = models.ForeignKey(
+        Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='staff',
+        help_text='Where they work.',
+    )
     active = models.BooleanField(default=True, help_text='A deactivated person is signed out and can’t sign in.')
     email = models.EmailField(
         blank=True,
@@ -465,8 +526,8 @@ class Staff(ClickerModel):
         on_save = 'on_save'
         read_only_fields = []
         field_choices = {'role': 'journey_roles'}
-        list_display = ['display_name', 'role', 'sign_in', 'last_sign_in']
-        groups = [{'label': 'Team member', 'fields': ['display_name', 'email', 'role', 'sign_in', 'active', 'last_sign_in']}]
+        list_display = ['display_name', 'role', 'branch', 'sign_in', 'last_sign_in']
+        groups = [{'label': 'Team member', 'fields': ['display_name', 'email', 'role', 'branch', 'sign_in', 'active', 'last_sign_in']}]
         list_sort = [{'field': 'display_name', 'direction': 'asc'}]
         search_fields = ['display_name']
         # The team page is this model's own list and form: what a person's role is, and
@@ -492,6 +553,15 @@ class Staff(ClickerModel):
         # but has no Team list, no Team item, and no way to open a team record.
         names_where_referenced = True
         default_grants = {'Coordinator': ['view_staff']}
+        guide = {
+            'order': 40,
+            'title': 'Add your team',
+            'why': 'Who works where, and what each of them may see and do.',
+            'tip': 'Add an email only for people who should sign in. Clicker sends them an invitation.',
+            'ask': 'Who works with you at {company}?',
+            'quick': ['display_name', 'role', 'branch'],
+            'others': 'user',
+        }
 
     def __str__(self):
         return self.display_name
