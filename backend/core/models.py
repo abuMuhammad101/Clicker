@@ -5,7 +5,7 @@ from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.contrib.auth.models import Group
 from django.db import models
-from django.db.models import CharField, F, OuterRef, Subquery
+from django.db.models import CharField, Exists, F, OuterRef, Subquery
 from django.db.models.functions import Upper
 
 from django.conf import settings
@@ -35,6 +35,7 @@ class Country(ClickerModel):
             'Clerk': ['view_country'],
             'Billing officer': ['view_country'],
             'Cashier': ['view_country'],
+            'Salesperson': ['view_country'],
             'Recovery officer': ['view_country'],
         }
         list_display = ['name', 'code']
@@ -44,6 +45,52 @@ class Country(ClickerModel):
     def save(self, *args, **kwargs):
         self.code = self.code.upper()
         super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class Branch(ClickerModel):
+    """A place the business works from: a shop, a warehouse, an office."""
+
+    name = models.CharField(max_length=120, unique=True)
+    city = models.CharField(max_length=100, blank=True)
+    address = models.CharField(max_length=255, blank=True, help_text='Printed on this branch’s invoices.')
+    phone = models.CharField(max_length=50, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = 'branches'
+
+    class Schema:
+        icon = 'store'
+        display_field = 'name'
+        archive_field = 'active'
+        list_display = ['name', 'city', 'phone', 'address']
+        list_sort = [{'field': 'name', 'direction': 'asc'}]
+        search_fields = ['name', 'city']
+        groups = [{'label': 'Branch', 'fields': ['name', 'city', 'address', 'phone', 'active']}]
+        related_lists = [
+            {'relation': 'staff', 'label': 'People here', 'columns': ['display_name', 'role']},
+            {'relation': 'stock_levels', 'label': 'Stock here', 'columns': ['product', 'quantity']},
+        ]
+        default_grants = {
+            role: ['view_branch']
+            for role in (
+                'Clerk', 'Salesperson', 'Accounts', 'Billing officer', 'Cashier', 'Recovery officer',
+                'Coordinator', 'Documentation', 'Field agent',
+            )
+        }
+        guide = {
+            'order': 10,
+            'title': 'Add your branches',
+            'why': 'Every shop, warehouse or office you have.',
+            'tip': 'A name is enough. The address and phone print on that branch’s invoices.',
+            'ask': 'Where does {company} work from?',
+            'quick': ['name', 'city'],
+            'bill': {'part': 'from', 'detail': 'city'},
+        }
 
     def __str__(self):
         return self.name
@@ -168,7 +215,19 @@ class Contact(ClickerModel):
         # creates contacts and keeps them current, but can't archive one or
         # change its credit limit; they read all three. A Clerk adding a
         # company enters its tax ID, and only a Manager can change it after.
+        guide = {
+            'order': 50,
+            'title': 'Add a customer',
+            'why': 'Their balance and history build up by themselves from here.',
+            'tip': 'A name is enough to start. Turn on “Is customer” so you can bill them.',
+            'ask': 'Who does {company} serve?',
+            'quick': ['name', 'phone'],
+            'preset': {'is_customer': True},
+            'filter': {'is_customer': True},
+            'bill': {'part': 'for'},
+        }
         default_grants = {
+            'Salesperson': ['view_contact', 'add_contact', 'change_contact', 'view_contact_active'],
             'Clerk': [
                 'view_contact',
                 'add_contact',
@@ -380,10 +439,30 @@ class Contact(ClickerModel):
 ROLE_CHOICES = [
     {'value': name, 'label': name}
     for name in (
-        'Manager', 'Owner', 'Billing officer', 'Cashier', 'Recovery officer', 'Auditor', 'Clerk',
+        'Manager', 'Owner', 'Salesperson', 'Billing officer', 'Cashier', 'Recovery officer', 'Auditor', 'Clerk',
         'Coordinator', 'Documentation', 'Field agent', 'Accounts',
     )
 ]
+
+
+SIGN_IN_CHOICES = [('invited', 'Invited'), ('active', 'Can sign in'), ('off', 'Deactivated'), ('none', 'No account')]
+SIGN_IN_TONES = {'invited': 'warning', 'active': 'positive', 'off': 'neutral', 'none': 'neutral'}
+
+
+@over()
+def _sign_in(context):
+    # Invited: the account exists but its password was never set (Django marks an unusable one with "!").
+    from django.contrib.auth import get_user_model
+    from django.db.models import Case, Value, When
+
+    users = get_user_model().objects.filter(pk=OuterRef('user_id'))
+    return Case(
+        When(user__isnull=True, then=Value('none')),
+        When(Exists(users.filter(is_active=False)), then=Value('off')),
+        When(Exists(users.filter(password__startswith='!')), then=Value('invited')),
+        default=Value('active'),
+        output_field=CharField(),
+    )
 
 
 @over()
@@ -415,7 +494,15 @@ class Staff(ClickerModel):
         max_length=24, blank=True, choices=[(c['value'], c['label']) for c in ROLE_CHOICES],
         help_text='What this person may see and do. Changing it changes what they see the next time they open a screen.',
     )
+    branch = models.ForeignKey(
+        Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='staff',
+        help_text='Where they work.',
+    )
     active = models.BooleanField(default=True, help_text='A deactivated person is signed out and can’t sign in.')
+    email = models.EmailField(
+        blank=True,
+        help_text='Where their invitation goes. They sign in with it, and set their own password from the link.',
+    )
 
     class Meta:
         ordering = ['display_name']
@@ -441,13 +528,21 @@ class Staff(ClickerModel):
         on_save = 'on_save'
         read_only_fields = []
         field_choices = {'role': 'journey_roles'}
-        list_display = ['display_name', 'role', 'active', 'last_sign_in']
-        groups = [{'label': 'Team member', 'fields': ['display_name', 'role', 'active', 'last_sign_in']}]
+        list_display = ['display_name', 'role', 'branch', 'sign_in', 'last_sign_in']
+        groups = [{'label': 'Team member', 'fields': ['display_name', 'email', 'role', 'branch', 'sign_in', 'active', 'last_sign_in']}]
         list_sort = [{'field': 'display_name', 'direction': 'asc'}]
         search_fields = ['display_name']
         # The team page is this model's own list and form: what a person's role is, and
         # when they last signed in, are calculated from their account, never typed.
         computed = {
+            'sign_in': {
+                'label': 'Sign-in',
+                'type': 'selection',
+                'description': 'Whether they have accepted their invitation and can sign in',
+                'expression': _sign_in,
+                'choices': SIGN_IN_CHOICES,
+                'tones': SIGN_IN_TONES,
+            },
             'last_sign_in': {
                 'label': 'Last sign-in',
                 'type': 'datetime',
@@ -460,21 +555,51 @@ class Staff(ClickerModel):
         # but has no Team list, no Team item, and no way to open a team record.
         names_where_referenced = True
         default_grants = {'Coordinator': ['view_staff']}
+        guide = {
+            'order': 40,
+            'title': 'Add your team',
+            'why': 'Who works where, and what each of them may see and do.',
+            'tip': 'Add an email only for people who should sign in. Clicker sends them an invitation.',
+            'ask': 'Who works with you at {company}?',
+            'quick': ['display_name', 'role', 'branch'],
+            'others': 'user',
+            'bill': {'part': 'by'},
+        }
 
     def __str__(self):
         return self.display_name
+
+    def save(self, *args, **kwargs):
+        # One spelling of an address: it is also their sign-in name.
+        self.email = (self.email or '').strip().lower()
+        super().save(*args, **kwargs)
 
     @staticmethod
     def journey_roles():
         """The roles that exist in this deployment (the running journey's), as choices."""
         from foundation.roles import active_roles
 
+        from foundation.words import role_name
+
         allowed = active_roles()
-        return [c for c in ROLE_CHOICES if allowed is None or c['value'] in allowed]
+        return [
+            {**c, 'label': role_name(c['value'])} for c in ROLE_CHOICES if allowed is None or c['value'] in allowed
+        ]
 
     def clean(self):
         if self.role and self.role not in {c['value'] for c in self.journey_roles()}:
             raise ValidationError({'role': f'“{self.role}” isn’t a role here.'})
+        if self.email:
+            from django.contrib.auth import get_user_model
+
+            self.email = self.email.strip().lower()
+            if self.user_id is None and not self.role:
+                raise ValidationError({'role': 'Choose what they may do before inviting them.'})
+            taken = get_user_model().objects.filter(email__iexact=self.email)
+            if self.user_id:
+                taken = taken.exclude(pk=self.user_id)
+            if taken.exists() or Staff.objects.filter(email__iexact=self.email).exclude(pk=self.pk).exists():
+                raise ValidationError({'email': 'Someone on the team already uses this email.'})
 
     def on_save(self, ctx, created):
         """
@@ -489,7 +614,15 @@ class Staff(ClickerModel):
 
         user = self.user
         if user is None:
+            if created and self.email:
+                self._invite(ctx)
             return
+        if self.email and user.email != self.email:
+            # Someone who signs in with their email keeps doing so with the new one.
+            if user.username == user.email:
+                user.username = self.email
+            user.email = self.email
+            user.save(update_fields=['email', 'username'])
         current = set(user.groups.values_list('name', flat=True))
         changing_role = bool(self.role) and current != {self.role}
         deactivating = (not self.active) and user.is_active
@@ -518,3 +651,24 @@ class Staff(ClickerModel):
         elif self.active and not user.is_active:
             user.is_active = True
             user.save(update_fields=['is_active'])
+
+    def _invite(self, ctx):
+        """
+        An account for a new team member, signed in with their email, with no
+        password until they set one from the link sent to them. Their role is
+        their group from the start.
+        """
+        from django.contrib.auth import get_user_model
+        from django.db import transaction
+
+        from accounts.passwords import send_link
+
+        user = get_user_model().objects.create_user(
+            username=self.email, email=self.email, first_name=self.display_name[:150]
+        )
+        user.set_unusable_password()
+        user.save(update_fields=['password'])
+        user.groups.set(Group.objects.filter(name=self.role))
+        Staff.objects.filter(pk=self.pk).update(user=user)
+        self.user = user
+        transaction.on_commit(lambda: send_link(user, invited_by=ctx.user))

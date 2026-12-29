@@ -8,6 +8,8 @@ import './ViewAs.css'
 
 interface RoleRow {
   role: string
+  /** The name this company uses for the role, when it differs. */
+  label?: string
   members: number
 }
 
@@ -30,11 +32,11 @@ export function ViewAsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       .catch((problem) => setError(problem instanceof ApiError ? problem.message : 'Could not load the roles.'))
   }, [open])
 
-  const start = async (role: string) => {
+  const start = async (role: string, label?: string) => {
     setBusy(role)
     try {
       await apiSend('POST', '/view-as/start/', { role })
-      startViewingAs(role)
+      startViewingAs(role, label ?? role)
       // A fresh load: the navigation, schemas and lists all come again, as that role.
       window.location.assign('/')
     } catch (problem) {
@@ -65,7 +67,7 @@ export function ViewAsDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 disabled={busy != null}
                 onClick={() => void start(row.role)}
               >
-                <span className="view-as__name">{row.role}</span>
+                <span className="view-as__name">{row.label ?? row.role}</span>
                 <span className="view-as__count">
                   {busy === row.role
                     ? 'Opening…'

@@ -11,7 +11,9 @@ import '@/features/list-renderer/ListRenderer.css'
 import { apiGet, apiUrl } from '@/lib/api'
 import { useAuth } from './authContext'
 import { safeNext } from './redirects'
+import { ForgotForm, SetPasswordForm } from './PasswordForms'
 import { SignInForm } from './SignInForm'
+import { Link } from '@/lib/Link'
 import './auth.css'
 
 /** One way to sign in, as GET /api/auth/providers/ lists it. */
@@ -30,15 +32,16 @@ type ProvidersState =
  * is only "password"; a single sign-on provider added on the backend shows up
  * here as a button with no change to this screen.
  */
-export function LoginScreen() {
+export function LoginScreen({ mode = 'sign-in' }: { mode?: 'sign-in' | 'forgot' | 'set' }) {
   const { login } = useAuth()
   const next = safeNext(new URLSearchParams(window.location.search).get('next'))
   const [state, setState] = useState<ProvidersState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
+  const [title, setTitle] = useState(mode === 'forgot' ? 'Forgot your password?' : mode === 'set' ? 'Set your password' : 'Sign in to Clicker')
   useEffect(() => {
-    document.title = 'Sign in · Clicker'
-  }, [])
+    document.title = `${mode === 'sign-in' ? 'Sign in' : 'Password'} · Clicker`
+  }, [mode])
 
   useEffect(() => {
     let cancelled = false
@@ -66,7 +69,11 @@ export function LoginScreen() {
           <span className="login-brand__name">Clicker</span>
         </div>
         <div className="login-card">
-          <h1 className="login-card__title">Sign in to Clicker</h1>
+          <h1 className="login-card__title">{title}</h1>
+          {mode === 'forgot' && <ForgotForm />}
+          {mode === 'set' && <SetPasswordForm onTitle={setTitle} />}
+          {mode === 'sign-in' && (
+          <>
 
           {state.status === 'loading' && (
             <div className="login-card__loading" aria-busy="true">
@@ -86,6 +93,11 @@ export function LoginScreen() {
 
           {password && (
             <SignInForm
+              secondaryAction={
+                <Link to="/forgot-password" className="login-card__link">
+                  Forgot password?
+                </Link>
+              }
               submitLabel="Continue"
               onSubmit={async (username, password) => {
                 await login(username, password)
@@ -114,7 +126,9 @@ export function LoginScreen() {
             </div>
           )}
 
-          <p className="login-foot">Accounts are created by your administrator.</p>
+          <p className="login-foot">New here? Ask whoever runs your team in Clicker to invite you.</p>
+          </>
+          )}
         </div>
       </section>
       <LoginAside />
@@ -128,7 +142,7 @@ export function LoginScreen() {
  * identifiers, dates and amounts a signed-in user sees), fed invented rows: nothing is fetched,
  * because nobody is signed in yet, and nothing could differ by who is about to sign in.
  */
-const ASIDE_POINTS = ['Track every job', 'Invoice on approval', 'Know what you’re owed']
+const ASIDE_POINTS = ['Track every piece of work', 'Bill it once it’s done', 'Know what you’re owed']
 
 const field = (type: FieldType, label: string, extra: Partial<FieldSchema> = {}): FieldSchema => ({
   type,
@@ -139,74 +153,58 @@ const field = (type: FieldType, label: string, extra: Partial<FieldSchema> = {})
   ...extra,
 })
 
-/** The clearing agency's Jobs list, as its schema declares it (clearance.Job, list_display). */
+/**
+ * An invoice list, because every business has one: whoever is about to sign in, and whichever
+ * packs their company runs, the preview promises nothing that belongs to one trade.
+ */
 const PREVIEW_COLUMNS: { name: string; field: FieldSchema; width: number }[] = [
-  { name: 'client', field: field('text', 'Client'), width: 210 },
+  { name: 'customer', field: field('text', 'Customer'), width: 210 },
   { name: 'number', field: field('text', 'Number', { assigned: 'Assigned on save' }), width: 112 },
-  { name: 'goods', field: field('text', 'Goods'), width: 190 },
+  { name: 'about', field: field('text', 'For'), width: 200 },
   {
-    name: 'state',
-    field: field('selection', 'State', {
+    name: 'payment_status',
+    field: field('selection', 'Payment', {
       choices: [
-        { value: 'documents_in', label: 'Documents in' },
-        { value: 'gd_filed', label: 'GD filed' },
-        { value: 'assessed', label: 'Assessed' },
-        { value: 'duty_paid', label: 'Duty paid' },
-        { value: 'examined', label: 'Examined' },
-        { value: 'released', label: 'Released' },
-        { value: 'gate_out', label: 'Gate-out' },
+        { value: 'unpaid', label: 'Unpaid' },
+        { value: 'partial', label: 'Part paid' },
+        { value: 'overdue', label: 'Overdue' },
+        { value: 'paid', label: 'Paid' },
       ],
-      tones: {
-        documents_in: 'info', gd_filed: 'info', assessed: 'warning', duty_paid: 'warning',
-        examined: 'warning', released: 'positive', gate_out: 'positive',
-      },
-    }),
-    width: 136,
-  },
-  {
-    name: 'demurrage_status',
-    field: field('selection', 'Demurrage', {
-      choices: [
-        { value: 'cleared', label: 'Cleared' },
-        { value: 'comfortable', label: '5+ days' },
-        { value: 'soon', label: '3–5 days' },
-        { value: 'urgent', label: '0–2 days' },
-        { value: 'accruing', label: 'Accruing' },
-      ],
-      tones: { cleared: 'positive', comfortable: 'neutral', soon: 'warning', urgent: 'danger', accruing: 'critical' },
+      tones: { unpaid: 'info', partial: 'warning', overdue: 'danger', paid: 'positive' },
     }),
     width: 120,
   },
-  { name: 'demurrage_next_deadline', field: field('date', 'Deadline'), width: 116 },
-  { name: 'billable_total', field: field('currency', 'To be invoiced', { currency: 'PKR', decimal_places: 2 }), width: 150 },
+  { name: 'due_date', field: field('date', 'Due'), width: 116 },
+  { name: 'amount_total', field: field('currency', 'Amount', { currency: 'PKR', decimal_places: 2 }), width: 150 },
+  { name: 'balance', field: field('currency', 'Balance', { currency: 'PKR', decimal_places: 2 }), width: 150 },
 ]
 
 type PreviewRow = Record<string, string | null>
 
 const PREVIEW_ROWS: PreviewRow[] = [
-  { client: 'Indus Textile Mills', number: 'JOB-0142', goods: 'Ring spinning frames', state: 'assessed', demurrage_status: 'soon', demurrage_next_deadline: '2026-12-21', billable_total: '486500.00' },
-  { client: 'Crescent Agro Foods', number: 'JOB-0141', goods: 'Palm olein, bulk', state: 'duty_paid', demurrage_status: 'urgent', demurrage_next_deadline: '2026-12-18', billable_total: '1240000.00' },
-  { client: 'Kohinoor Steel', number: 'JOB-0140', goods: 'Hot-rolled coils', state: 'examined', demurrage_status: 'accruing', demurrage_next_deadline: '2026-12-14', billable_total: '935250.00' },
-  { client: 'Lahore Solar Works', number: 'JOB-0139', goods: 'Mono PERC panels', state: 'gd_filed', demurrage_status: 'comfortable', demurrage_next_deadline: '2026-12-29', billable_total: '312000.00' },
-  { client: 'Habib Pharma', number: 'JOB-0138', goods: 'API samples, air', state: 'released', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '158400.00' },
-  { client: 'Sialkot Surgical Co.', number: 'JOB-0137', goods: 'Stainless instruments', state: 'documents_in', demurrage_status: 'comfortable', demurrage_next_deadline: '2027-01-02', billable_total: '84000.00' },
-  { client: 'Faisal Auto Parts', number: 'JOB-0136', goods: 'Brake assemblies', state: 'gate_out', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '421750.00' },
-  { client: 'Karachi Packaging', number: 'JOB-0135', goods: 'BOPP film rolls', state: 'assessed', demurrage_status: 'soon', demurrage_next_deadline: '2026-12-20', billable_total: '268900.00' },
-  { client: 'Punjab Rice Exports', number: 'JOB-0134', goods: 'Jute bags, empty', state: 'duty_paid', demurrage_status: 'comfortable', demurrage_next_deadline: '2026-12-27', billable_total: '96500.00' },
-  { client: 'Mehran Electronics', number: 'JOB-0133', goods: 'LED panels, 2 × 40ft', state: 'examined', demurrage_status: 'urgent', demurrage_next_deadline: '2026-12-18', billable_total: '1785000.00' },
-  { client: 'Gulf Tyre Traders', number: 'JOB-0132', goods: 'Truck tyres, transit', state: 'released', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '532300.00' },
-  { client: 'Quetta Dry Fruits', number: 'JOB-0131', goods: 'Cold-store racking', state: 'gd_filed', demurrage_status: 'comfortable', demurrage_next_deadline: '2026-12-31', billable_total: '147600.00' },
-  { client: 'Indus Textile Mills', number: 'JOB-0130', goods: 'Dye chemicals', state: 'gate_out', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '389000.00' },
-  { client: 'Crescent Agro Foods', number: 'JOB-0129', goods: 'Canola seed, bulk', state: 'documents_in', demurrage_status: 'comfortable', demurrage_next_deadline: '2027-01-04', billable_total: '702500.00' },
-  { client: 'Kohinoor Steel', number: 'JOB-0128', goods: 'Galvanised sheet', state: 'assessed', demurrage_status: 'soon', demurrage_next_deadline: '2026-12-21', billable_total: '618000.00' },
-  { client: 'Habib Pharma', number: 'JOB-0127', goods: 'Blister foil', state: 'released', demurrage_status: 'cleared', demurrage_next_deadline: null, billable_total: '74250.00' },
+  { customer: 'Indus Textile Mills', number: 'INV-0142', about: 'Loom servicing, March', payment_status: 'unpaid', due_date: '2026-12-21', amount_total: '486500.00', balance: '486500.00' },
+  { customer: 'Crescent Public School', number: 'INV-0141', about: 'Term fees, 40 students', payment_status: 'partial', due_date: '2026-12-12', amount_total: '1240000.00', balance: '640000.00' },
+  { customer: 'Kohinoor Builders', number: 'INV-0140', about: 'Site survey and drawings', payment_status: 'overdue', due_date: '2026-12-08', amount_total: '935250.00', balance: '935250.00' },
+  { customer: 'Lahore Solar Works', number: 'INV-0139', about: 'Panel installation', payment_status: 'unpaid', due_date: '2026-12-29', amount_total: '312000.00', balance: '312000.00' },
+  { customer: 'Habib Pharmacy', number: 'INV-0138', about: 'Cold-chain delivery', payment_status: 'paid', due_date: '2026-12-14', amount_total: '158400.00', balance: '0.00' },
+  { customer: 'Sialkot Surgical Co.', number: 'INV-0137', about: 'Printed catalogues', payment_status: 'unpaid', due_date: '2027-01-02', amount_total: '84000.00', balance: '84000.00' },
+  { customer: 'Faisal Auto Parts', number: 'INV-0136', about: 'Workshop repairs', payment_status: 'paid', due_date: '2026-12-10', amount_total: '421750.00', balance: '0.00' },
+  { customer: 'Margalla Fitness', number: 'INV-0135', about: 'Membership, December', payment_status: 'partial', due_date: '2026-12-20', amount_total: '268900.00', balance: '68900.00' },
+  { customer: 'Ravi Foods', number: 'INV-0134', about: 'Event catering', payment_status: 'unpaid', due_date: '2026-12-27', amount_total: '96500.00', balance: '96500.00' },
+  { customer: 'Mehran Electronics', number: 'INV-0133', about: 'Annual support', payment_status: 'overdue', due_date: '2026-12-09', amount_total: '1785000.00', balance: '1785000.00' },
+  { customer: 'Gulshan Housing Society', number: 'INV-0132', about: 'Maintenance charges', payment_status: 'paid', due_date: '2026-12-15', amount_total: '532300.00', balance: '0.00' },
+  { customer: 'Quetta Dry Fruits', number: 'INV-0131', about: 'Packaging design', payment_status: 'unpaid', due_date: '2026-12-31', amount_total: '147600.00', balance: '147600.00' },
+  { customer: 'Indus Textile Mills', number: 'INV-0130', about: 'Spare parts supply', payment_status: 'paid', due_date: '2026-12-05', amount_total: '389000.00', balance: '0.00' },
+  { customer: 'Crescent Public School', number: 'INV-0129', about: 'Uniform order', payment_status: 'unpaid', due_date: '2027-01-04', amount_total: '702500.00', balance: '702500.00' },
+  { customer: 'Kohinoor Builders', number: 'INV-0128', about: 'Consulting retainer', payment_status: 'partial', due_date: '2026-12-21', amount_total: '618000.00', balance: '218000.00' },
+  { customer: 'Habib Pharmacy', number: 'INV-0127', about: 'Shelving fit-out', payment_status: 'paid', due_date: '2026-12-11', amount_total: '74250.00', balance: '0.00' },
 ]
 
 function LoginAside() {
   return (
     <aside className="login-aside" aria-hidden="true" inert>
       <div className="login-aside__intro">
-        <p className="login-aside__title">Run every job from one record.</p>
+        <p className="login-aside__title">Run your business from one place.</p>
         <ul className="login-aside__points">
           {ASIDE_POINTS.map((point) => (
             <li key={point}>{point}</li>

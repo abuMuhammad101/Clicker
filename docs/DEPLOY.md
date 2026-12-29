@@ -25,15 +25,24 @@ visitors, and the next visit takes about a minute to wake it.
    pooled connection string goes only into Render, never into chat or the
    repo. Deactivate `dev-verify` on the live site's branch.
 2. **Render:** New > Blueprint, pick this repository and branch. Render reads
-   `render.yaml`. Paste the Neon string as `DATABASE_URL`. The
-   blueprint sets `CLICKER_HIDE_DEMOS=true`, so neither demo journey (water
-   board, clearance) appears on the live link; their code stays in the repo.
-   `SECRET_KEY` is generated for you.
+   `render.yaml`. Paste the Neon string as `DATABASE_URL`.
+   `SECRET_KEY` is generated for you. A new company sees setup first and
+   chooses its packs there. A `CLICKER_HIDE_DEMOS` variable left over on an
+   existing service is no longer read and can be deleted.
 3. Deploy. The container runs migrations on start, then serves. The address
    Render shows is the shareable link; `ALLOWED_HOSTS` and CSRF trust pick it up
    from `RENDER_EXTERNAL_HOSTNAME` automatically.
 
 Every push to the chosen branch redeploys.
+
+Invitations and password emails need an email provider: set `EMAIL_HOST`,
+`EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and
+`DEFAULT_FROM_EMAIL` on the service. Links in them use the Render address
+unless `CLICKER_APP_URL` says otherwise.
+
+Before a release, branch the live database in Neon. Migrations run on start,
+and older code cannot create bills on the new tables, so going back means
+restoring that branch as well as the code.
 
 Before a deploy, as CLAUDE.md requires: `manage.py check --deploy` (with
 `CLICKER_ENV=production`), `pip-audit` and `npm audit`.

@@ -39,11 +39,25 @@ if CLICKER_ENV not in ('development', 'production'):
     raise ImproperlyConfigured(f'CLICKER_ENV must be development or production, not {CLICKER_ENV!r}.')
 IS_PRODUCTION = CLICKER_ENV == 'production'
 
-# Which demo journey this deployment runs. Journeys share one codebase and never one
+# Which way of working (journey) this deployment is fixed to, when a host should decide and
+# not the company; normally empty. Journeys share one codebase and never one
 # database: a journey's own apps are exposed only when it is the one running, and its
-# roles are the only roles that exist. Empty (tests, plain development): everything.
+# roles are the only roles that exist. Empty: whichever packs
+# the company chose in setup, and everything before it has chosen (tests, plain development).
 CLICKER_JOURNEY = env('CLICKER_JOURNEY', default='')
 CLICKER_JOURNEYS = {
+    # No industry apps: the shared core (contacts, products, invoices, payments) on its own.
+    'general': {
+        'apps': [],
+        'top_role': 'Owner',
+        'roles': ['Owner', 'Accounts', 'Clerk', 'Auditor'],
+    },
+    # A shop or distributor: the core, plus what is on the shelves at each branch.
+    'trading': {
+        'apps': ['stock'],
+        'top_role': 'Owner',
+        'roles': ['Owner', 'Salesperson', 'Accounts', 'Auditor'],
+    },
     'water': {
         'apps': ['water'],
         'top_role': 'Manager',
@@ -57,12 +71,6 @@ CLICKER_JOURNEYS = {
 }
 if CLICKER_JOURNEY and CLICKER_JOURNEY not in CLICKER_JOURNEYS:
     raise ImproperlyConfigured(f'CLICKER_JOURNEY must be one of {sorted(CLICKER_JOURNEYS)} (or empty), not {CLICKER_JOURNEY!r}.')
-# A deployment with no demo at all: every journey's apps stay installed (their
-# tables come with the migrations) but none is exposed in the UI or the API.
-# The public link runs this way. It can't be combined with a running journey.
-CLICKER_HIDE_DEMOS = env.bool('CLICKER_HIDE_DEMOS', default=False)
-if CLICKER_HIDE_DEMOS and CLICKER_JOURNEY:
-    raise ImproperlyConfigured('Set CLICKER_JOURNEY or CLICKER_HIDE_DEMOS, not both.')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=False)
@@ -118,18 +126,6 @@ SESSION_SAVE_EVERY_REQUEST = True
 # And an absolute limit, which activity doesn't extend: however busy the
 # session, it ends this long after sign-in (foundation.middleware).
 CLICKER_SESSION_MAX_AGE = env.int('CLICKER_SESSION_MAX_AGE', default=60 * 60 * 24)
-# Demo machines only: one number, in hours, for both limits above, so a presentation never
-# signs out mid-sentence (or overnight, if the laptop is signed in the evening before). Unset
-# everywhere else. Production refuses to start with it set; its limits stay 12 hours idle and
-# 24 hours absolute.
-CLICKER_DEMO_SESSION_HOURS = env.int('CLICKER_DEMO_SESSION_HOURS', default=0)
-if CLICKER_DEMO_SESSION_HOURS:
-    if IS_PRODUCTION:
-        from django.core.exceptions import ImproperlyConfigured
-
-        raise ImproperlyConfigured('CLICKER_DEMO_SESSION_HOURS is for demo machines only; unset it in production.')
-    SESSION_COOKIE_AGE = CLICKER_DEMO_SESSION_HOURS * 60 * 60
-    CLICKER_SESSION_MAX_AGE = CLICKER_DEMO_SESSION_HOURS * 60 * 60
 
 # Login throttling (django-axes). Failed sign-ins are counted per username
 # *and* IP together: the 6th failure for the same name from the same address
@@ -190,9 +186,11 @@ INSTALLED_APPS = [
     'billing',
     'water',
     'clearance',
+    'stock',
     'schema',
     'data',
     'userstate',
+    'command',
 ]
 
 # S-3's throwaway models (a bill and an adjustment, the shapes S-5 needs).
@@ -351,6 +349,13 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Clicker <no-reply@localhost>')
+# Where the app's screens live, for links in emails (invitations, new passwords).
+CLICKER_APP_URL = env('CLICKER_APP_URL', default='') or (
+    f'https://{env("RENDER_EXTERNAL_HOSTNAME")}' if env('RENDER_EXTERNAL_HOSTNAME', default='') else 'http://localhost:5173'
+)
+# A set-password link lasts three days.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 
 
 # Production

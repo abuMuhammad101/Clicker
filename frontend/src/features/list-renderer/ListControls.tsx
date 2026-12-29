@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react'
-import { Check, Columns3, Group, RefreshCw, Rows2, Rows3, Rows4, Search, X } from 'lucide-react'
+import { Check, Group, RefreshCw, SquareKanban, Table2, Rows2, Rows3, Rows4, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
@@ -67,13 +67,20 @@ export function SearchBox({
 }
 
 const DENSITIES: { value: Density; label: string; Icon: typeof Rows3 }[] = [
-  { value: 'compact', label: 'Compact rows', Icon: Rows4 },
-  { value: 'default', label: 'Default rows', Icon: Rows3 },
-  { value: 'comfortable', label: 'Comfortable rows', Icon: Rows2 },
+  { value: 'compact', label: 'Compact', Icon: Rows4 },
+  { value: 'default', label: 'Default', Icon: Rows3 },
+  { value: 'comfortable', label: 'Roomy', Icon: Rows2 },
 ]
 
-/** The table's own controls: row density, grouping, which columns show, reload. */
+const LAYOUTS = [
+  { value: null, label: 'Table', Icon: Table2 },
+  { value: 'board', label: 'Board', Icon: SquareKanban },
+] as const
+
+/** The table's own controls: table or board, row density, grouping, which columns show, reload. */
 export function ListControls({
+  layout,
+  onLayout,
   density,
   onDensity,
   columns,
@@ -87,6 +94,9 @@ export function ListControls({
   groupBy = null,
   onGroupBy,
 }: {
+  layout?: 'board' | null
+  /** Absent when there is nothing to make columns of: the switch is not drawn. */
+  onLayout?: (layout: 'board' | null) => void
   density: Density
   onDensity: (density: Density) => void
   columns: { id: string; label: string }[]
@@ -106,21 +116,22 @@ export function ListControls({
   return (
     <TooltipProvider>
       <div className="list-controls" role="toolbar" aria-label="Table options">
-        <div className="list-controls__group" role="group" aria-label="Row density">
-          {DENSITIES.map(({ value, label, Icon }) => (
-            <Tooltip key={value} label={label} side="bottom">
+        {onLayout && (
+          <div className="list-controls__group" role="group" aria-label="Layout">
+            {LAYOUTS.map(({ value, label, Icon }) => (
               <button
+                key={label}
                 type="button"
-                className={cn('list-controls__button', density === value && 'list-controls__button--on')}
-                aria-pressed={density === value}
-                aria-label={label}
-                onClick={() => onDensity(value)}
+                className={cn('list-controls__button list-controls__button--text', (layout ?? null) === value && 'list-controls__button--on')}
+                aria-pressed={(layout ?? null) === value}
+                onClick={() => onLayout(value)}
               >
                 <Icon aria-hidden />
+                {label}
               </button>
-            </Tooltip>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {groupable.length > 0 && onGroupBy && (
           <Popover>
@@ -161,14 +172,33 @@ export function ListControls({
         )}
 
         <Popover>
-          <Tooltip label="Columns" side="bottom">
-            <PopoverTrigger asChild>
-              <button type="button" className="list-controls__button" aria-label="Choose columns">
-                <Columns3 aria-hidden />
-              </button>
-            </PopoverTrigger>
-          </Tooltip>
+          <PopoverTrigger asChild>
+            <button type="button" className="list-controls__button list-controls__button--text">
+              <SlidersHorizontal aria-hidden />
+              <span className="list-controls__label">Display</span>
+            </button>
+          </PopoverTrigger>
           <PopoverContent align="end" className="list-columns">
+            {/* A board has no rows to space. */}
+            {layout !== 'board' && (
+              <>
+                <p className="list-columns__title">Row height</p>
+                <div className="list-columns__density" role="group" aria-label="Row height">
+                  {DENSITIES.map(({ value, label, Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={cn('list-controls__button list-controls__button--text', density === value && 'list-controls__button--on')}
+                      aria-pressed={density === value}
+                      onClick={() => onDensity(value)}
+                    >
+                      <Icon aria-hidden />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <p className="list-columns__title">Columns</p>
             <ul className="list-columns__list">
               {columns.map((column) => {
@@ -194,19 +224,12 @@ export function ListControls({
                 Reset to default
               </button>
             )}
+            <button type="button" className="list-columns__reset" onClick={onRefresh}>
+              <RefreshCw className={cn('size-3.5', refreshing && 'list-spin')} aria-hidden />
+              Reload
+            </button>
           </PopoverContent>
         </Popover>
-
-        <Tooltip label="Reload" side="bottom">
-          <button
-            type="button"
-            className={cn('list-controls__button', refreshing && 'list-controls__button--busy')}
-            aria-label="Reload"
-            onClick={onRefresh}
-          >
-            <RefreshCw aria-hidden />
-          </button>
-        </Tooltip>
       </div>
     </TooltipProvider>
   )

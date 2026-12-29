@@ -6,6 +6,7 @@
  *   /<app>/<model>           a model's list
  *   /<app>/<model>/<id>      a record
  *   /<app>/<model>/new       a record that doesn't exist yet
+ *   /print/<app>/<model>/<id>  a record's printable document, on its own
  */
 
 /** Same shape as a schema field's `target`, so a many_to_one can pass it straight through. */
@@ -46,6 +47,17 @@ export function parseRecordPath(pathname: string): RecordTarget | null {
   if (!match) return null
   const [, app_label, model, id] = match
   return { app_label, model, id: id === 'new' ? 'new' : Number(id) }
+}
+
+const PRINT_ROUTE = /^\/print(\/[a-z_]+\/[a-z_]+\/\d+)\/?$/
+
+export function printPath(model: ModelRef, id: number) {
+  return `/print${listPath(model)}/${id}`
+}
+
+export function parsePrintPath(pathname: string): (ModelRef & { id: number }) | null {
+  const target = parseRecordPath(PRINT_ROUTE.exec(pathname)?.[1] ?? '')
+  return target && typeof target.id === 'number' ? { ...target, id: target.id } : null
 }
 
 export function parseListPath(pathname: string): ModelRef | null {

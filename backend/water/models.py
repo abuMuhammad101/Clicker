@@ -1,5 +1,5 @@
 """
-Journey A: a water utility tracking billing and recovery for bulk consumers.
+The Recurring billing pack, first built for a water utility tracking billing and recovery for bulk consumers.
 
 Everything money-shaped (bills, payments, reductions) is the shared `billing`
 app. What lives here is what only a water utility has: tariffs, connections
@@ -7,11 +7,12 @@ app. What lives here is what only a water utility has: tariffs, connections
 and recovery cases for consumers who do not pay.
 """
 import datetime
+import re
 from decimal import Decimal
 
 from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import DecimalField, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Upper
@@ -20,7 +21,7 @@ from django.utils import timezone
 from billing import services
 from billing.expressions import MONEY, ZERO, customer_oldest_overdue_days, customer_outstanding
 from core.models import Contact, Staff
-from foundation import actions
+from foundation import actions, words
 from foundation.computed import over
 from foundation.models import ClickerModel
 from foundation.money import format_money, quantize
@@ -38,6 +39,17 @@ DISTRICTS = [
     ('malir', 'Malir'),
     ('keamari', 'Keamari'),
 ]
+
+
+def _plain():
+    """True where this company bills something other than utility connections (see foundation.packs)."""
+    return 'billing_basis' in words.hidden_fields(Connection)
+
+
+def valid_account_number(value):
+    """A utility numbers its connections CON-…; any other business numbers its accounts as it likes."""
+    if not _plain() and not re.match(r'^CON-[A-Z0-9-]+$', value):
+        raise ValidationError('Use the form CON-KHI-00417.', code='invalid')
 
 
 class Tariff(ClickerModel):
@@ -66,7 +78,7 @@ class Tariff(ClickerModel):
         verbose_name='sewerage %',
         help_text='Charged on top of the water charge, as a percentage of it.',
     )
-    effective_from = models.DateField()
+    effective_from = models.DateField(default=timezone.localdate)
 
     class Meta:
         ordering = ['category', 'name']
@@ -83,6 +95,15 @@ class Tariff(ClickerModel):
             RECOVERY_OFFICER: ['view_tariff'],
             'Cashier': ['view_tariff'],
         }
+        guide = {
+            'order': 25,
+            'title': 'Add what you charge',
+            'why': 'Each {one} once, with its price. Everyone on it is billed from here.',
+            'tip': 'One {one} for each price you charge. You can add more later.',
+            'ask': 'What does {company} charge?',
+            'quick': ['name', 'rate_per_kgal'],
+            'bill': {'part': 'line', 'price': 'rate_per_kgal'},
+        }
         views = [{'key': 'by_category', 'label': 'By category', 'group_by': 'category'}]
 
     def __str__(self):
@@ -96,7 +117,7 @@ class Connection(ClickerModel):
     number = models.CharField(
         max_length=32,
         unique=True,
-        validators=[RegexValidator(r'^CON-[A-Z0-9-]+$', 'Use the form CON-KHI-00417.')],
+        validators=[valid_account_number],
         help_text='Set once, when the connection is created.',
     )
     consumer = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name='connections')
@@ -141,6 +162,12 @@ class Connection(ClickerModel):
             {'label': 'How it is billed', 'fields': ['billing_basis', 'meter_number', 'assessed_monthly_kgal']},
             {'label': 'Status', 'fields': ['status', 'account_officer']},
         ]
+        guide = {
+            'order': 55,
+            'title': 'Open your first {one}',
+            'why': 'It ties a customer to what they pay every month.',
+            'tip': 'Choose the customer and what they are on. Billing does the rest each month.',
+        }
         visible_when = {'meter_number': {'field': 'billing_basis', 'equals': 'metered'}}
         default_grants = {
             BILLING_OFFICER: [
@@ -279,6 +306,8 @@ class BillingRun(ClickerModel):
     @property
     def label(self):
         base = self.period.strftime('%B %Y') if self.period else 'Billing run'
+        if _plain():
+            return base
         scope = dict(DISTRICTS).get(self.district, 'all districts')
         return f'{base}, {scope}'
 
@@ -297,25 +326,28 @@ class BillingRun(ClickerModel):
 
         connections = self.in_scope()
         if not connections:
-            raise actions.Refused('There are no active connections in scope.')
+            raise actions.Refused(f'There are no active {words.plural(Connection)} to bill.')
         already = ConnectionBill.objects.filter(period=self.period, connection__in=[c.pk for c in connections]).count()
         if already:
             raise actions.Refused(
-                f'{already} of these connections already have a bill for {self.period:%B %Y}. '
-                'A month is billed once per connection.'
+                f'{already} of these {words.plural(Connection)} already have a bill for {self.period:%B %Y}. '
+                f'A month is billed once per {words.singular(Connection)}.'
             )
         for connection in connections:
             tariff = connection.tariff
             water = quantize(connection.assessed_monthly_kgal * tariff.rate_per_kgal)
             if water <= 0:
-                raise actions.Refused(f'{connection.number} has no assessed consumption, so it can’t be billed.')
+                missing = 'quantity or price' if _plain() else 'assessed consumption'
+                raise actions.Refused(f'{connection.number} has no {missing}, so it can’t be billed.')
             bill = actions.create(ctx, Bill, customer=connection.consumer, issue_date=self.issue_date)
             basis = 'assessed' if connection.billing_basis == 'average' else 'metered'
             actions.create(
                 ctx,
                 BillLine,
                 bill=bill,
-                description=f'Water charge, {self.period:%B %Y}, {connection.assessed_monthly_kgal:f} thousand gallons ({basis})',
+                description=f'{tariff.name}, {self.period:%B %Y}'
+                if _plain()
+                else f'Water charge, {self.period:%B %Y}, {connection.assessed_monthly_kgal:f} thousand gallons ({basis})',
                 quantity=connection.assessed_monthly_kgal,
                 unit_price=tariff.rate_per_kgal,
             )
@@ -431,7 +463,7 @@ class RecoveryCase(ClickerModel):
                 fields=['consumer'],
                 condition=Q(state__in=OPEN_CASE_STATES),
                 name='one_open_case_per_consumer',
-                violation_error_message='This consumer already has an open recovery case.',
+                violation_error_message='This customer already has an open recovery case.',
             )
         ]
 
@@ -505,7 +537,7 @@ class RecoveryCase(ClickerModel):
                 'filters': ['owner:empty', 'state:in:open,notice_1,notice_2,legal,instalment,disconnection_ordered'],
                 'ordering': '-outstanding',
             },
-            {'key': 'by_stage', 'label': 'By stage', 'group_by': 'state'},
+            {'key': 'by_stage', 'label': 'By stage', 'group_by': 'state', 'layout': 'board'},
             {'key': 'biggest', 'label': 'Biggest balances', 'ordering': '-outstanding'},
             {'key': 'due_this_month', 'label': 'Next action this month', 'filters': ['next_action_date:preset:this_month']},
         ]

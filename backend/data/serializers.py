@@ -16,6 +16,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models as djm
 from rest_framework import serializers
 
+from foundation import words
 from foundation.models import ClickerModel
 
 from schema.engine import display_label, json_safe
@@ -44,7 +45,7 @@ class ModelRecordSerializer(serializers.ModelSerializer):
         # has one meaning for "no value" regardless of how Django stores it.
         data = dict(data)
         meta = self.Meta.model._meta
-        for name, value in data.items():
+        for name, value in list(data.items()):
             if value is not None:
                 continue
             try:
@@ -53,6 +54,9 @@ class ModelRecordSerializer(serializers.ModelSerializer):
                 continue
             if isinstance(field, (djm.CharField, djm.TextField)) and not field.null:
                 data[name] = ''
+            elif self.instance is None and field.blank and not field.null:
+                # Left empty on a new record, and the model answers for it (a line's price, from its product).
+                del data[name]
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -64,7 +68,7 @@ class ModelRecordSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             candidate = copy.copy(self.instance)
         else:
-            candidate = self.Meta.model()
+            candidate = self.Meta.model(**words.hidden_defaults(self.Meta.model))
         for name, value in attrs.items():
             setattr(candidate, name, value)
 

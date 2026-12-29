@@ -103,8 +103,9 @@ class BillingWorld:
 
         return Adjustment.objects.get(pk=adjustment_id)
 
-    def transition(self, client, url_base, obj, name):
-        return client.post(f'{url_base}{obj.pk}/transitions/{name}/', format='json')
+    def transition(self, client, url_base, obj, name, reason=None):
+        body = {'reason': reason} if reason else None
+        return client.post(f'{url_base}{obj.pk}/transitions/{name}/', body, format='json')
 
 
 def money(value):

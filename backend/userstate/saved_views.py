@@ -12,6 +12,7 @@ reader can't read is dropped, and `dropped` says how many parts were. The
 list endpoint enforces the same rules again on whatever is applied, so a view
 can never widen anyone's access.
 """
+from foundation import words
 import json
 
 from django.db import IntegrityError
@@ -92,9 +93,16 @@ class SavedViewListView(APIView):
         views = []
         for declared in query.declared_views(model):
             state, dropped = query.narrow_view(declared, fields)
+            unasked = len(state['filters']) < len(declared.get('filters') or [])
+            unsplit = declared.get('group_by') and not state.get('group_by')
+            if unasked or unsplit:
+                # A view whose question can't be asked here (demurrage, with no containers,
+                # or a field this person can't read) would show every row under its name,
+                # and "By district" with no district would not be split at all.
+                continue
             views.append({
                 'id': f'module:{declared["key"]}',
-                'label': declared['label'],
+                'label': words.reword(model, declared['label']),
                 'kind': 'module',
                 'owner': None,
                 'shared': True,

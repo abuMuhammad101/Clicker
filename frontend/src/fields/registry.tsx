@@ -112,6 +112,7 @@ const FORM_COMPONENTS: Partial<Record<FieldType, Renderer>> = {
       displayValue={a.displayValue}
       restricted={a.restricted}
       person={a.schema.person}
+      people={a.schema.people}
       target={a.schema.target!}
       domain={
         a.schema.domain

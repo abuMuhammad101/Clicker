@@ -10,6 +10,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { PersonMark } from '@/components/PersonMark'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { RecordRef } from '@/records'
@@ -30,6 +31,8 @@ interface ManyToOneFieldProps extends FieldProps<number> {
   restricted?: boolean
   /** The link is to a person (who requested it): shown by name, not as a link. */
   person?: boolean
+  /** The link is to a record that is a person: still a link, led by their initials. */
+  people?: boolean
 }
 
 export function ManyToOneField({
@@ -52,6 +55,7 @@ export function ManyToOneField({
   forceOpen,
   restricted,
   person,
+  people,
 }: ManyToOneFieldProps) {
   const [openState, setOpenState] = useState(false)
   const open = forceOpen ?? openState
@@ -87,9 +91,18 @@ export function ManyToOneField({
         isRestricted ? (
           <span className="restricted-value">Restricted</span>
         ) : shownLabel && value != null && person ? (
-          <span className="truncate">{shownLabel}</span>
+          <span className="person-name">
+            <PersonMark name={shownLabel} />
+            {shownLabel}
+          </span>
         ) : shownLabel && value != null ? (
-          <RecordRef model={target} id={value} surface="peek" className="truncate hover:underline">
+          <RecordRef
+            model={target}
+            id={value}
+            surface="peek"
+            className={cn('min-w-0 [overflow-wrap:anywhere] hover:underline', people && 'person-name')}
+          >
+            {people && <PersonMark name={shownLabel} />}
             {shownLabel}
           </RecordRef>
         ) : undefined

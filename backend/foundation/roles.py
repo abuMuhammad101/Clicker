@@ -32,10 +32,27 @@ TOP_ROLES = (MANAGER, OWNER)
 
 
 def journey():
-    """The running journey's settings, or None when every app is exposed (tests, development)."""
+    """
+    The running packs' settings (see foundation.packs) as one, or None when every
+    app is exposed. With more than one pack, apps and roles add up and the first
+    pack names the top role: the other pack's top role isn't created, so one
+    company has one name for the person who may do everything.
+    """
     from django.conf import settings
 
-    return settings.CLICKER_JOURNEYS.get(settings.CLICKER_JOURNEY)
+    from .packs import running_journeys
+
+    running = [settings.CLICKER_JOURNEYS[key] for key in running_journeys()]
+    if not running:
+        return None
+    top = running[0]['top_role']
+    others = {entry['top_role'] for entry in running} - {top}
+    roles = dict.fromkeys(role for entry in running for role in entry['roles'] if role not in others)
+    return {
+        'apps': list(dict.fromkeys(app for entry in running for app in entry['apps'])),
+        'top_role': top,
+        'roles': list(roles),
+    }
 
 
 def top_roles():

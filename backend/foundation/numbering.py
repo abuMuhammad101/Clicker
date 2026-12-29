@@ -46,7 +46,9 @@ def next_number(model):
     sequence = Sequence.objects.select_for_update().get(key=key)
     sequence.last += 1
     sequence.save(update_fields=['last'])
-    return f'{decl["prefix"]}-{year}-{sequence.last:0{decl.get("digits", 5)}d}'
+    from . import words
+
+    return f'{words.prefix(model, decl["prefix"])}-{year}-{sequence.last:0{decl.get("digits", 5)}d}'
 
 
 def assigned_values(model):

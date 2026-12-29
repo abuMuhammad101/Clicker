@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useWorkspace } from '@/features/setup/workspace'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CloudOff, History } from 'lucide-react'
 import { StatePanel } from '@/components/StatePanel'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import type { User } from '@/features/auth/authContext'
 import { Link } from '@/lib/Link'
 import { RecordRef } from '@/records'
 import type { RegistryApp } from './useRegistry'
+import { WaitingForYou } from './WaitingForYou'
 import './recents.css'
 
 /** Mirrors backend/userstate/views.py's RecentsView. */
@@ -34,11 +36,14 @@ type State =
 export function RecentsPage({
   user,
   apps,
+  guide,
   onLabelChange,
 }: {
   user: User
   /** From the registry, so the empty state can point at a real first step. */
   apps: RegistryApp[] | null
+  /** The owner's guide while the company is being built. */
+  guide?: ReactNode
   onLabelChange: (label: string | null) => void
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -62,7 +67,10 @@ export function RecentsPage({
     }
   }, [attempt])
 
-  const firstModel = apps?.[0]?.models[0]
+  // The pack's own first list (a clearing agency's Jobs), else the first one the registry lists.
+  const home = useWorkspace()?.home
+  const models = apps?.flatMap((app) => app.models) ?? []
+  const firstModel = models.find((model) => model.route === home) ?? models[0]
 
   const retry = useCallback(() => {
     setState({ status: 'loading' })
@@ -76,6 +84,8 @@ export function RecentsPage({
       </h1>
       {/* With nothing to pick up, the line under the greeting would promise what isn't there. */}
       {!(state.status === 'ready' && state.items.length === 0) && <p className="recents__sub">Pick up where you left off.</p>}
+      {guide && <div className="recents__guide">{guide}</div>}
+      <WaitingForYou />
 
       {state.status === 'loading' && (
         <div className="recents__table" aria-busy="true" aria-label="Loading recent records">
@@ -105,7 +115,7 @@ export function RecentsPage({
         </StatePanel>
       )}
 
-      {state.status === 'ready' && state.items.length === 0 && (
+      {state.status === 'ready' && state.items.length === 0 && !guide && (
         <StatePanel
           icon={History}
           title="Nothing here yet"

@@ -1,9 +1,13 @@
+from decimal import Decimal
+
+from django.apps import apps
 from django.contrib.postgres.indexes import GinIndex, OpClass
-from django.db import models
-from django.db.models import F
-from django.db.models.functions import Upper
+from django.db import models, transaction
+from django.db.models import F, OuterRef, Subquery, Sum, Value
+from django.db.models.functions import Coalesce, Upper
 
 from core.models import Contact
+from foundation.computed import over
 from foundation.models import ClickerModel
 
 
@@ -16,7 +20,15 @@ class Product(ClickerModel):
     ]
 
     name = models.CharField(max_length=255)
-    sku = models.CharField(max_length=64, unique=True, verbose_name='SKU')
+    sku = models.CharField(
+        max_length=64, unique=True, blank=True, verbose_name='SKU',
+        help_text='Your own code for it. Leave blank and Clicker gives it one.',
+    )
+    UNITS = [
+        ('piece', 'Piece'), ('kg', 'Kilogram'), ('g', 'Gram'), ('packet', 'Packet'), ('box', 'Box'),
+        ('carton', 'Carton'), ('dozen', 'Dozen'), ('litre', 'Litre'), ('metre', 'Metre'), ('hour', 'Hour'),
+    ]
+    unit = models.CharField('sold by', max_length=10, choices=UNITS, default='piece', db_default='piece')
     type = models.CharField(max_length=10, choices=TYPE_CHOICES, default=TYPE_GOODS)
     description = models.TextField(blank=True)
     sales_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -57,13 +69,13 @@ class Product(ClickerModel):
         archive_field = 'active'
 
         groups = [
-            {'label': 'Identity', 'fields': ['name', 'sku', 'type', 'description']},
+            {'label': 'Identity', 'fields': ['name', 'sku', 'type', 'unit', 'description']},
             {'label': 'Pricing', 'fields': ['sales_price', 'cost', 'margin']},
             {'label': 'Logistics', 'fields': ['barcode', 'weight']},
             {'label': 'Classification', 'fields': ['active', 'supplier']},
         ]
 
-        list_display = ['name', 'sku', 'type', 'sales_price', 'margin', 'supplier', 'active']
+        list_display = ['name', 'sku', 'unit', 'sales_price', 'on_hand', 'margin', 'supplier', 'active']
 
         # Money, in the organisation's currency (settings.CLICKER_CURRENCY).
         field_types = {'sales_price': 'currency', 'cost': 'currency'}
@@ -71,7 +83,35 @@ class Product(ClickerModel):
         # Calculated in the database, never stored: sortable, filterable and
         # summable like a column. Read-only for everyone; hidden from anyone
         # who can't read every field it's made from.
+        related_lists = [{'relation': 'stock_levels', 'label': 'Stock by branch', 'columns': ['branch', 'quantity']}]
+        default_grants = {role: ['view_product'] for role in ('Salesperson', 'Accounts')}
+        guide = {
+            'order': 20,
+            'title': 'Add what you sell',
+            'why': 'Each thing once, the way you sell it: by the kilo, the box or the piece.',
+            'tip': 'Have a spreadsheet? Import is in this list’s menu.',
+            'ask': 'What does {company} sell?',
+            'quick': ['name', 'unit', 'sales_price'],
+            'bill': {'part': 'line', 'price': 'sales_price', 'unit': 'unit'},
+        }
         computed = {
+            'on_hand': {
+                'label': 'In stock',
+                'type': 'decimal',
+                'decimal_places': 3,
+                'description': 'Across all branches',
+                'expression': over()(
+                    lambda context: Coalesce(
+                        Subquery(
+                            apps.get_model('stock.stocklevel').objects.filter(product=OuterRef('pk'))
+                            .order_by().values('product').annotate(total=Sum('quantity')).values('total')
+                        ),
+                        Value(Decimal('0')),
+                        output_field=models.DecimalField(max_digits=14, decimal_places=3),
+                    )
+                ),
+                'requires': ['stock.stocklevel'],
+            },
             'margin': {'label': 'Margin', 'type': 'currency', 'expression': F('sales_price') - F('cost')},
         }
         list_sort = [{'field': 'name', 'direction': 'asc'}]
@@ -92,6 +132,15 @@ class Product(ClickerModel):
         domains = {
             'supplier': {'is_vendor': True},
         }
+
+    def save(self, *args, **kwargs):
+        if not self.sku:
+            with transaction.atomic():
+                super().save(*args, **kwargs)
+                self.sku = f'ITEM-{self.pk:04d}'
+                super().save(update_fields=['sku'])
+            return
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

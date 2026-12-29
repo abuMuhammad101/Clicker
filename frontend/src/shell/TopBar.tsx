@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronUp, Eye, LogOut } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Eye, LogOut, Menu, SquareTerminal } from 'lucide-react'
 import { SaveBar } from '@/components/SaveBar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAuth, type User } from '@/features/auth/authContext'
 import type { FormState } from '@/features/form-renderer/FormRenderer'
+import { parseCommandPath } from '@/features/command/CommandPage'
+import { session, setPanelOpen, useSession } from '@/features/command/session'
 import { ViewAsDialog } from '@/features/view-as/ViewAsDialog'
 import { Link } from '@/lib/Link'
+import { useLocation } from '@/lib/router'
 import { viewingAs } from '@/lib/viewAs'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +32,8 @@ interface TopBarProps {
   user: User
   /** The page's form, while it has unsaved changes: the bar becomes a save bar. */
   unsaved?: FormState | null
+  /** On a phone, where the sidebar is a drawer: opens it. */
+  onMenu?: () => void
 }
 
 /**
@@ -36,7 +41,7 @@ interface TopBarProps {
  * space is reserved, not filled. While the page's form is dirty, the whole bar
  * transforms into the save bar and returns to this when the form is clean.
  */
-export function TopBar({ crumbs, stepper, user, unsaved }: TopBarProps) {
+export function TopBar({ crumbs, stepper, user, unsaved, onMenu }: TopBarProps) {
   if (unsaved) {
     return (
       <header className={cn('top-bar', 'header--unsaved')}>
@@ -48,6 +53,11 @@ export function TopBar({ crumbs, stepper, user, unsaved }: TopBarProps) {
   return (
     <header className="top-bar">
       <div className="top-bar__lead">
+      {onMenu && (
+        <button type="button" className="top-bar__menu" aria-label="Open menu" onClick={onMenu}>
+          <Menu aria-hidden />
+        </button>
+      )}
       {stepper && (
         <div className="record-stepper" role="group" aria-label={`Record ${stepper.position} of ${stepper.total}`} title={`${stepper.position} of ${stepper.total}`}>
           <button
@@ -98,8 +108,31 @@ export function TopBar({ crumbs, stepper, user, unsaved }: TopBarProps) {
         </ol>
       </nav>
       </div>
-      <UserMenu user={user} />
+      <div className="top-bar__tail">
+        <CommandButton />
+        <UserMenu user={user} />
+      </div>
     </header>
+  )
+}
+
+/** Command beside the page that is open. On Command's own page, or while viewing as a role, there is nothing to open. */
+function CommandButton() {
+  const { panelOpen } = useSession()
+  const { pathname } = useLocation()
+  if (viewingAs() || parseCommandPath(pathname) !== undefined) return null
+  return (
+    <button
+      type="button"
+      className="top-bar__command"
+      aria-label="Command"
+      aria-pressed={panelOpen}
+      title={`Command (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘J' : 'Ctrl J'})`}
+      onClick={() => setPanelOpen(!session().panelOpen)}
+    >
+      <SquareTerminal aria-hidden />
+      <span>Command</span>
+    </button>
   )
 }
 

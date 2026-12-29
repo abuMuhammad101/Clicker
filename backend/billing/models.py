@@ -1,7 +1,7 @@
 """
 The shared receivables core: customer bills, payments allocated oldest-first,
 and reductions (corrections, credits, write-offs) that a second person
-approves. Journey A (water) and Journey B (clearing) both sit on it.
+approves. Every pack sits on it.
 
 Money rules, each enforced here and proved by a test:
 
@@ -21,6 +21,8 @@ Money rules, each enforced here and proved by a test:
   threshold a second Manager must.
 """
 import datetime
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import Decimal
 
 from django.conf import settings
@@ -46,11 +48,12 @@ from django.db.models.functions import Coalesce, ExtractDay, Round
 from django.utils import timezone
 
 from core.models import Contact
-from foundation import actions
+from foundation import actions, computed
 from foundation.computed import over
 from foundation.models import ClickerModel
 from foundation.money import format_money, money_token, quantize
 from foundation.rules import USER
+from stock import services as stock
 
 from . import services
 from .expressions import BALANCE, MONEY, ZERO, customer_advance, customer_outstanding
@@ -66,6 +69,46 @@ OWN_CUSTOMERS = {'customer__recovery_cases__owner__user_id': USER}
 
 def _open_balance(context):
     return Q(state='posted', amount_total__gt=F('amount_paid') + F('amount_adjusted'))
+
+
+_backfilling = ContextVar('clicker_backfilling', default=False)
+
+
+@contextmanager
+def backfilling():
+    """For a seed that writes a story's history: old dates in it need no exception."""
+    token = _backfilling.set(True)
+    try:
+        yield
+    finally:
+        _backfilling.reset(token)
+
+
+def closed_through():
+    """The last day of the latest closed month; nothing dated on or before it can be posted or cancelled."""
+    latest = ClosedMonth.objects.filter(active=True).order_by('-month').first()
+    if latest is None:
+        return None
+    return (latest.month + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
+
+
+def closed_refusal(date):
+    end = closed_through()
+    if end and date <= end:
+        return f'It is dated {date:%d %b %Y} and the books are closed up to {end:%d %b %Y}.'
+    return None
+
+
+def date_refusal(date):
+    if date > timezone.localdate() and date > computed.today():
+        return f'It is dated {date:%d %b %Y}, which hasn’t come yet.'
+    return closed_refusal(date)
+
+
+def date_problems(date):
+    if not _backfilling.get() and date < computed.today() - datetime.timedelta(days=365):
+        return [{'text': f'It is dated {date:%d %b %Y}, more than a year ago.'}]
+    return []
 
 
 @over('state', 'amount_total', 'amount_paid', 'amount_adjusted', 'due_date')
@@ -114,6 +157,10 @@ class Bill(ClickerModel):
 
     number = models.CharField(max_length=32, blank=True, editable=False)
     customer = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name='bills')
+    branch = models.ForeignKey(
+        'core.Branch', on_delete=models.PROTECT, related_name='bills', null=True, blank=True,
+        help_text='Where it was sold from. Leave blank if you have one branch.',
+    )
     issue_date = models.DateField(default=timezone.localdate)
     due_date = models.DateField(
         null=True, blank=True, help_text='Leave blank to use the customer’s payment terms.'
@@ -123,6 +170,12 @@ class Bill(ClickerModel):
     amount_adjusted = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
     notes = models.TextField(blank=True, help_text='Anything the customer or an approver should know about this bill.')
     state = models.CharField(max_length=16, choices=STATE_CHOICES, default='draft', editable=False)
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
+        related_name='+', verbose_name='poster',
+    )
+    # Who it was addressed to on the day it was posted: the printed invoice doesn't change afterwards.
+    billed_to = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta:
         ordering = ['-issue_date', '-id']
@@ -137,6 +190,8 @@ class Bill(ClickerModel):
     class Schema:
         icon = 'receipt'
         display_field = 'label'
+        # What people call a bill when they ask Command for one.
+        also_called = ['invoice', 'invoices']
         archive_field = None
         field_types = {'amount_total': 'currency', 'amount_paid': 'currency', 'amount_adjusted': 'currency'}
         domains = {'customer': {'is_customer': True}}
@@ -144,18 +199,40 @@ class Bill(ClickerModel):
         numbering = {'field': 'number', 'prefix': 'BILL', 'digits': 5}
         on_save = 'on_save'
         search_fields = ['number']
+        # `notes` stays off it: gate-out writes what wasn't approved there, for the company's own eyes.
+        document = {
+            'title': 'Invoice',
+            'to': 'customer',
+            'from_record': 'branch',
+            'from_fields': ['address', 'city', 'phone'],
+            'to_frozen': 'billed_to',
+            'to_fields': ['street', 'street2', 'city', 'tax_id'],
+            'facts': ['number', 'issue_date', 'due_date'],
+            'lines': 'lines',
+            'line_columns': ['description', 'quantity', 'unit_price', 'amount'],
+            'totals': [
+                {'field': 'amount_total', 'label': 'Total'},
+                {'field': 'amount_paid', 'label': 'Paid', 'hide_zero': True},
+                {'field': 'amount_adjusted', 'label': 'Reductions', 'hide_zero': True},
+                {'field': 'balance', 'label': 'Balance due'},
+            ],
+            'final': ['posted'],
+            # It has no seller tax number, tariff heading or tax line yet, which a tax invoice must
+            # (Sindh Sales Tax on Services Rules 2011, rule 29): it says so rather than pass for one.
+            'note': 'This is not a sales tax invoice.',
+        }
         list_display = ['customer', 'number', 'issue_date', 'due_date', 'amount_total', 'balance', 'payment_status', 'state']
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]
 
         groups = [
-            {'label': 'Bill', 'fields': ['number', 'customer', 'issue_date', 'due_date', 'notes']},
+            {'label': 'Bill', 'fields': ['number', 'customer', 'branch', 'issue_date', 'due_date', 'notes']},
             {
                 'label': 'Amounts',
                 'fields': ['amount_total', 'amount_paid', 'amount_adjusted', 'balance', 'payment_status', 'days_overdue'],
             },
         ]
         related_lists = [
-            {'relation': 'lines', 'label': 'Lines', 'columns': ['description', 'quantity', 'unit_price', 'amount', 'pass_through']},
+            {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']},
             {'relation': 'allocations', 'label': 'Payments applied', 'columns': ['payment', 'amount', 'reversed']},
             {'relation': 'adjustments', 'label': 'Adjustments', 'columns': ['number', 'kind', 'amount', 'state']},
         ]
@@ -208,6 +285,13 @@ class Bill(ClickerModel):
             {'label': 'Collected this month', 'icon': 'circle-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'paid_this_month'},
             {'label': 'Bills', 'icon': 'receipt', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:posted']},
         ]
+        # What a bill is opened to find out: how much, how much has come in, what is left and how late it is.
+        record_summaries = [
+            {'label': 'Total', 'aggregate': 'sum', 'field': 'amount_total'},
+            {'label': 'Paid', 'aggregate': 'sum', 'field': 'amount_paid'},
+            {'label': 'Balance', 'aggregate': 'sum', 'field': 'balance'},
+            {'label': 'Days overdue', 'aggregate': 'sum', 'field': 'days_overdue'},
+        ]
         views = [
             {
                 'key': 'aging',
@@ -233,6 +317,13 @@ class Bill(ClickerModel):
             },
             {'key': 'drafts', 'label': 'Drafts', 'filters': ['state:in:draft'], 'ordering': '-issue_date'},
         ]
+        guide = {
+            'order': 60,
+            'title': 'Send your first bill',
+            'why': 'With your name at the top. Clicker watches who has paid.',
+            'tip': 'Choose the customer and save, add what they’re paying for, then Post. Print it from the same screen.',
+            'filter': {'state': 'posted'},
+        }
         workflow = {
             'field': 'state',
             'path': ['draft', 'posted'],
@@ -245,6 +336,8 @@ class Bill(ClickerModel):
                     'to': 'posted',
                     'run': 'freeze',
                     'check': 'check_post',
+                    'needs': 'needs_to_post',
+                    'records_actor': 'posted_by',
                     'hint': 'Once posted, it can’t be edited, only reduced by an approved adjustment.',
                 },
                 'cancel': {
@@ -252,7 +345,14 @@ class Bill(ClickerModel):
                     'from': ['draft', 'posted'],
                     'to': 'cancelled',
                     'check': 'check_cancel',
+                    'run': 'return_stock',
                     'confirm': 'It keeps its number and can’t be posted afterwards.',
+                    'not_by': 'posted_by',
+                    # The business owner may cancel their own, with the reason `reason` asks for.
+                    'owner_may': True,
+                    'reason': ['posted'],
+                    'optional': True,
+                    'barred': 'You posted this bill, so cancelling it takes someone else.',
                 },
             },
         }
@@ -260,6 +360,7 @@ class Bill(ClickerModel):
         default_grants = {
             BILLING_OFFICER: ['view_bill', 'add_bill', 'change_bill', 'post_bill'],
             'Cashier': ['view_bill'],
+            'Salesperson': ['view_bill', 'add_bill', 'change_bill', 'post_bill'],
             RECOVERY_OFFICER: ['view_bill'],
             # A clearing agency: Accounts prepares and posts invoices; the Coordinator reads them.
             'Accounts': ['view_bill', 'add_bill', 'change_bill', 'post_bill', 'cancel_bill'],
@@ -301,8 +402,23 @@ class Bill(ClickerModel):
 
     def check_post(self, user):
         if not self.lines.exists():
-            return 'Add at least one line before posting.'
-        return None
+            return 'Add at least one item before posting.'
+        return date_refusal(self.issue_date)
+
+    def needs_to_post(self, user):
+        problems = date_problems(self.issue_date)
+        for line in self.lines.filter(pass_through=True):
+            if line.approved_amount is None:
+                problems.append({
+                    'text': f'“{line.description}” is billed as paid for the customer, but no approved cost backs it.',
+                    'record': line,
+                })
+            elif line.amount_value != line.approved_amount:
+                problems.append({
+                    'text': f'“{line.description}” is {format_money(line.amount_value)}, but {format_money(line.approved_amount)} was approved.',
+                    'record': line,
+                })
+        return problems
 
     def freeze(self, ctx):
         """Posting: the total is final, and any advance the customer holds is applied."""
@@ -310,9 +426,29 @@ class Bill(ClickerModel):
         self.refresh_from_db()
         if self.amount_total <= 0:
             raise actions.Refused('This bill needs a total above zero before it can be posted.')
+        if self.branch_id is None:
+            self.branch = stock.only_branch()
+            self.save(update_fields=['branch'])
+        stock.sell(ctx, self)
+        self.billed_to = self.addressee()
+        self.save(update_fields=['billed_to'])
         services.apply_advances(ctx, self)
 
+    def addressee(self):
+        """The customer as the printed document words them, to keep with a posted bill."""
+        declared = self.Schema.document
+        party = self.customer
+        return {
+            'name': party.__str__(),
+            'fields': {name: str(getattr(party, name) or '') for name in declared['to_fields']},
+        }
+
+    def return_stock(self, ctx):
+        stock.unsell(ctx, self)
+
     def check_cancel(self, user):
+        if self.state == 'posted' and closed_refusal(self.issue_date):
+            return closed_refusal(self.issue_date)
         if self.amount_paid or self.amount_adjusted:
             return 'Payments or reductions have been applied to this bill, so it can’t be cancelled.'
         return None
@@ -320,25 +456,36 @@ class Bill(ClickerModel):
 
 class BillLine(ClickerModel):
     bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='lines')
-    description = models.CharField(max_length=255)
+    product = models.ForeignKey(
+        'catalog.Product', on_delete=models.PROTECT, related_name='bill_lines', null=True, blank=True,
+        help_text='Pick one and its name and price fill in when you save.',
+    )
+    description = models.CharField(max_length=255, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=3, default=1, validators=[MinValueValidator(Decimal('0'))])
-    unit_price = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal('0'))])
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2, blank=True, validators=[MinValueValidator(Decimal('0'))])
     pass_through = models.BooleanField(
         default=False,
         help_text='Money paid to someone else on the customer’s behalf and billed back at cost: the agency’s own charge is not this.',
     )
+    # What was approved for this cost, when an approved cost put the line here.
+    approved_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ['id']
-        verbose_name = 'bill line'
+        verbose_name = 'item'
 
     class Schema:
         icon = 'list'
         nav = False
         display_field = 'description'
+        groups = [
+            {'label': 'Item', 'fields': ['bill', 'product', 'description', 'quantity', 'unit_price', 'amount']},
+            # Only work done on someone's behalf passes costs on.
+            {'label': 'Costs passed on', 'fields': ['pass_through'], 'requires': ['clearance.job']},
+        ]
         field_types = {'unit_price': 'currency'}
         on_save = 'on_save'
-        list_display = ['description', 'quantity', 'unit_price', 'amount', 'pass_through']
+        list_display = ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']
         list_sort = [{'field': 'id', 'direction': 'asc'}]
         computed = {
             'amount': {
@@ -354,16 +501,40 @@ class BillLine(ClickerModel):
         default_grants = {
             BILLING_OFFICER: ['view_billline', 'add_billline', 'change_billline'],
             'Cashier': ['view_billline'],
+            'Salesperson': ['view_billline', 'add_billline', 'change_billline'],
             RECOVERY_OFFICER: ['view_billline'],
             'Accounts': ['view_billline', 'add_billline', 'change_billline'],
             'Coordinator': ['view_billline'],
         }
 
     def clean(self):
+        was = BillLine.objects.filter(pk=self.pk).values_list('bill_id', flat=True).first() if self.pk else None
+        if was is not None and was != self.bill_id:
+            # Checking only the new bill would let a line walk off a posted one.
+            raise ValidationError({'bill': 'A line can’t be moved to another bill.'})
         if self.bill_id and self.bill.state != 'draft':
             raise ValidationError(
                 {'bill': f'This bill is {self.bill.get_state_display()}, so its lines can’t be changed.'}
             )
+        self._from_product()
+        errors = {}
+        if not self.description:
+            errors['description'] = 'Say what this is, or pick a product.'
+        if self.unit_price is None:
+            errors['unit_price'] = 'Give a price, or pick a product that has one.'
+        if errors:
+            raise ValidationError(errors)
+
+    def _from_product(self):
+        """What the line leaves blank, its product answers."""
+        if self.product_id:
+            self.description = self.description or self.product.name
+            if self.unit_price is None:
+                self.unit_price = self.product.sales_price
+
+    def save(self, *args, **kwargs):
+        self._from_product()
+        super().save(*args, **kwargs)
 
     @property
     def amount_value(self):
@@ -372,6 +543,8 @@ class BillLine(ClickerModel):
     def on_save(self, ctx, created):
         """The bill's total follows its lines, under the bill's row lock."""
         bill = Bill.objects.select_for_update().get(pk=self.bill_id)
+        if bill.state != 'draft':
+            raise actions.Refused(f'This bill is {bill.get_state_display()}, so its lines can’t be changed.')
         bill.recalculate(ctx)
 
     def __str__(self):
@@ -398,6 +571,10 @@ class Payment(ClickerModel):
         help_text='The bank’s own reference. The same reference can’t be posted twice for one method.',
     )
     state = models.CharField(max_length=16, choices=STATE_CHOICES, default='draft', editable=False)
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
+        related_name='+', verbose_name='poster',
+    )
 
     class Meta:
         ordering = ['-payment_date', '-id']
@@ -506,6 +683,9 @@ class Payment(ClickerModel):
                     'from': ['draft'],
                     'to': 'posted',
                     'run': 'allocate',
+                    'check': 'check_post',
+                    'needs': 'needs_to_post',
+                    'records_actor': 'posted_by',
                     'hint': 'It is applied to the customer’s oldest bills first. Anything left stays with them as an advance.',
                 },
                 'cancel': {
@@ -513,6 +693,11 @@ class Payment(ClickerModel):
                     'from': ['draft', 'posted'],
                     'to': 'cancelled',
                     'run': 'reverse',
+                    'check': 'check_cancel',
+                    'not_by': 'posted_by',
+                    'reason': ['posted'],
+                    'optional': True,
+                    'barred': 'You posted this payment, so cancelling it takes someone else.',
                     'confirm': 'Everything it was applied to is owed again, and the reference can be used once more.',
                 },
             },
@@ -520,9 +705,11 @@ class Payment(ClickerModel):
         record_rules = [{'role': RECOVERY_OFFICER, 'filter': OWN_CUSTOMERS}]
         default_grants = {
             CASHIER: ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
+            'Salesperson': ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
             BILLING_OFFICER: ['view_payment'],
             RECOVERY_OFFICER: ['view_payment'],
-            'Accounts': ['view_payment', 'add_payment', 'change_payment', 'post_payment'],
+            # Whoever posted a payment can't cancel it, so someone besides the Owner has to be able to.
+            'Accounts': ['view_payment', 'add_payment', 'change_payment', 'post_payment', 'cancel_payment'],
         }
 
     def clean(self):
@@ -545,6 +732,15 @@ class Payment(ClickerModel):
 
     def __str__(self):
         return self.label
+
+    def check_post(self, user):
+        return date_refusal(self.payment_date)
+
+    def needs_to_post(self, user):
+        return date_problems(self.payment_date)
+
+    def check_cancel(self, user):
+        return closed_refusal(self.payment_date) if self.state == 'posted' else None
 
     def allocate(self, ctx):
         services.allocate_payment(ctx, self)
@@ -579,6 +775,7 @@ class PaymentAllocation(ClickerModel):
             CASHIER: ['view_paymentallocation'],
             BILLING_OFFICER: ['view_paymentallocation'],
             RECOVERY_OFFICER: ['view_paymentallocation'],
+            'Salesperson': ['view_paymentallocation'],
             'Accounts': ['view_paymentallocation'],
         }
 
@@ -847,3 +1044,45 @@ class Adjustment(ClickerModel):
 
 def _bill_balance():
     return F('bill__amount_total') - F('bill__amount_paid') - F('bill__amount_adjusted')
+
+
+class ClosedMonth(ClickerModel):
+    """
+    The books, closed up to the end of a month: nothing dated in it or before it
+    is posted or cancelled. A later correction is a reduction dated today.
+    Reopening is archiving the entry, and is on its activity trail.
+    """
+
+    month = models.DateField(unique=True, help_text='The first day of the last month you have finished.')
+    note = models.CharField(max_length=255, blank=True)
+    active = models.BooleanField(default=True, verbose_name='closed')
+
+    class Meta:
+        ordering = ['-month']
+        verbose_name = 'closed month'
+
+    class Schema:
+        icon = 'lock'
+        display_field = 'label'
+        archive_field = 'active'
+        archive_verbs = {
+            'archive': 'Reopen', 'restore': 'Close again', 'archived': 'Reopened', 'restored': 'Closed again',
+            'consequence': 'Documents dated in it can be posted and cancelled again.',
+            'notice': 'This month has been reopened.',
+        }
+        list_display = ['month', 'note', 'active']
+        list_sort = [{'field': 'month', 'direction': 'desc'}]
+        default_grants = {BILLING_OFFICER: ['view_closedmonth'], 'Accounts': ['view_closedmonth']}
+
+    def clean(self):
+        if self.month and self.month.day != 1:
+            raise ValidationError({'month': 'Use the first day of the month.'})
+        if self.month and self.month >= computed.today().replace(day=1):
+            raise ValidationError({'month': 'Only a month that has ended can be closed.'})
+
+    @property
+    def label(self):
+        return self.month.strftime('%B %Y')
+
+    def __str__(self):
+        return self.label

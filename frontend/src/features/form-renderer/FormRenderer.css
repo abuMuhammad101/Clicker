@@ -98,7 +98,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-6);
+  gap: var(--space-5);
   padding: var(--space-6) var(--form-pad-x, var(--space-8)) var(--space-5);
   /* The one rule between a record's header and what it holds. */
   border-bottom: 1px solid var(--border-subtle);
@@ -112,7 +112,8 @@
 .form-header__lead {
   display: flex;
   flex: none;
-  margin-right: var(--space-5);
+  /* Beside the name, not floating between it and the line under it. */
+  align-self: flex-start;
 }
 
 /* A record name can be any length; it truncates here rather than pushing
@@ -157,8 +158,19 @@
   color: var(--text-muted);
 }
 
-.form-header__model::first-letter {
-  text-transform: uppercase;
+/* How the record is cited, quiet beside how it is known. */
+.form-header__number {
+  margin-right: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: var(--weight-normal);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.form-header__separator {
+  font-size: 0;
 }
 
 /* Record identifiers are the one place Plex Mono belongs. */
@@ -414,7 +426,7 @@
 
 /* A new record or one being edited: the workflow card under the header, in the form's own margins. */
 .form-workflow {
-  margin: var(--space-3) var(--form-pad-x, var(--space-8)) 0;
+  margin: var(--space-6) var(--form-pad-x, var(--space-8)) 0;
 }
 
 .record-view__details + .record-view__main {
@@ -458,4 +470,31 @@
 /* Editing on a wide sheet keeps a form's width: a field 1200px wide is harder to fill, not easier. */
 .form-sheet:not(.form-sheet--view) > .form-body {
   max-width: var(--form-sheet-width);
+}
+
+/* A phone-width sheet: the name takes the line and its buttons the next, instead of sharing one and cutting it. */
+@container (max-width: 480px) {
+  .form-header {
+    flex-wrap: wrap;
+  }
+
+  .form-header__text {
+    flex-basis: 60%;
+  }
+
+  .form-header__title {
+    flex-shrink: 1;
+    font-size: var(--text-lg);
+    white-space: normal;
+  }
+
+  .form-header__number {
+    display: block;
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  .form-header__actions {
+    flex: 1 0 100%;
+  }
 }

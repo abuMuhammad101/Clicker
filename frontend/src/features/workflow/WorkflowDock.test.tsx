@@ -70,7 +70,7 @@ describe('WorkflowDock', () => {
     const html = render('draft', undefined)
     expect(buttons(html)).toEqual([])
     expect(html).toContain('Step 1 of 3')
-    expect(html).toContain('Saved as a draft first.')
+    expect(html).toContain('Starts as Draft.')
     expect(html).toContain('Then: Request approval. This goes to a Manager.')
   })
 

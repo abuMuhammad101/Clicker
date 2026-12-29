@@ -1,5 +1,5 @@
 import { Eye } from 'lucide-react'
-import { stopViewingAs, viewingAs } from '@/lib/viewAs'
+import { stopViewingAs, viewingAs, viewingAsLabel } from '@/lib/viewAs'
 import './ViewAs.css'
 
 /**
@@ -18,7 +18,7 @@ export function ViewAsBanner() {
     <div className="view-as-banner" role="status">
       <Eye className="view-as-banner__icon" aria-hidden />
       <p className="view-as-banner__text">
-        Viewing as <strong className="view-as-banner__role">{role}</strong>
+        Viewing as <strong className="view-as-banner__role">{viewingAsLabel() ?? role}</strong>
         <span className="view-as-banner__rule" aria-hidden />
         <span className="view-as-banner__note">Read only. Nothing you open can be changed.</span>
       </p>

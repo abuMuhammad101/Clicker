@@ -1,5 +1,5 @@
 """
-S-5, Journey A: billing runs, connections, recovery cases, the first record
+Billing runs, connections, recovery cases, the first record
 rule, automation, and archived-means-read-only. Through the API, as the roles
 that use it. Today is 3 Nov 2026 (Karachi).
 """

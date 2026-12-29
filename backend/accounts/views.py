@@ -88,7 +88,9 @@ class LoginView(APIView):
         # It gets the plain Django request: django-axes counts failures on it
         # and marks it when this username-and-address pair is locked out.
         django_request = request._request
-        credentials = {'username': username.strip()}
+        username = username.strip()
+        # Invited people sign in with their email, stored in lower case.
+        credentials = {'username': username.lower() if '@' in username else username}
         # Already locked before this attempt: refuse without checking the
         # password at all, so a correct guess during the lock is worthless.
         if AxesProxyHandler.is_locked(django_request, credentials=credentials):

@@ -126,7 +126,7 @@ export function NextStep({
     const next = workflow.transitions.find((t) => t.from.includes(state))
     return (
       <Sentence
-        lead={`Saved as ${article(first.label)} ${first.label.toLowerCase()} first.`}
+        lead={`Starts as ${first.label}.`}
         detail={next ? [`Then: ${next.label}.`, next.hint].filter(Boolean).join(' ') : null}
       />
     )
@@ -137,6 +137,17 @@ export function NextStep({
         <Sentence
           lead={`Save your changes before you ${either(available)}.`}
           detail={primary?.hint}
+        />
+      )
+    }
+    // The way forward is shut and only a way out is open: what is missing is the news, not the way out.
+    if (!primary && status.held_back?.length) return <Sentence lead={status.held_back.join(' ')} />
+    const missing = (primary && status.gates?.[primary.name]?.problems) || []
+    if (primary && missing.length > 0) {
+      return (
+        <Sentence
+          lead={`Check this before you ${either([primary])}.`}
+          detail={missing.map((problem) => problem.text).join(' ')}
         />
       )
     }
@@ -266,8 +277,4 @@ function either(transitions: WorkflowTransition[]) {
     return `${verbs.length < 2 ? verbs[0] : `${verbs.slice(0, -1).join(', ')} or ${verbs[verbs.length - 1]}`} this ${[...tails][0]}`
   }
   return `${phrases.slice(0, -1).join(', ')} or ${phrases[phrases.length - 1]}`
-}
-
-function article(word: string) {
-  return /^[aeiou]/i.test(word) ? 'an' : 'a'
 }

@@ -10,6 +10,8 @@ Full documentation lives in Notion. This file is the working context for Claude 
 
 Clicker is **not** a suite of business apps. It is a framework that generates business apps from model definitions.
 
+**Clicker serves any business.** It is one SaaS that a company shapes with whichever industry packs fit (`backend/foundation/packs.py`), on a shared core of contacts, products, invoices and payments. A business that fits no pack runs the core alone. Never describe or build it around one or two industries; older log entries about two demo journeys are history, not the product's scope.
+
 A module author defines data models. The platform derives the API, the list views, the form views, the search filters, and the permissions from those definitions. Adding a module means declaring models and refining generated views — never building screens.
 
 ## The loop
@@ -91,13 +93,17 @@ Hassan is a product designer, new to backend work. He is the design authority an
 
 ## Current state
 
-**Phase 1 is complete; Phase 2's 2a, 2b, the surfaces contract and 2c (permissions) are done. The demo sprint is finished and frozen: see `docs/DEMO_SPRINT.md` (sessions, gates, cut order). S-1 (security foundation), S-2 (date, datetime, integer and currency types, computed fields, related lists), S-3 (workflows, numbering, approvals, archive and empty states), S-4 (filters, saved views, group-by with sums, summary strip), S-5 (invoicing core `billing`, Journey A `water`, activity trail, five roles), S-6 (Journey B `clearance` on its own database, the self-drafting invoice, team page and View as role, lakh grouping, statement header, bulk actions) and S-7 (the freeze: the Team limited to Owner, Manager and Coordinator, `archive_verbs`, summaries that can ignore the view's filters, wording and dark-mode fixes, 1280 and 1366 layouts, `scripts/rehearse.sh` driving both journeys through the browser from a fresh seed, `docs/DEMO_RESET.md`) are done. The code is frozen: only fixes to failures found in rehearsal merge. Next is Hassan's rehearsal on the demo laptop.** `docs/BUILD_LOG.md` is the history and its newest entry ends with the next single action; read that before starting work.
+**The product is a company setting itself up.** There is no demo data, no rehearsal script and no frozen demo: whoever presents Clicker starts from an empty company and builds it live, as its owner. Setup asks who they are, which packs fit and what they call things, then takes their real branches, products, shelves, team and customers one question at a time. Nothing is ever pre-filled with invented records. After that the home page carries a short guide to the first bill. `docs/BUILD_LOG.md` is the history and its newest entry ends with the next single action; read that before starting work.
 
 ### What exists
 - **Backend:** Django + DRF on Neon. `core` (Contact, Country), `catalog` (Product), `accounts` (session auth), `userstate` (per-user preferences, record views). The schema endpoint, generic record API (runs `Model.clean()`), search endpoint and registry endpoint are all derived from models that opt in with a `Schema` class.
 - **Lists:** one query grammar (`data/query.py`: `?filter=field:op:value`, `group_by`, summaries), `Schema.views`, `Schema.summaries`, computed `buckets`, personal and shared saved views (`/api/views/`). The page keeps a list's state in its URL.
 - **Frontend:** the registry field components (incl. date, datetime, integer, currency; decimals travel as strings, never floats), form and list renderers (related lists, `?field=value` filters, computed fields marked Σ), and an app shell (sidebar and breadcrumbs generated from the registry, Recents as home, contextual save bar, peek drawer). Product's screens appeared with zero frontend changes, which passed Phase 1's exit test.
 - **Auth and access:** every API endpoint requires a Django session (401 otherwise); sign-in is throttled (django-axes). Roles Manager and Clerk are Groups seeded after every migrate. Every model is a `foundation.ClickerModel` with server-owned audit fields, and every write is in the append-only `AuditEntry` log.
+
+- **Packs:** General, Jobs and projects (`clearance`), Recurring billing (`water`), Shop, stock and sales (`trading`, on `stock`). They combine. The app folder names are history; nothing a person reads may use them.
+- **Shared parts any pack can use:** `core.Branch`, `core.Staff`, and `stock` (an append-only `StockMove` ledger with the `StockLevel` it keeps, per product and branch). Posting a bill takes its products off the branch's shelf; cancelling puts them back.
+- **The guide** (`foundation/guide.py`, `/api/guide/`): each model's `Schema.guide` says when it is asked for, in what words and why. A pack lists which models it walks through. "Done" is always worked out from real records, never ticked. A new pack gets its onboarding by declaring guides, with no frontend change.
 
 ### Known open problems
 - **Deploy blockers:** a custom same-site domain (the session cookie won't cross `*.pages.dev` to `*.onrender.com`), login rate limiting, and deactivating `dev-verify` on any shared database.
@@ -203,6 +209,9 @@ ERP users are power users in this software all day, so a screen still carries a 
 - **Every list page has the same header**: a title row (model icon, title, the one primary action), the view tabs (All, module views, your own views, More views, Add view, the archived switch at the right), then the toolbar (search, filters as sentences, table controls, Save view when there is something to keep).
 - **A row is about its lead column** (a client, a consumer, a job): it is the strongest text in the row and is read whole (never truncated before anything beside it). Identifiers, ids and dates are quiet tags beside it.
 - **Say a thing once.** A column the list is grouped by is omitted (the group header says it); a state that is the same on every row is a filter, not a column; a type icon beside a column name is not shown.
+- **A pipeline can be a board.** `'layout': 'board'` on a grouped view (or the Table / Board switch). A card is the list's own columns placed by type, so choosing columns chooses the card; neutral states are left off it. Dragging runs a workflow transition, never a write to the state.
+- **Progress is a ring, risk is a colour.** Along a path of four or more steps the chip's mark fills as the record advances. Amber and red tones are for risk, not for being halfway.
+- **Below 720px** the sidebar is a drawer and a table keeps its lead, state and final amount rather than scrolling sideways.
 - **Navigation is tinted, pages are white.** The page is a flat white surface: no card inside a card, no outer table border. Whitespace separates sections; a hairline separates rows.
 - **Chips are for states and countdowns only**, soft and borderless; red solid is reserved for money being lost now.
 - **Targets are 34px**, text clears WCAG 2.x AA on every surface in both modes, focus is always visible.

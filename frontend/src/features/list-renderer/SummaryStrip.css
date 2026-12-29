@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
   padding: var(--space-4) var(--space-6);
   /* A hairline on each cell's left and top: the card's own edge hides the outer ones, so a wrapped row
@@ -86,7 +86,7 @@ button.summary-strip__item:focus-visible {
 .summary-strip__value {
   overflow: hidden;
   max-width: 100%;
-  font-size: var(--text-figure);
+  font-size: var(--text-figure-sm);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
@@ -105,17 +105,11 @@ button.summary-strip__item:focus-visible {
   color: inherit;
 }
 
-/* The figure's tile: a small soft square in the figure's tone, with its icon. */
+/* The figure's icon: a quiet glyph. Only a figure that means trouble takes colour. */
 .summary-strip__tile {
   display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-subtle);
-  color: var(--accent);
+  color: var(--text-muted);
 }
 
 .summary-strip__tile-icon {
@@ -123,11 +117,8 @@ button.summary-strip__item:focus-visible {
   height: 14px;
 }
 
-.summary-strip__tile--positive { background: var(--positive-subtle); color: var(--positive); }
-.summary-strip__tile--warning { background: var(--warning-subtle); color: var(--warning); }
-.summary-strip__tile--danger { background: var(--danger-subtle); color: var(--danger); }
-.summary-strip__tile--info { background: var(--info-subtle); color: var(--info); }
-.summary-strip__tile--neutral { background: var(--surface-sunken); color: var(--text-muted); }
+.summary-strip__tile--warning { color: var(--warning); }
+.summary-strip__tile--danger { color: var(--danger); }
 
 .summary-strip__label-text {
   overflow: hidden;
@@ -140,4 +131,19 @@ button.summary-strip__item:focus-visible {
   height: 13px;
   margin-left: var(--space-2);
   color: var(--text-disabled);
+}
+
+/* On a phone, two by two: four figures stacked would push the work off the first screen. */
+@media (max-width: 720px) {
+  .summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-strip__item {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .summary-strip__value {
+    font-size: var(--text-figure-sm);
+  }
 }

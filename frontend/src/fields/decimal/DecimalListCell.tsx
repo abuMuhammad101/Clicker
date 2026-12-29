@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { ListCell } from '../shared/ListCell'
 import { Amount } from './DecimalField'
 
@@ -12,7 +13,7 @@ interface DecimalListCellProps {
 export function DecimalListCell({ value, decimalPlaces, symbol }: DecimalListCellProps) {
   const empty = value == null || value === ''
   return (
-    <ListCell empty={empty} className="list-cell--numeric">
+    <ListCell empty={empty} className={cn('list-cell--numeric', !empty && Number(value) === 0 && 'list-cell--zero')}>
       {!empty && <Amount value={value} places={decimalPlaces} symbol={symbol} />}
     </ListCell>
   )
