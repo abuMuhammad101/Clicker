@@ -86,6 +86,7 @@ class Space(ClickerModel):
             'tip': 'A name and a size are enough.',
             'ask': 'What does {company} let customers use?',
             'quick': ['name', 'capacity', 'unit'],
+            'bill': {'part': 'line', 'detail': 'unit'},
         }
 
     def clean(self):

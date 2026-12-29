@@ -187,18 +187,20 @@
 }
 .quick-add__fields {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-4);
-  text-align: left;
+  gap: var(--space-5) var(--space-4);
 }
 .quick-add__field {
   flex: 1 1 0;
   min-width: 0;
 }
+/* The name has the first line; what goes with it sits under it, beside Add. */
 .quick-add__field--lead {
-  flex-grow: 1.6;
+  flex-basis: 100%;
 }
 .quick-add {
+  --form-field-max-width: none;
   --field-direction: column;
   --field-items: stretch;
   --field-gap: var(--space-2);
@@ -218,7 +220,6 @@
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-3);
   margin: var(--space-6) 0 0;
   padding: 0;

@@ -92,6 +92,7 @@ class Product(ClickerModel):
             'tip': 'Have a spreadsheet? Import is in this list’s menu.',
             'ask': 'What does {company} sell?',
             'quick': ['name', 'unit', 'sales_price'],
+            'bill': {'part': 'line', 'price': 'sales_price', 'unit': 'unit'},
         }
         computed = {
             'on_hand': {

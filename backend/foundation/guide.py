@@ -15,6 +15,9 @@ model says how it introduces itself, once, in its Schema:
         'each': {'field': 'product', 'hint': 'unit', 'where': {…}},   # one row per record, to fill down
         'per': 'branch',                       # …for one of these at a time
         'filter': {'state': 'posted'},         # what counts as done; any record when absent
+        # Where it goes on the example bill setup fills in: 'from', 'for', 'by', 'line' or 'shelf'.
+        # A line names its price and the unit it is sold in; any part may name one 'detail' field.
+        'bill': {'part': 'line', 'price': 'sales_price', 'unit': 'unit'},
         'others': 'user',                      # a link to a user: your own record doesn't count
     }
 
@@ -34,6 +37,7 @@ from .models import Workspace
 from .packs import PACKS, added_packs, running_pack
 from .permissions import can
 
+BILL_PARTS = ('from', 'for', 'by', 'line', 'shelf')
 EACH_SHOWN = 40
 NAMED = 8
 
@@ -114,6 +118,7 @@ def steps_for(user, company):
             'named': [] if spec.get('each') else [display_label(record) for record in counted.order_by('-pk')[:NAMED]],
             'quick': list(spec.get('quick', ())),
             'preset': spec.get('preset', {}),
+            'bill': spec.get('bill'),
         }
         if spec.get('each'):
             step['each'] = {'field': spec['each']['field'], 'rows': _rows(user, model, spec['each'])}

@@ -1,21 +1,42 @@
 /*
- * Setup: one quiet canvas. The company sits at the centre of a ring and its
- * lists arrive around it as the questions are answered; one small question
- * sits below. Tokens only. Motion only answers an action, and none of it runs
- * under prefers-reduced-motion.
+ * Setup: the question on the left, an example of their first bill on
+ * the right, holding only what they have answered. Below 1080px there is only the
+ * question, and the finished bill at the end. Tokens only. Motion only answers an action, and none of
+ * it runs under prefers-reduced-motion.
  */
 .setup {
   min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(440px, 5fr) 7fr;
+  background: var(--surface);
+  color: var(--text);
+}
+.setup__side {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: var(--ground);
-  color: var(--text);
   padding: 0 var(--page-gutter) var(--space-10);
+}
+.setup__stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: center;
+  height: calc(100vh - 2 * var(--space-5));
+  min-width: 0;
+  margin: var(--space-5) var(--space-5) var(--space-5) 0;
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  /* The light comes from the company: the one wash of colour on the page. */
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%) var(--ground);
 }
 
 .setup__top {
   align-self: stretch;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -36,102 +57,121 @@
   background: var(--text);
 }
 
-/* The ring */
-.setup-orbit {
-  position: relative;
+/* The example bill: one of each thing, in their own words. A grey bar is what isn't known yet. */
+.bill {
+  width: 100%;
+  max-width: 460px;
+}
+.bill__paper {
+  padding: var(--space-9) var(--space-9) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: var(--text-md);
+}
+.bill__part {
+  padding: var(--space-7) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.bill__part:first-child {
+  padding-top: 0;
+}
+.bill__part:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.bill__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: 26px;
+  line-height: 26px;
+}
+.bill__row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bill__row > :last-child {
+  text-align: right;
+}
+.bill__row > .bill__amount,
+.bill__row > .bill__label {
   flex: none;
-  margin-top: clamp(var(--space-6), 6vh, 72px);
 }
-.setup-orbit__lines {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
+.bill__company {
+  font-size: var(--text-figure-sm);
+  font-weight: var(--weight-semibold);
 }
-.setup-orbit__ring {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 1;
+.bill__line {
+  font-weight: var(--weight-semibold);
 }
-.setup-orbit__spoke {
-  stroke: var(--border);
-  stroke-width: 1;
-  stroke-dasharray: 3 4;
+.bill__label,
+.bill__detail {
+  color: var(--text-muted);
+}
+.bill__detail {
+  min-height: 22px;
+  font-size: var(--text-sm);
+  line-height: 22px;
+}
+.bill__detail .amount__fraction,
+.bill__detail .amount__symbol {
+  color: inherit;
+}
+.bill__amount {
+  font-variant-numeric: tabular-nums;
+}
+.bill__total {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+/* Typed and not added yet; it lands once it is theirs. */
+.bill__draft {
+  color: var(--text-muted);
+}
+.bill__known {
   animation: setup-fade var(--duration-slow) var(--ease-out);
 }
-.setup-orbit__core {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  max-width: 150px;
-  padding: var(--space-4) var(--space-6);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+.bill__bar {
+  display: inline-block;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--border-subtle);
+  vertical-align: middle;
+  transition: background-color var(--duration-slow) var(--ease);
+}
+.bill__bar--asked {
+  background: var(--accent-border);
+}
+/* Always there, so the bill never moves when it speaks. */
+.bill__note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  margin: var(--space-7) 0 0;
   text-align: center;
-  overflow-wrap: anywhere;
-  line-height: var(--leading-tight);
-  animation: setup-fade var(--duration-base) var(--ease-out);
 }
-.setup-orbit__core--empty {
-  color: var(--text-muted);
-  font-weight: var(--weight-normal);
-}
-.setup-orbit__node {
-  position: absolute;
-  transform: translate(-50%, -50%);
+.bill__note span {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  height: 24px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--text-micro);
-  white-space: nowrap;
-  animation: setup-arrive-node var(--duration-slow) var(--ease-out);
-  transition:
-    border-color var(--duration-base) var(--ease),
-    color var(--duration-base) var(--ease);
-}
-.setup-orbit__node svg {
-  width: 12px;
-  height: 12px;
-  color: var(--text-muted);
-}
-.setup-orbit__node--home {
-  color: var(--text);
+  color: var(--accent);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  animation: setup-fade var(--duration-slow) var(--ease-out);
 }
-.setup-orbit__node--home svg,
-.setup-orbit__node--live svg {
-  color: var(--accent);
-}
-.setup-orbit__node--live {
-  border-color: var(--accent-border);
-  color: var(--text);
-}
-
-.setup-orbit__node--at {
-  border-color: var(--accent);
-  box-shadow: var(--focus-halo);
-}
-.setup-orbit__count {
-  color: var(--accent);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  animation: setup-arrive var(--duration-slow) var(--ease-out);
+.bill__note svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 /* The question */
 .setup__tally {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-3) var(--space-6);
   margin: var(--space-5) 0 0;
   color: var(--text-secondary);
@@ -143,23 +183,32 @@
 }
 .setup__form {
   width: 100%;
-  max-width: 360px;
-  margin-top: var(--space-9);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+  max-width: 440px;
+  /* On the company's own line: the middle of the page, header and all. */
+  margin: auto 0;
+  padding-bottom: 24px;
 }
 .setup__question {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   animation: setup-arrive var(--duration-slow) var(--ease-out);
+}
+.setup__badge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: var(--space-6);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+}
+.setup__badge svg {
+  width: 18px;
+  height: 18px;
 }
 .setup__title {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-figure-sm);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-tight);
   text-wrap: pretty;
@@ -170,6 +219,7 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
+  text-wrap: pretty;
 }
 .setup__aside,
 .setup__legend {
@@ -197,7 +247,6 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  text-align: center;
   transition:
     border-color var(--duration-instant) var(--ease),
     box-shadow var(--duration-instant) var(--ease);
@@ -226,15 +275,7 @@
   pointer-events: none;
 }
 
-.setup__form--wide {
-  max-width: 560px;
-}
-/* Wide enough for a pack's examples on one line. */
-.setup__form:has(.setup__options) {
-  max-width: 420px;
-}
-
-/* Packs: two quiet rows */
+/* Packs: quiet rows */
 .setup__options {
   width: 100%;
   min-width: 0; /* a fieldset is otherwise as wide as its longest line */
@@ -306,7 +347,6 @@
 .setup__chips {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-3);
   border: 0;
   margin: 0;
@@ -350,7 +390,6 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-3);
   counter-reset: step;
 }
@@ -380,10 +419,12 @@
   color: var(--text-muted);
 }
 
-/* Foot */
+/* Foot. A button with no edge of its own lines its words up with the question. */
+.setup__foot > :first-child[data-variant='ghost'] {
+  margin-left: calc(-1 * var(--space-6));
+}
 .setup__foot {
   display: flex;
-  justify-content: center;
   gap: var(--space-3);
   margin-top: var(--space-8);
 }
@@ -409,12 +450,6 @@
     transform: translateY(6px);
   }
 }
-@keyframes setup-arrive-node {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.85);
-  }
-}
 @keyframes setup-fade {
   from {
     opacity: 0;
@@ -422,11 +457,47 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bill__bar {
+    transition: none;
+  }
   .setup__question,
   .setup__doing,
-  .setup-orbit__core,
-  .setup-orbit__node,
-  .setup-orbit__spoke {
+  .bill__known,
+  .bill__note span {
     animation: none;
+  }
+}
+
+/* No room for both: the question alone, and what was added listed under it. */
+@media (max-width: 1080px) {
+  .setup {
+    display: block;
+  }
+  .setup__form {
+    margin: var(--space-8) auto 0;
+  }
+  .setup__stage {
+    display: none;
+  }
+  .setup__stage--ready {
+    position: static;
+    display: grid;
+    height: auto;
+    margin: 0 var(--space-5) var(--space-5);
+    padding: var(--space-8) var(--space-5) var(--space-5);
+  }
+  .bill__paper {
+    padding: var(--space-7);
+  }
+}
+@media (min-width: 1081px) {
+  /* The bill already shows these; they stay for screen readers. */
+  .setup__tally,
+  .setup .quick-add__added {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

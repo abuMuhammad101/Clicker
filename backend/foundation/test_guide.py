@@ -1,10 +1,12 @@
+from django.apps import apps
 from django.test import TestCase
 
 from billing.models import Bill
 from catalog.models import Product
 from core.models import Branch, Contact
 
-from .packs import forget
+from .guide import BILL_PARTS, declaration
+from .packs import PACKS, forget
 from .test_packs import client_for
 
 
@@ -60,6 +62,20 @@ class GuideTests(TestCase):
         self.assertEqual(self.client_.patch('/api/workspace/', {'also': ['trading']}, format='json').status_code, 200)
         self.assertIn('stock.stockmove', self.steps())
         self.assertIn('recurring.subscription', self.steps())
+
+    def test_every_answer_goes_on_the_example_bill_as_a_field_that_was_asked_for(self):
+        for pack in PACKS.values():
+            for label in pack.get('guide', ()):
+                spec = declaration(apps.get_model(label))
+                if not spec.get('ask'):
+                    continue
+                bill = dict(spec['bill'])
+                self.assertIn(bill.pop('part'), BILL_PARTS, label)
+                self.assertLessEqual(set(bill.values()), set(spec['quick']), label)
+        self.set_up(pack='trading')
+        steps = self.steps()
+        self.assertEqual(steps['catalog.product']['bill']['price'], 'sales_price')
+        self.assertIsNone(steps['billing.bill']['bill'])
 
     def test_only_someone_who_may_set_the_company_up_is_guided(self):
         self.set_up(pack='trading')

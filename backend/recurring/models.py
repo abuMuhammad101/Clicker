@@ -65,6 +65,7 @@ class Plan(ClickerModel):
             'tip': 'One {one} for each price you charge. You can add more later.',
             'ask': 'What does {company} charge?',
             'quick': ['name', 'price'],
+            'bill': {'part': 'line', 'price': 'price'},
         }
         default_grants = {BILLING_OFFICER: ['view_plan', 'add_plan', 'change_plan'], CASHIER: ['view_plan']}
 
