@@ -37,7 +37,7 @@ export function WaitingForYou() {
               {group.action} <span className="waiting__muted">· {group.label}</span>
             </span>
             <span className="waiting__records">
-              {group.records.slice(0, 3).map((record, index) => (
+              {group.records.slice(0, 1).map((record, index) => (
                 <span key={record.id}>
                   {index > 0 && <span className="waiting__muted"> · </span>}
                   <RecordRef model={{ app_label: group.app_label, model: group.model }} id={record.id} className="waiting__record">
@@ -45,7 +45,7 @@ export function WaitingForYou() {
                   </RecordRef>
                 </span>
               ))}
-              {group.count > 3 && <span className="waiting__muted"> and {group.count - 3} more</span>}
+              {group.count > 1 && <span className="waiting__muted"> and {group.count - 1} more</span>}
             </span>
             <Link to={`/${group.app_label}/${group.model}`} className="waiting__all">
               Open list

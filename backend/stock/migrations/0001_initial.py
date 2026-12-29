@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("billing", "0003_bill_branch_billline_product_and_more"),
+        ("billing", "0005_bill_branch_billline_product_and_more"),
         ("catalog", "0004_product_unit_alter_product_sku"),
         ("core", "0013_alter_staff_role_branch_staff_branch"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

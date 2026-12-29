@@ -53,7 +53,7 @@ export function FieldShell({
         className={cn('field-shell__label', readOnly && 'field-shell__label--readonly')}
       >
         {dirty && <span className="field-shell__dirty-dot" aria-hidden="true" />}
-        {TypeIcon && <TypeIcon className="field-shell__type" aria-hidden />}
+        {TypeIcon && !readOnly && <TypeIcon className="field-shell__type" aria-hidden />}
         {label}
         {required && !readOnly && <span className="field-shell__required">*</span>}
         {computed && <CalculatedMark description={computed.description} />}
@@ -93,7 +93,7 @@ export function FieldMark({ icon: Icon, label }: { icon: LucideIcon; label: stri
   return (
     <TooltipProvider>
       <Tooltip label={label} side="top">
-        <span className="field-mark" tabIndex={0} aria-label={label}>
+        <span className="field-mark" role="img" tabIndex={0} aria-label={label}>
           <Icon aria-hidden />
         </span>
       </Tooltip>

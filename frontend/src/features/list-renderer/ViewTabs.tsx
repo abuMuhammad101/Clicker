@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, Layers, LayoutList, Plus, User, Users } from 'lucide-react'
+import { ChevronDown, Plus, type LucideIcon } from 'lucide-react'
 import type { SavedView } from '@/lib/listQuery'
 import { cn } from '@/lib/utils'
 import { SaveViewDialog, ViewMenu } from './ViewMenu'
@@ -54,7 +54,7 @@ export function ViewTabs({
   if (active && !tabs.includes(active)) tabs.push(active)
   const moreCount = (views?.length ?? 0) - tabs.length
 
-  const tab = (key: string, label: string, Icon: typeof Layers, view: SavedView | null) => {
+  const tab = (key: string, label: string, view: SavedView | null) => {
     const on = !archived && (view ? view.id === activeId : activeId === null)
     return (
       <button
@@ -67,7 +67,6 @@ export function ViewTabs({
         onClick={() => onApply(view)}
         title={view?.owner ? `${label} · ${view.owner}` : label}
       >
-        <Icon className="view-tabs__icon" aria-hidden />
         <span className="view-tabs__label">{label}</span>
         {on && count !== null && <span className="view-tabs__count">{count.toLocaleString()}</span>}
         {on && changed && (
@@ -92,8 +91,8 @@ export function ViewTabs({
   return (
     <div className="view-tabs">
       <div className="view-tabs__list" role="tablist" aria-label="Views" ref={listRef} onKeyDown={onKeyDown}>
-        {tab('all', `All ${plural}`, LayoutList, null)}
-        {tabs.map((view) => tab(view.id, view.label, view.kind === 'module' ? Layers : view.kind === 'personal' ? User : Users, view))}
+        {tab('all', `All ${plural}`, null)}
+        {tabs.map((view) => tab(view.id, view.label, view))}
       </div>
       {views !== null && views.length > 0 && (
         <ViewMenu
@@ -142,7 +141,7 @@ export function SwitchTab({
   on: boolean
   count?: number | null
   onClick: () => void
-  icon: typeof Layers
+  icon: LucideIcon
   children: ReactNode
 }) {
   return (

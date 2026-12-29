@@ -33,8 +33,9 @@
   width: 34px;
   height: 34px;
   border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--text-on-accent);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
 }
 
 .list-head__icon-glyph {
@@ -1199,7 +1200,8 @@
 }
 
 /* The layout switch says its words: "Board" is a different way to work, not a setting to guess from an icon. */
-.list-controls__group .list-controls__button--text {
+.list-controls .list-controls__button--text,
+.list-columns .list-controls__button--text {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
@@ -1216,7 +1218,7 @@
 
 /* ---------- On a phone ----------
    The same header in the same order, folded: the title gives way before its buttons, the search takes its own
-   line, and the settings that need a wide table (row density) step aside. */
+   line, and Display shrinks to its glyph. */
 @media (max-width: 720px) {
   .list-page:not(.list-page--embedded) {
     padding-bottom: var(--space-4);
@@ -1224,14 +1226,6 @@
 
   .list-toolbar__title {
     font-size: var(--text-lg);
-  }
-
-  .list-head__quiet-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   .list-search,
@@ -1244,12 +1238,86 @@
     flex: 1 1 auto;
   }
 
-  .list-controls__density {
-    display: none;
-  }
-
   .list-toolbar__actions {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
+}
+
+/* In a column of rows, a fill on every state is a column of noise. Routine states (neutral, in progress,
+   done) are their shape and word; only the ones that need a look keep a filled chip. */
+.list-row .status-chip:is(.status-chip--neutral, .status-chip--info, .status-chip--positive) {
+  --chip-bg: transparent;
+  --chip-fg: var(--text-secondary);
+  padding-inline: 0;
+}
+
+/* The row-height choice inside the Display menu: three in a row, words as well as glyphs. */
+.list-columns__density {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.list-columns .list-columns__density .list-controls__button {
+  justify-content: center;
+  flex: 1 1 0;
+}
+
+.list-columns:has(.list-columns__density) {
+  width: 288px;
+}
+
+.list-spin {
+  animation: list-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list-spin {
+    animation: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .list-controls__label {
+    display: none;
+  }
+}
+
+/* Export and Import, one step back from the screen's one action. */
+.list-more {
+  width: 200px;
+  padding: var(--space-2);
+}
+
+.list-more__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--text);
+  text-align: left;
+}
+
+.list-more__item:hover {
+  background: var(--surface-hover);
+}
+
+.list-more__item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.list-more__item:disabled {
+  color: var(--text-disabled);
+}
+
+/* Many columns: the menu scrolls inside the window instead of running off it. */
+.list-columns {
+  max-height: var(--radix-popover-content-available-height);
+  overflow-y: auto;
 }

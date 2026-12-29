@@ -65,7 +65,9 @@ class ShopTests(TestCase):
         self.assertEqual(self.held(self.clifton), Decimal('7.5'))
         # Someone's own note that happens to name the bill is not the bill's doing.
         self.post('stock/stockmove', product=self.dates.pk, kind='sold', quantity='1', branch=self.saddar.pk, note=bill.number)
-        actions.perform_transition(self.ctx, Bill.objects.get(pk=bill.pk), 'cancel')
+        # Whoever posted a bill can't cancel it, so a second person does.
+        partner = actions.Context(client_for('partner', superuser=True)[0])
+        actions.perform_transition(partner, Bill.objects.get(pk=bill.pk), 'cancel', reason='The customer changed their mind')
         self.assertEqual(self.held(self.saddar), Decimal('-1'))
         self.assertEqual(self.held(self.clifton), Decimal('10'))
 
