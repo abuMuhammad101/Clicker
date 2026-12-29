@@ -150,6 +150,32 @@
   color: var(--text-muted);
 }
 
+/* On a phone the sheet keeps its order but not A4's margins. The paper is unchanged. */
+@media screen and (max-width: 720px) {
+  .document-page {
+    padding: var(--space-5);
+  }
+  .document-sheet {
+    min-height: 0;
+    padding: var(--space-6);
+  }
+  .document-meta {
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .document-facts {
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-6);
+  }
+  .document-totals {
+    width: 100%;
+  }
+  .document-lines th + th,
+  .document-lines td + td {
+    padding-left: var(--space-4);
+  }
+}
+
 @media print {
   @page {
     size: A4;

@@ -229,6 +229,10 @@
 .setup__form--wide {
   max-width: 560px;
 }
+/* Wide enough for a pack's examples on one line. */
+.setup__form:has(.setup__options) {
+  max-width: 420px;
+}
 
 /* Packs: two quiet rows */
 .setup__options {
