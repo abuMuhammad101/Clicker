@@ -119,6 +119,7 @@ class StockMove(ClickerModel):
             'quick': ['quantity'],
             'each': {'field': 'product', 'hint': 'unit', 'where': {'type': 'goods', 'active': True}},
             'per': 'branch',
+            'bill': {'part': 'shelf'},
         }
 
     @property

@@ -89,6 +89,7 @@ class Branch(ClickerModel):
             'tip': 'A name is enough. The address and phone print on that branch’s invoices.',
             'ask': 'Where does {company} work from?',
             'quick': ['name', 'city'],
+            'bill': {'part': 'from', 'detail': 'city'},
         }
 
     def __str__(self):
@@ -223,6 +224,7 @@ class Contact(ClickerModel):
             'quick': ['name', 'phone'],
             'preset': {'is_customer': True},
             'filter': {'is_customer': True},
+            'bill': {'part': 'for'},
         }
         default_grants = {
             'Salesperson': ['view_contact', 'add_contact', 'change_contact', 'view_contact_active'],
@@ -561,6 +563,7 @@ class Staff(ClickerModel):
             'ask': 'Who works with you at {company}?',
             'quick': ['display_name', 'role', 'branch'],
             'others': 'user',
+            'bill': {'part': 'by'},
         }
 
     def __str__(self):

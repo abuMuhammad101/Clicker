@@ -3,13 +3,13 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
 import { Button } from '@/components/ui/button'
 import { ApiError, apiSend } from '@/lib/api'
-import { renderListCell } from '@/fields/listRegistry'
 import { cn } from '@/lib/utils'
 import { ModelIcon } from '@/shell/ModelIcon'
 import { fetchGuide, type Guide, type GuideStep } from '@/features/guide/guide'
 import { QuickAdd, type Live } from '@/features/guide/QuickAdd'
 import type { RecordEnvelope } from '@/types/record'
-import { CompanyMap, hueOf, type MapLink, type MapOrbit, type MapThing } from './CompanyMap'
+import { ExampleBill } from './ExampleBill'
+import { exampleBill } from './bill'
 import type { PackOption, Workspace } from './workspace'
 import './setup.css'
 
@@ -27,10 +27,8 @@ function reducedMotion() {
 
 /**
  * Setting the company up: one question at a time on the left, and on the right
- * a map of their company, holding only what they have answered so far (their
- * name, their word for one piece of work, its steps, then every real thing
- * they add, joined to what it belongs with). Then the real setup runs, each thing it did
- * ticks off, and the same page goes on to ask what only the owner knows
+ * an example of the bill it all leads to, filling in with their own names and
+ * prices as they answer. Then the real setup runs, each thing it did ticks off, and the same page goes on to ask what only the owner knows
  * (their branches, what they sell, who works there), each answer a real record
  * the moment it is added. Every one of those can be skipped: the home page
  * carries on from wherever they stopped.
@@ -54,7 +52,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   // What the owner adds once the company exists: the steps that ask a question, one at a time.
   const [guide, setGuide] = useState<Guide | null>(null)
   const [filling, setFilling] = useState(0)
-  // What they have added in each list, newest first, and what is in the form now: the map shows both.
+  // What they have added in each list, newest first, and what is in the form now: the example bill reads both.
   const [records, setRecords] = useState<Record<string, RecordEnvelope[]>>({})
   const [lives, setLives] = useState<Record<string, Live>>({})
   const noteLive = useCallback((live: Live) => setLives((all) => ({ ...all, [live.route]: live })), [])
@@ -242,63 +240,23 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
 
   /** The question has been reached, so its answer (or its usual answer) may show. */
   const reached = (question: Question) => phase !== 'asking' || (questions.includes(question) && index >= questions.indexOf(question))
-  const homePart = pack?.parts?.find((part) => part.home)
-  const homeLabel = pack ? capital(many ?? homePart?.label ?? pack.label) : ''
 
-  // The map. While the questions are about how work runs, its orbits are the lists that answers have
-  // named; the company's own word sits on one wide enough to hold its steps.
-  const planned: MapOrbit[] = []
-  for (const option of added) {
-    const main = option.added?.[0]
-    if (main && main.model !== homePart?.model) planned.push({ key: main.model, label: main.label, icon: main.icon, things: [] })
-  }
-  if (pack && reached('parts'))
-    for (const part of pack.parts ?? [])
-      if (pack.optional.some((o) => o.model === part.model) && !off.includes(part.model))
-        planned.push({ key: part.model, label: (neutral && part.neutral_label) || part.label, icon: part.icon, things: [] })
-  // Two inside the steps' wide circle, the rest outside it.
-  if (pack?.steps.length) planned.forEach((orbit, i) => (orbit.slot = i < 2 ? i : i + 1))
-  if (pack && homePart)
-    planned.unshift({
-      key: homePart.model,
-      label: homeLabel,
-      icon: homePart.icon,
-      at: true,
-      ordered: true,
-      slot: pack.steps.length ? 2 : undefined,
-      things: reached('steps')
-        ? pack.steps.map((s, i) => ({ key: s.value, name: (steps[s.value] ?? '').trim() || startName(s), step: i + 1 }))
-        : [],
-    })
-
-  // Then each kind of thing they are asked for gets an orbit of its own. A count of things in places is
-  // not a thing: it is the lines between them.
-  const kinds = asks.filter((step) => !step.each)
-  const counting = asks.find((step) => step.each && step.per && lives[step.route])
-  const counted = counting ? countedLinks(counting, lives[counting.route]) : { links: [], totals: {} }
-  const orbits: MapOrbit[] =
-    phase === 'filling' || phase === 'ready'
-      ? kinds
-          .filter((step) => step.count > 0 || (phase === 'filling' && asks.indexOf(step) <= filling))
-          .map((step) => ({
-            key: modelOf(step),
-            label: step.nouns,
-            icon: step.icon,
-            count: step.count,
-            at: step === asking,
-            things: thingsOf(step, records[step.route] ?? [], lives[step.route], step === asking, asking === counting ? counted.totals : {}),
-          }))
-      : planned
-  const links: MapLink[] =
-    phase === 'filling' || phase === 'ready'
-      ? [
-          // Only the place being counted stands out; the rest stay behind it.
-          ...counted.links.map((link) => ({ ...link, quiet: asking !== counting || !link.here })).sort((a, b) => +b.quiet - +a.quiet),
-          ...kinds.flatMap((step) => belongings(step, records[step.route] ?? [], lives[step.route])),
-        ]
-      : []
-  const runsOn = planned.filter((orbit) => !orbits.some((other) => other.key === orbit.key)).map((orbit) => orbit.label)
-  const askedHue = asking && !asking.each ? orbits.findIndex((orbit) => orbit.at) : 0
+  // The example bill: their own answers, on the thing it all leads to.
+  const example = exampleBill({
+    steps: asks,
+    records,
+    lives,
+    asking,
+    word: reached('noun') && noun ? capital(noun) : undefined,
+  })
+  const note =
+    phase === 'asking' && at === 'steps' && pack?.steps[0]
+      ? `Every ${one} starts at ${(steps[pack.steps[0].value] ?? '').trim() || startName(pack.steps[0])}`
+      : phase === 'ready' && example.complete
+        ? 'Ready to send your first real one'
+        : asking?.bill?.part === 'shelf' && example.shelf
+          ? `Sell this, and ${example.shelf.place ?? 'the shelf'} drops from ${example.shelf.from} to ${example.shelf.to} by itself`
+          : null
 
   return (
     <main className="setup">
@@ -550,7 +508,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       {asking && (
         <div className="setup__form">
           <div className="setup__question" key={asking.route}>
-            <span className="setup__badge" style={hueOf(askedHue)} aria-hidden>
+            <span className="setup__badge" aria-hidden>
               <ModelIcon name={asking.icon} />
             </span>
             <h1 className="setup__title">{asking.ask}</h1>
@@ -591,16 +549,8 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       )}
       </div>
 
-      <div className="setup__stage">
-        <CompanyMap
-          company={name.trim()}
-          about={orbits === planned ? undefined : runsOn.join(', ')}
-          orbits={orbits}
-          links={links}
-          segments={reached('steps') ? pack?.steps.length : 0}
-          progress={phase === 'building' ? ticked / Math.max(1, work.length) : phase === 'asking' ? 0 : 1}
-          note={asking?.each && counted.links.length ? 'A thicker line is a bigger count.' : undefined}
-        />
+      <div className={cn('setup__stage', phase === 'ready' && 'setup__stage--ready')}>
+        <ExampleBill company={name.trim()} bill={example} note={note} />
       </div>
     </main>
   )
@@ -614,66 +564,4 @@ function roleNames(pack: PackOption, off: string[], added: PackOption[]) {
   // A pack added later arrives in plain words, its roles included.
   const plain = Object.assign({}, ...added.map((option) => option.neutral_roles?.names ?? {}), renamed)
   return [...roles].filter((role) => !otherTops.has(role)).map((role) => plain[role] ?? role)
-}
-
-const modelOf = (step: { app_label: string; model: string }) => `${step.app_label}.${step.model}`
-const blank = (value: unknown) => value == null || value === ''
-
-/** The things of one kind on the map, oldest first, then the one being typed. */
-function thingsOf(
-  step: GuideStep,
-  records: RecordEnvelope[],
-  live: Live | undefined,
-  at: boolean,
-  totals: Record<string, string>,
-): MapThing[] {
-  const model = modelOf(step)
-  // The fact worth showing is the last one asked for that isn't a link: a link is drawn as a line.
-  const facts = (live?.names.slice(1) ?? []).filter((name) => live!.schema.fields[name].type !== 'many_to_one').reverse()
-  const fact = (values: Record<string, unknown>) => {
-    const name = facts.find((n) => !blank(values[n]))
-    return name && live ? renderListCell({ schema: live.schema.fields[name], value: values[name], label: null }) : undefined
-  }
-  const things: MapThing[] = [...records].reverse().map((record) => {
-    const key = `${model}:${record.id}`
-    return { key, name: record.display, detail: totals[key] ?? fact(record.values) }
-  })
-  const typing = live && live.values[live.names[0]]
-  if (at && live && !blank(typing)) things.push({ key: `${model}:draft`, name: String(typing), detail: fact(live.values), draft: true })
-  return things
-}
-
-/** A record's links to other things on the map: a person's branch. */
-function belongings(step: GuideStep, records: RecordEnvelope[], live?: Live): MapLink[] {
-  if (!live) return []
-  return records.flatMap((record) =>
-    live.names.flatMap((name) => {
-      const target = live.schema.fields[name].target
-      const id = record.values[name]
-      return target && !blank(id) ? [{ from: `${modelOf(target)}:${id}`, to: `${modelOf(step)}:${record.id}`, quiet: true }] : []
-    }),
-  )
-}
-
-/** What was counted where, as lines from each place to each thing, and what each thing adds up to. */
-function countedLinks(step: GuideStep, live: Live): { links: (MapLink & { here: boolean })[]; totals: Record<string, string> } {
-  const thing = live.schema.fields[step.each!.field]?.target
-  const place = live.schema.fields[step.per!.field]?.target
-  if (!thing || !place) return { links: [], totals: {} }
-  const counts = Object.entries(live.values)
-    .map(([key, value]) => ({ key, count: blank(value) ? 0 : Number(value) }))
-    .filter(({ count }) => count > 0)
-  const most = Math.max(...counts.map(({ count }) => count), 0)
-  const sums: Record<string, number> = {}
-  const links = counts.map(({ key, count }) => {
-    const [where, what] = key.split(':')
-    const to = `${modelOf(thing)}:${what}`
-    sums[to] = (sums[to] ?? 0) + count
-    return { from: `${modelOf(place)}:${where}`, to, weight: count / most, here: where === String(live.place ?? '') }
-  })
-  const unit = Object.fromEntries(step.each!.rows.map((row) => [`${modelOf(thing)}:${row.id}`, row.hint]))
-  const totals = Object.fromEntries(
-    Object.entries(sums).map(([key, sum]) => [key, `${sum.toLocaleString(undefined, { maximumFractionDigits: 3 })} ${unit[key] ?? ''}`.trim()]),
-  )
-  return { links, totals }
 }
