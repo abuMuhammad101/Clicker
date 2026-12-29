@@ -6,7 +6,9 @@ import { ApiError, apiSend } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ModelIcon } from '@/shell/ModelIcon'
 import { fetchGuide, type Guide, type GuideStep } from '@/features/guide/guide'
-import { QuickAdd } from '@/features/guide/QuickAdd'
+import { QuickAdd, type Live } from '@/features/guide/QuickAdd'
+import type { RecordEnvelope } from '@/types/record'
+import { CompanyPreview, type PreviewList, type PreviewPage } from './CompanyPreview'
 import type { PackOption, Workspace } from './workspace'
 import './setup.css'
 
@@ -23,10 +25,10 @@ function reducedMotion() {
 }
 
 /**
- * Setting the company up: one question at a time, with Clicker assembling
- * itself beside the questions as they are answered (the company's name in
- * the sidebar, the pack's lists (and any second way of working), the company's word for one piece of work,
- * the steps it moves through). Then the real setup runs, each thing it did
+ * Setting the company up: one question at a time on the left, and on the right
+ * the owner's own Clicker, holding only what they have answered so far (their
+ * name, their word for one piece of work, its steps, then their real records
+ * as they type them). Then the real setup runs, each thing it did
  * ticks off, and the same page goes on to ask what only the owner knows
  * (their branches, what they sell, who works there), each answer a real record
  * the moment it is added. Every one of those can be skipped: the home page
@@ -51,6 +53,9 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   // What the owner adds once the company exists: the steps that ask a question, one at a time.
   const [guide, setGuide] = useState<Guide | null>(null)
   const [filling, setFilling] = useState(0)
+  // What they have added in each list, newest first, and what is in the form now: the preview shows both.
+  const [records, setRecords] = useState<Record<string, RecordEnvelope[]>>({})
+  const [live, setLive] = useState<Live | null>(null)
   const firstField = useRef<HTMLElement | null>(null)
   const pack = workspace.packs.find((option) => option.key === packKey) ?? null
   // Other ways of working that can run beside the chosen one. The core alone has nothing to add to.
@@ -195,13 +200,14 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   }
 
   /** Shown at once; the server's own count replaces it at the next question. */
-  function noteAdded(step: GuideStep, name: string) {
+  function noteAdded(step: GuideStep, record: RecordEnvelope) {
+    setRecords((all) => ({ ...all, [step.route]: [record, ...(all[step.route] ?? [])] }))
     setGuide(
       (current) =>
         current && {
           ...current,
           steps: current.steps.map((s) =>
-            s.route === step.route ? { ...s, count: s.count + 1, done: true, named: [name, ...s.named].slice(0, 8) } : s,
+            s.route === step.route ? { ...s, count: s.count + 1, done: true, named: [record.display, ...s.named].slice(0, 8) } : s,
           ),
         },
     )
@@ -232,8 +238,73 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const formError = (errors.form || errors.detail)?.[0]
   const doing = phase === 'building' ? work[Math.min(ticked, work.length - 1)] : null
 
+  /** The question has been reached, so its answer (or its usual answer) may show. */
+  const reached = (question: Question) => phase !== 'asking' || (questions.includes(question) && index >= questions.indexOf(question))
+  const homePart = pack?.parts?.find((part) => part.home)
+  const homeLabel = pack ? capital(many ?? homePart?.label ?? pack.label) : ''
+
+  // The sidebar: a list joins when the owner is asked about it, never before.
+  const lists: PreviewList[] = []
+  const join = (list: PreviewList) => {
+    const there = lists.find((other) => other.key === list.key)
+    if (there) Object.assign(there, { count: list.count, at: list.at })
+    else lists.push(list)
+  }
+  if (pack && homePart) join({ key: homePart.model, label: homeLabel, icon: homePart.icon, at: phase !== 'filling' && phase !== 'ready' })
+  for (const option of added) {
+    const main = option.added?.[0]
+    if (main) join({ key: main.model, label: main.label, icon: main.icon })
+  }
+  if (pack && reached('parts'))
+    for (const part of pack.parts ?? [])
+      if (pack.optional.some((o) => o.model === part.model) && !off.includes(part.model))
+        join({ key: part.model, label: (neutral && part.neutral_label) || part.label, icon: part.icon })
+  if (phase === 'filling' || phase === 'ready')
+    asks.forEach((step, i) => {
+      if (step.count || (phase === 'filling' && i <= filling))
+        join({
+          key: `${step.app_label}.${step.model}`,
+          label: step.nouns,
+          icon: step.icon,
+          count: step.count,
+          at: step === asking,
+        })
+    })
+
+  const homePage: PreviewPage = pack
+    ? {
+        kind: 'home',
+        title: homeLabel,
+        add: reached('noun') && noun ? `New ${noun}` : null,
+        steps: reached('steps') ? pack.steps.map((s) => (steps[s.value] ?? '').trim() || startName(s)) : [],
+      }
+    : { kind: 'empty' }
+  const page: PreviewPage = asking
+    ? {
+        kind: 'records',
+        step: asking,
+        live: live?.route === asking.route ? live : null,
+        records: records[asking.route] ?? [],
+      }
+    : phase === 'ready' && built.length
+      ? {
+          kind: 'built',
+          title: company,
+          steps: built.map((step) => ({
+            ...step,
+            // A count is about the thing counted, so that is the name worth reading back.
+            names: [
+              ...new Set(
+                (records[step.route] ?? []).map((r) => (step.each && r.labels[step.each.field]) || r.display).reverse(),
+              ),
+            ],
+          })),
+        }
+      : homePage
+
   return (
     <main className="setup">
+      <div className="setup__side">
       <header className="setup__top">
         <BrandMark size={20} />
         {phase === 'asking' && (
@@ -251,20 +322,6 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
           </span>
         )}
       </header>
-
-      <Orbit
-        company={company}
-        named={Boolean(name.trim())}
-        pack={pack}
-        added={added}
-        many={many}
-        off={off}
-        phase={phase}
-        ticked={ticked}
-        neutral={neutral}
-        built={guide?.steps ?? []}
-        at={asking}
-      />
 
       {phase === 'asking' && (
         <form className="setup__form" onSubmit={forward} noValidate>
@@ -493,11 +550,11 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       )}
 
       {asking && (
-        <div className="setup__form setup__form--wide">
+        <div className="setup__form">
           <div className="setup__question" key={asking.route}>
             <h1 className="setup__title">{asking.ask}</h1>
             <p className="setup__lead">{asking.why}</p>
-            <QuickAdd step={asking} onAdded={noteAdded} onNext={() => void nextAsk()} />
+            <QuickAdd step={asking} onAdded={noteAdded} onLive={setLive} onNext={() => void nextAsk()} />
           </div>
         </div>
       )}
@@ -531,6 +588,11 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
           </div>
         </div>
       )}
+      </div>
+
+      <div className="setup__stage">
+        <CompanyPreview company={name.trim()} lists={lists} page={page} />
+      </div>
     </main>
   )
 }
@@ -543,90 +605,4 @@ function roleNames(pack: PackOption, off: string[], added: PackOption[]) {
   // A pack added later arrives in plain words, its roles included.
   const plain = Object.assign({}, ...added.map((option) => option.neutral_roles?.names ?? {}), renamed)
   return [...roles].filter((role) => !otherTops.has(role)).map((role) => plain[role] ?? role)
-}
-
-/**
- * The company at the centre, its lists on a ring around it: drawn from the
- * answers so far, so every answer visibly lands somewhere. Names only, never
- * records. While setup runs, each list fills in as the work reaches it.
- */
-function Orbit({
-  company,
-  named,
-  pack,
-  added,
-  many,
-  off,
-  phase,
-  ticked,
-  neutral,
-  built,
-  at,
-}: {
-  company: string
-  named: boolean
-  pack: PackOption | null
-  added: PackOption[]
-  many: string | null
-  off: string[]
-  phase: Phase
-  ticked: number
-  neutral: boolean
-  /** How many of each the owner has added so far, and which one is being asked for. */
-  built: GuideStep[]
-  at?: GuideStep
-}) {
-  const parts = [
-    ...(pack?.parts ?? []).filter((part) => !off.includes(part.model)),
-    ...added.flatMap((option) => option.added ?? []),
-  ].filter((part, i, all) => all.findIndex((other) => other.model === part.model) === i)
-  // Lists every company has join the ring when the owner is asked for them.
-  for (const step of built) {
-    const model = `${step.app_label}.${step.model}`
-    if (step.ask && phase !== 'asking' && !parts.some((part) => part.model === model))
-      parts.push({ model, label: step.nouns, icon: step.icon, home: false })
-  }
-  const countOf = (model: string) => built.find((step) => `${step.app_label}.${step.model}` === model)?.count ?? 0
-  const size = 300
-  const radius = 120
-  const placed = parts.map((part, i) => {
-    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(parts.length, 1)
-    return { part, x: size / 2 + radius * Math.cos(angle), y: size / 2 + radius * Math.sin(angle) }
-  })
-
-  return (
-    <div className="setup-orbit" style={{ width: size, height: size }} aria-hidden>
-      <svg className="setup-orbit__lines" width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={radius} className="setup-orbit__ring" />
-        {placed.map(({ part, x, y }) => (
-          <line key={part.model} x1={size / 2} y1={size / 2} x2={x} y2={y} className="setup-orbit__spoke" />
-        ))}
-      </svg>
-      <span className={cn('setup-orbit__core', !named && 'setup-orbit__core--empty')} key={company}>
-        {company}
-      </span>
-      {placed.map(({ part, x, y }) => (
-        <span
-          key={`${pack?.key}-${part.model}`}
-          className={cn(
-            'setup-orbit__node',
-            part.home && 'setup-orbit__node--home',
-            (phase === 'building' ? ticked >= 2 : countOf(part.model) > 0) && 'setup-orbit__node--live',
-            at && `${at.app_label}.${at.model}` === part.model && 'setup-orbit__node--at',
-          )}
-          style={{ left: x, top: y }}
-        >
-          <ModelIcon name={part.icon} />
-          <span key={part.home ? many ?? '' : ''}>
-            {part.home && many ? capital(many) : (neutral && part.neutral_label) || part.label}
-          </span>
-          {countOf(part.model) > 0 && (
-            <span key={`count-${countOf(part.model)}`} className="setup-orbit__count">
-              {countOf(part.model)}
-            </span>
-          )}
-        </span>
-      ))}
-    </div>
-  )
 }

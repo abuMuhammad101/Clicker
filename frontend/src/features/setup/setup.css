@@ -1,25 +1,271 @@
 /*
- * Setup: one quiet canvas. The company sits at the centre of a ring and its
- * lists arrive around it as the questions are answered; one small question
- * sits below. Tokens only. Motion only answers an action, and none of it runs
- * under prefers-reduced-motion.
+ * Setup: the question on the left, the owner's own Clicker on the right,
+ * holding only what they have answered. Both start on the same line, so the
+ * eye goes from the question to where its answer lands. Below 960px there is
+ * only the question. Tokens only. Motion only answers an action, and none of
+ * it runs under prefers-reduced-motion.
  */
 .setup {
+  --setup-line: clamp(var(--space-11), 16vh, 144px);
   min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(440px, 5fr) 7fr;
+  background: var(--surface);
+  color: var(--text);
+}
+.setup__side {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: var(--ground);
-  color: var(--text);
   padding: 0 var(--page-gutter) var(--space-10);
+}
+.setup__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  min-width: 0;
+  padding: var(--setup-line) var(--space-10) var(--space-10);
+  background: var(--ground);
+  border-left: 1px solid var(--border-subtle);
+}
+
+/* The preview: the app's own shape, at the app's own sizes. */
+.setup-preview {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  max-width: 880px;
+  height: 100%;
+  max-height: 560px;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+  font-size: var(--text-sm);
+}
+.setup-preview__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5);
+  background: var(--surface-sunken);
+  border-right: 1px solid var(--border-subtle);
+}
+.setup-preview__company {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 28px;
+  margin-bottom: var(--space-5);
+  font-weight: var(--weight-semibold);
+}
+.setup-preview__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: var(--text-micro);
+}
+.setup-preview__name,
+.setup-preview__list > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.setup-preview__list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+.setup-preview__list:has(svg) {
+  animation: setup-arrive var(--duration-slow) var(--ease-out);
+}
+.setup-preview__list--at {
+  background: var(--surface-selected);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.setup-preview__list svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+.setup-preview__list--at svg {
+  color: var(--accent);
+}
+.setup-preview__count {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+.setup-preview__page {
+  min-width: 0;
+  padding: var(--space-6) var(--space-7);
+  overflow: hidden;
+}
+.setup-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  height: 28px;
+  margin-bottom: var(--space-6);
+}
+.setup-preview__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+.setup-preview__add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: var(--weight-medium);
+}
+.setup-preview__add svg {
+  width: 14px;
+  height: 14px;
+}
+.setup-preview__bar {
+  flex: none;
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--border-subtle);
+}
+.setup-preview__side .setup-preview__bar {
+  background: var(--border);
+}
+.setup-preview__bar--tall {
+  height: 12px;
+}
+.setup-preview__waiting > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--row-height);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.setup-preview__waiting > .setup-preview__heads,
+.setup-preview__table th {
+  height: 28px;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-normal);
+}
+
+.setup-preview__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.setup-preview__table th {
+  padding: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.setup-preview__table th + th,
+.setup-preview__table td + td {
+  padding-left: var(--space-5);
+}
+.setup-preview__table th.setup-preview__number {
+  text-align: right;
+}
+.setup-preview__table th.setup-preview__here {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.setup-preview__table td {
+  height: var(--row-height);
+  padding: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.setup-preview__table .list-cell {
+  min-width: 0;
+  max-width: none;
+}
+.setup-preview__table td:first-child {
+  font-weight: var(--weight-medium);
+}
+/* Being typed: there, but not yet theirs. */
+.setup-preview__typing .list-cell,
+.setup-preview__typing .list-cell * {
+  color: var(--text-muted);
+}
+.setup-preview__saved {
+  animation: setup-fade var(--duration-slow) var(--ease-out);
+}
+
+.setup-preview__steps,
+.setup-preview__built {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.setup-preview__steps li,
+.setup-preview__built li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--row-height);
+  border-top: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.setup-preview__steps span {
+  min-width: 20px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.setup-preview__built li {
+  gap: var(--space-3);
+}
+.setup-preview__built strong {
+  min-width: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.setup-preview__names {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--space-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  text-align: right;
 }
 
 .setup__top {
   align-self: stretch;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
+  /* What is left above the line both halves start on. */
+  height: var(--setup-line);
+  padding-bottom: calc(var(--setup-line) - var(--space-11));
 }
 .setup__count {
   display: flex;
@@ -36,102 +282,10 @@
   background: var(--text);
 }
 
-/* The ring */
-.setup-orbit {
-  position: relative;
-  flex: none;
-  margin-top: clamp(var(--space-6), 6vh, 72px);
-}
-.setup-orbit__lines {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-}
-.setup-orbit__ring {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 1;
-}
-.setup-orbit__spoke {
-  stroke: var(--border);
-  stroke-width: 1;
-  stroke-dasharray: 3 4;
-  animation: setup-fade var(--duration-slow) var(--ease-out);
-}
-.setup-orbit__core {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  max-width: 150px;
-  padding: var(--space-4) var(--space-6);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  text-align: center;
-  overflow-wrap: anywhere;
-  line-height: var(--leading-tight);
-  animation: setup-fade var(--duration-base) var(--ease-out);
-}
-.setup-orbit__core--empty {
-  color: var(--text-muted);
-  font-weight: var(--weight-normal);
-}
-.setup-orbit__node {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: 24px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--text-micro);
-  white-space: nowrap;
-  animation: setup-arrive-node var(--duration-slow) var(--ease-out);
-  transition:
-    border-color var(--duration-base) var(--ease),
-    color var(--duration-base) var(--ease);
-}
-.setup-orbit__node svg {
-  width: 12px;
-  height: 12px;
-  color: var(--text-muted);
-}
-.setup-orbit__node--home {
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-.setup-orbit__node--home svg,
-.setup-orbit__node--live svg {
-  color: var(--accent);
-}
-.setup-orbit__node--live {
-  border-color: var(--accent-border);
-  color: var(--text);
-}
-
-.setup-orbit__node--at {
-  border-color: var(--accent);
-  box-shadow: var(--focus-halo);
-}
-.setup-orbit__count {
-  color: var(--accent);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  animation: setup-arrive var(--duration-slow) var(--ease-out);
-}
-
 /* The question */
 .setup__tally {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-3) var(--space-6);
   margin: var(--space-5) 0 0;
   color: var(--text-secondary);
@@ -143,23 +297,15 @@
 }
 .setup__form {
   width: 100%;
-  max-width: 360px;
-  margin-top: var(--space-9);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+  max-width: 440px;
 }
 .setup__question {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   animation: setup-arrive var(--duration-slow) var(--ease-out);
 }
 .setup__title {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-figure-sm);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-tight);
   text-wrap: pretty;
@@ -170,6 +316,7 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
+  text-wrap: pretty;
 }
 .setup__aside,
 .setup__legend {
@@ -197,7 +344,6 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  text-align: center;
   transition:
     border-color var(--duration-instant) var(--ease),
     box-shadow var(--duration-instant) var(--ease);
@@ -226,15 +372,7 @@
   pointer-events: none;
 }
 
-.setup__form--wide {
-  max-width: 560px;
-}
-/* Wide enough for a pack's examples on one line. */
-.setup__form:has(.setup__options) {
-  max-width: 420px;
-}
-
-/* Packs: two quiet rows */
+/* Packs: quiet rows */
 .setup__options {
   width: 100%;
   min-width: 0; /* a fieldset is otherwise as wide as its longest line */
@@ -306,7 +444,6 @@
 .setup__chips {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-3);
   border: 0;
   margin: 0;
@@ -350,7 +487,6 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: var(--space-3);
   counter-reset: step;
 }
@@ -380,10 +516,12 @@
   color: var(--text-muted);
 }
 
-/* Foot */
+/* Foot. A button with no edge of its own lines its words up with the question. */
+.setup__foot > :first-child[data-variant='ghost'] {
+  margin-left: calc(-1 * var(--space-6));
+}
 .setup__foot {
   display: flex;
-  justify-content: center;
   gap: var(--space-3);
   margin-top: var(--space-8);
 }
@@ -409,12 +547,6 @@
     transform: translateY(6px);
   }
 }
-@keyframes setup-arrive-node {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.85);
-  }
-}
 @keyframes setup-fade {
   from {
     opacity: 0;
@@ -424,9 +556,30 @@
 @media (prefers-reduced-motion: reduce) {
   .setup__question,
   .setup__doing,
-  .setup-orbit__core,
-  .setup-orbit__node,
-  .setup-orbit__spoke {
+  .setup-preview__list:has(svg),
+  .setup-preview__saved {
     animation: none;
+  }
+}
+
+/* No room for both: the question alone, and what was added listed under it. */
+@media (max-width: 960px) {
+  .setup {
+    --setup-line: 88px;
+    display: block;
+  }
+  .setup__stage {
+    display: none;
+  }
+}
+@media (min-width: 961px) {
+  /* The preview already shows these; they stay for screen readers. */
+  .setup__tally,
+  .setup .quick-add__added {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
