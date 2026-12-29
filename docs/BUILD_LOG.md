@@ -2374,3 +2374,12 @@ Hassan asked for a generic module instead of the water utility. New app `recurri
 - The `water` app stays installed but no company is offered it. A company that had chosen the recurring pack before this keeps its water records in the database but no longer sees them.
 - **Not moved:** recovery cases (chasing overdue accounts). Overdue invoices still show in the invoice views.
 - **Next single action:** Spaces and goods, on the stock ledger.
+
+## 2026-12-29 | cloud container | Spaces and goods
+
+New app `spaces` and pack "Spaces and storage": spaces with a size, and bookings that give part of one to a customer for some dates. A space is never booked beyond its size on any day. A booking can name the subscription that bills it, where recurring billing runs.
+
+- Stock can belong to a customer: `StockMove.owner` and `StockLevel.owner` (migration `stock/0002`), and a "Given back to its owner" entry. A customer's goods are never sold, never counted as the company's own, and can't go below zero.
+- `Schema.field_requires` hides a field about a part the company doesn't run (a shop is not asked whose goods they are). Server-side; no renderer change.
+- Not built: charging by weight or by day, and a link from a customer's goods to the space they sit in.
+- **Next single action:** Hassan tries the pull request.

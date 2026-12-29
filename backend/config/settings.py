@@ -64,6 +64,12 @@ CLICKER_JOURNEYS = {
         'top_role': 'Manager',
         'roles': ['Manager', 'Billing officer', 'Cashier', 'Auditor'],
     },
+    # Room customers take up, and what of theirs is kept in it.
+    'spaces': {
+        'apps': ['spaces', 'stock'],
+        'top_role': 'Owner',
+        'roles': ['Owner', 'Accounts', 'Clerk', 'Auditor'],
+    },
     # The water utility the recurring module grew out of. Offered to no new company; a host can still fix it.
     'water': {
         'apps': ['water'],
@@ -186,6 +192,7 @@ INSTALLED_APPS = [
     'clearance',
     'stock',
     'recurring',
+    'spaces',
     'schema',
     'data',
     'userstate',

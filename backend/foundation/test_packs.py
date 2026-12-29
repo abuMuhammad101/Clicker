@@ -39,7 +39,7 @@ class PackSetupTests(TestCase):
         body = self.manager_client.get('/api/workspace/').json()
         self.assertTrue(body['needs_setup'])
         self.assertTrue(body['can_set_up'])
-        self.assertEqual([p['key'] for p in body['packs']], ['jobs', 'recurring', 'general', 'trading', 'spend'])
+        self.assertEqual([p['key'] for p in body['packs']], ['jobs', 'recurring', 'general', 'trading', 'spaces', 'spend'])
         self.assertNotIn('journey', body['packs'][0])
 
     def test_the_preview_names_only_the_packs_own_lists_home_first(self):
@@ -48,7 +48,7 @@ class PackSetupTests(TestCase):
         self.assertEqual(models[0], 'clearance.job')
         self.assertTrue(all(model.startswith('clearance.') for model in models))
         self.assertIn('Owner', jobs['roles'])
-        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][4])
+        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][5])
 
     def test_choosing_a_pack_sets_the_company_up_and_audits_it(self):
         response = self.choose(name='Harbour Gate', pack='jobs')
