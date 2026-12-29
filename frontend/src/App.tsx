@@ -80,7 +80,7 @@ function SetupGate({ children }: { children: React.ReactNode }) {
 
   if (workspace === null) return <div className="boot-screen" aria-busy="true" />
   if (workspace !== 'failed' && workspace.needs_setup && workspace.can_set_up) {
-    return <SetupPage workspace={workspace} onDone={(next) => window.location.replace(next.home ?? '/')} />
+    return <SetupPage workspace={workspace} onDone={() => window.location.replace('/')} />
   }
   return <WorkspaceContext.Provider value={workspace === 'failed' ? null : workspace}>{children}</WorkspaceContext.Provider>
 }

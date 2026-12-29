@@ -37,7 +37,8 @@ class ShopTests(TestCase):
 
     def invoice(self, quantity, branch):
         bill = actions.create(self.ctx, Bill, customer=self.buyer, branch=branch)
-        line = self.post('billing/billline', bill=bill.pk, product=self.dates.pk, quantity=quantity)
+        line = self.post('billing/billline', bill=bill.pk, product=self.dates.pk, quantity=quantity,
+                         description=None, unit_price=None)  # what a form sends for a field left empty
         self.assertEqual(line['values']['description'], 'Ajwa dates')
         self.assertEqual(line['values']['unit_price'], '2400.00')
         return Bill.objects.get(pk=bill.pk)
@@ -62,7 +63,10 @@ class ShopTests(TestCase):
         self.assertEqual(self.held(self.clifton), Decimal('10'))  # a draft moves nothing
         actions.perform_transition(self.ctx, bill, 'post')
         self.assertEqual(self.held(self.clifton), Decimal('7.5'))
+        # Someone's own note that happens to name the bill is not the bill's doing.
+        self.post('stock/stockmove', product=self.dates.pk, kind='sold', quantity='1', branch=self.saddar.pk, note=bill.number)
         actions.perform_transition(self.ctx, Bill.objects.get(pk=bill.pk), 'cancel')
+        self.assertEqual(self.held(self.saddar), Decimal('-1'))
         self.assertEqual(self.held(self.clifton), Decimal('10'))
 
     def test_a_line_with_no_product_still_needs_a_description_and_a_price(self):
@@ -87,5 +91,5 @@ class ShopTests(TestCase):
     def test_an_entry_is_never_edited(self):
         move = self.receive('5')
         response = self.client_.patch(f'/api/data/stock/stockmove/{move["id"]}/', {'quantity': '9'}, format='json')
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 403)
         self.assertEqual(self.held(self.saddar), Decimal('5'))

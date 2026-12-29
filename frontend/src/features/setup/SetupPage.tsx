@@ -5,12 +5,14 @@ import { Button } from '@/components/ui/button'
 import { ApiError, apiSend } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ModelIcon } from '@/shell/ModelIcon'
+import { fetchGuide, type Guide, type GuideStep } from '@/features/guide/guide'
+import { QuickAdd } from '@/features/guide/QuickAdd'
 import type { PackOption, Workspace } from './workspace'
 import './setup.css'
 
 type Errors = Record<string, string[]>
 type Question = 'name' | 'pack' | 'also' | 'noun' | 'steps' | 'parts'
-type Phase = 'asking' | 'building' | 'ready'
+type Phase = 'asking' | 'building' | 'filling' | 'ready'
 
 const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1)
 /** How long each line of the build list waits before it ticks: the work is real, the pacing is for reading it. */
@@ -25,7 +27,10 @@ function reducedMotion() {
  * itself beside the questions as they are answered (the company's name in
  * the sidebar, the pack's lists (and any second way of working), the company's word for one piece of work,
  * the steps it moves through). Then the real setup runs, each thing it did
- * ticks off, and the person lands in the list they just named.
+ * ticks off, and the same page goes on to ask what only the owner knows
+ * (their branches, what they sell, who works there), each answer a real record
+ * the moment it is added. Every one of those can be skipped: the home page
+ * carries on from wherever they stopped.
  *
  * Every question, option and preview line comes from GET /api/workspace/, so
  * a new pack appears here with no change. The page only posts what the server
@@ -43,6 +48,9 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   const [errors, setErrors] = useState<Errors>({})
   const [ticked, setTicked] = useState(0)
   const [result, setResult] = useState<Workspace | null>(null)
+  // What the owner adds once the company exists: the steps that ask a question, one at a time.
+  const [guide, setGuide] = useState<Guide | null>(null)
+  const [filling, setFilling] = useState(0)
   const firstField = useRef<HTMLElement | null>(null)
   const pack = workspace.packs.find((option) => option.key === packKey) ?? null
   // Other ways of working that can run beside the chosen one. The core alone has nothing to add to.
@@ -164,12 +172,47 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       ]
     : []
 
+  const asks = (guide?.steps ?? []).filter((step) => step.ask)
+  const asking = phase === 'filling' ? asks[filling] : undefined
+
+  /** The guide as the server counts it now. Without it, setup still finishes. */
+  async function readGuide() {
+    const next = await fetchGuide().catch(() => null)
+    if (next) setGuide(next)
+    return next
+  }
+
+  async function startFilling() {
+    const next = await readGuide()
+    setPhase(next?.steps.some((step) => step.ask) ? 'filling' : 'ready')
+  }
+
+  async function nextAsk() {
+    // Read again first: the shelves to count are the products just added.
+    await readGuide()
+    if (filling < asks.length - 1) setFilling(filling + 1)
+    else setPhase('ready')
+  }
+
+  /** Shown at once; the server's own count replaces it at the next question. */
+  function noteAdded(step: GuideStep, name: string) {
+    setGuide(
+      (current) =>
+        current && {
+          ...current,
+          steps: current.steps.map((s) =>
+            s.route === step.route ? { ...s, count: s.count + 1, done: true, named: [name, ...s.named].slice(0, 8) } : s,
+          ),
+        },
+    )
+  }
+
   useEffect(() => {
     if (phase !== 'building') return
     if (reducedMotion()) {
       if (result) {
         setTicked(work.length)
-        setPhase('ready')
+        void startFilling()
       }
       return
     }
@@ -179,11 +222,13 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       return () => window.clearTimeout(timer)
     }
     if (result && ticked >= work.length) {
-      const timer = window.setTimeout(() => setPhase('ready'), TICK_MS * 2)
+      const timer = window.setTimeout(() => void startFilling(), TICK_MS * 2)
       return () => window.clearTimeout(timer)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, ticked, result, work.length])
 
+  const built = (guide?.steps ?? []).filter((step) => step.ask && step.count > 0)
   const formError = (errors.form || errors.detail)?.[0]
   const doing = phase === 'building' ? work[Math.min(ticked, work.length - 1)] : null
 
@@ -195,6 +240,13 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
           <span className="setup__count" aria-label={`Question ${index + 1} of ${questions.length}`}>
             {questions.map((q, i) => (
               <span key={q} className={cn('setup__dot', i <= index && 'setup__dot--on')} />
+            ))}
+          </span>
+        )}
+        {asking && (
+          <span className="setup__count" aria-label={`Question ${filling + 1} of ${asks.length}`}>
+            {asks.map((step, i) => (
+              <span key={step.route} className={cn('setup__dot', i <= filling && 'setup__dot--on')} />
             ))}
           </span>
         )}
@@ -210,6 +262,8 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
         phase={phase}
         ticked={ticked}
         neutral={neutral}
+        built={guide?.steps ?? []}
+        at={asking}
       />
 
       {phase === 'asking' && (
@@ -438,10 +492,29 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
         </div>
       )}
 
+      {asking && (
+        <div className="setup__form setup__form--wide">
+          <div className="setup__question" key={asking.route}>
+            <h1 className="setup__title">{asking.ask}</h1>
+            <p className="setup__lead">{asking.why}</p>
+            <QuickAdd step={asking} onAdded={noteAdded} onNext={() => void nextAsk()} />
+          </div>
+        </div>
+      )}
+
       {phase === 'ready' && result && pack && (
         <div className="setup__form">
           <div className="setup__question">
-            <h1 className="setup__title">Welcome to your Clicker, {company}</h1>
+            <h1 className="setup__title">{built.length ? `${company}, built by you` : `Welcome to your Clicker, ${company}`}</h1>
+            {built.length > 0 && (
+              <p className="setup__tally">
+                {built.map((step) => (
+                  <span key={step.route}>
+                    <strong>{step.count}</strong> {step.count === 1 ? step.noun : step.nouns.toLowerCase()}
+                  </span>
+                ))}
+              </p>
+            )}
             <p className="setup__lead">
               It speaks your language now.
               {pack.steps[0]
@@ -452,7 +525,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
           </div>
           <div className="setup__foot">
             <Button type="button" className="setup__go" autoFocus onClick={() => onDone(result)}>
-              Open {capital(many ?? pack.home_label ?? pack.label)}
+              See {company}
               <ArrowRight aria-hidden />
             </Button>
           </div>
@@ -487,6 +560,8 @@ function Orbit({
   phase,
   ticked,
   neutral,
+  built,
+  at,
 }: {
   company: string
   named: boolean
@@ -497,11 +572,21 @@ function Orbit({
   phase: Phase
   ticked: number
   neutral: boolean
+  /** How many of each the owner has added so far, and which one is being asked for. */
+  built: GuideStep[]
+  at?: GuideStep
 }) {
   const parts = [
     ...(pack?.parts ?? []).filter((part) => !off.includes(part.model)),
     ...added.flatMap((option) => option.added ?? []),
-  ]
+  ].filter((part, i, all) => all.findIndex((other) => other.model === part.model) === i)
+  // Lists every company has join the ring when the owner is asked for them.
+  for (const step of built) {
+    const model = `${step.app_label}.${step.model}`
+    if (step.ask && phase !== 'asking' && !parts.some((part) => part.model === model))
+      parts.push({ model, label: step.nouns, icon: step.icon, home: false })
+  }
+  const countOf = (model: string) => built.find((step) => `${step.app_label}.${step.model}` === model)?.count ?? 0
   const size = 300
   const radius = 120
   const placed = parts.map((part, i) => {
@@ -526,7 +611,8 @@ function Orbit({
           className={cn(
             'setup-orbit__node',
             part.home && 'setup-orbit__node--home',
-            phase !== 'asking' && ticked >= 2 && 'setup-orbit__node--live',
+            (phase === 'building' ? ticked >= 2 : countOf(part.model) > 0) && 'setup-orbit__node--live',
+            at && `${at.app_label}.${at.model}` === part.model && 'setup-orbit__node--at',
           )}
           style={{ left: x, top: y }}
         >
@@ -534,6 +620,11 @@ function Orbit({
           <span key={part.home ? many ?? '' : ''}>
             {part.home && many ? capital(many) : (neutral && part.neutral_label) || part.label}
           </span>
+          {countOf(part.model) > 0 && (
+            <span key={`count-${countOf(part.model)}`} className="setup-orbit__count">
+              {countOf(part.model)}
+            </span>
+          )}
         </span>
       ))}
     </div>

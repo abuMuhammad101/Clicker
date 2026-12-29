@@ -183,7 +183,7 @@ class Bill(ClickerModel):
             },
         ]
         related_lists = [
-            {'relation': 'lines', 'label': 'Lines', 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']},
+            {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']},
             {'relation': 'allocations', 'label': 'Payments applied', 'columns': ['payment', 'amount', 'reversed']},
             {'relation': 'adjustments', 'label': 'Adjustments', 'columns': ['number', 'kind', 'amount', 'state']},
         ]
@@ -345,7 +345,7 @@ class Bill(ClickerModel):
 
     def check_post(self, user):
         if not self.lines.exists():
-            return 'Add at least one line before posting.'
+            return 'Add at least one item before posting.'
         return None
 
     def freeze(self, ctx):
@@ -385,12 +385,17 @@ class BillLine(ClickerModel):
 
     class Meta:
         ordering = ['id']
-        verbose_name = 'bill line'
+        verbose_name = 'item'
 
     class Schema:
         icon = 'list'
         nav = False
         display_field = 'description'
+        groups = [
+            {'label': 'Item', 'fields': ['bill', 'product', 'description', 'quantity', 'unit_price', 'amount']},
+            # Only work done on someone's behalf passes costs on.
+            {'label': 'Costs passed on', 'fields': ['pass_through'], 'requires': ['clearance.job']},
+        ]
         field_types = {'unit_price': 'currency'}
         on_save = 'on_save'
         list_display = ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']

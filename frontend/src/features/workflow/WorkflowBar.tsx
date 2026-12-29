@@ -140,6 +140,8 @@ export function NextStep({
         />
       )
     }
+    // The way forward is shut and only a way out is open: what is missing is the news, not the way out.
+    if (!primary && status.held_back?.length) return <Sentence lead={status.held_back.join(' ')} />
     return (
       <Sentence
         lead={`Ready to ${either(available)}.`}

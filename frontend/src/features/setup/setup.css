@@ -116,7 +116,31 @@
   color: var(--text);
 }
 
+.setup-orbit__node--at {
+  border-color: var(--accent);
+  box-shadow: var(--focus-halo);
+}
+.setup-orbit__count {
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  animation: setup-arrive var(--duration-slow) var(--ease-out);
+}
+
 /* The question */
+.setup__tally {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-5) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+.setup__tally strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
 .setup__form {
   width: 100%;
   max-width: 360px;
@@ -200,6 +224,10 @@
   width: 1px;
   height: 1px;
   pointer-events: none;
+}
+
+.setup__form--wide {
+  max-width: 560px;
 }
 
 /* Packs: two quiet rows */

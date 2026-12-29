@@ -45,7 +45,7 @@ class ModelRecordSerializer(serializers.ModelSerializer):
         # has one meaning for "no value" regardless of how Django stores it.
         data = dict(data)
         meta = self.Meta.model._meta
-        for name, value in data.items():
+        for name, value in list(data.items()):
             if value is not None:
                 continue
             try:
@@ -54,6 +54,9 @@ class ModelRecordSerializer(serializers.ModelSerializer):
                 continue
             if isinstance(field, (djm.CharField, djm.TextField)) and not field.null:
                 data[name] = ''
+            elif self.instance is None and field.blank and not field.null:
+                # Left empty on a new record, and the model answers for it (a line's price, from its product).
+                del data[name]
         return super().to_internal_value(data)
 
     def validate(self, attrs):

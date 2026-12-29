@@ -101,6 +101,7 @@ def steps_for(user, company):
             'app_label': model._meta.app_label,
             'model': model._meta.model_name,
             'route': route,
+            'icon': words.icon(model, getattr(model.Schema, 'icon', None)),
             'title': say('title'),
             'why': say('why'),
             'tip': say('tip'),

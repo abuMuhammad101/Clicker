@@ -177,3 +177,7 @@
     display: none;
   }
 }
+
+.recents__greeting + .recents__guide {
+  margin-top: var(--space-8);
+}

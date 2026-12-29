@@ -99,9 +99,12 @@ export function DecimalField({
             setRaw(candidate)
             onChange?.(parseDecimalInput(candidate))
           }}
-          onFocus={() => {
+          onFocus={(event) => {
+            const input = event.target
             setFocused(true)
             setRaw(toRawDecimalString(value))
+            // Typing replaces what is there, as in a spreadsheet: "1" and then "2.5" is 2.5, never 12.5.
+            requestAnimationFrame(() => input.select())
           }}
           onBlur={() => setFocused(false)}
           disabled={disabled}

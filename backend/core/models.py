@@ -85,7 +85,7 @@ class Branch(ClickerModel):
         guide = {
             'order': 10,
             'title': 'Add your branches',
-            'why': 'Every shop, warehouse or office, so people, records and invoices know where they belong.',
+            'why': 'Every shop, warehouse or office you have.',
             'tip': 'A name is enough. The address and phone print on that branch’s invoices.',
             'ask': 'Where does {company} work from?',
             'quick': ['name', 'city'],

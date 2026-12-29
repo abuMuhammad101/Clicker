@@ -380,11 +380,23 @@ function EditableForm({
   // unsaved-changes dialog — the href it would have gone to.
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(null)
 
+  const latestAbsorb = useRef<(saved: RecordEnvelope) => void>(() => {})
   // A record this form points at was renamed somewhere else: its label here
   // follows, so "Country: United States" never lags behind the real name.
   useRecordChanged((change) => {
     // This very record, changed from somewhere else on the screen: show it as it now is.
     if (record && change.record.id === record.id && change.model.app_label === appLabel && change.model.model === model) absorb(change.record)
+    // One of this record's own (a line on it): what is calculated from them, and the steps open now, follow.
+    else if (
+      record &&
+      schema.related_lists?.some(({ target }) => target.app_label === change.model.app_label && target.model === change.model.model)
+    ) {
+      void apiGet<RecordEnvelope>(`/data/${appLabel}/${model}/${record.id}/`)
+        .then((fresh) => latestAbsorb.current(fresh))
+        .catch(() => {
+          // What is on screen is still the record as it was loaded.
+        })
+    }
     setLabels((current) => {
       let next = current
       for (const [name, field] of Object.entries(schema.fields)) {
@@ -531,6 +543,11 @@ function EditableForm({
     setBaseline(saved.values)
     setLabels(saved.labels)
   }
+
+  // For a record that arrives later: whatever was typed meanwhile is kept, not what had been typed when it was asked for.
+  useEffect(() => {
+    latestAbsorb.current = absorb
+  })
 
   /** The same, for a change made here. */
   const accept = (saved: RecordEnvelope) => {

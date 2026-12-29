@@ -67,7 +67,14 @@ def can(user, model, action):
         return False
     if action != 'view' and is_system_managed(model):
         return False
+    if action in ('change', 'delete') and is_append_only(model):
+        return False
     return user.has_perm(model_permission(model, action))
+
+
+def is_append_only(model):
+    """A record of what happened (a stock entry): added, read, and never changed by anyone."""
+    return bool(getattr(getattr(model, 'Schema', None), 'append_only', False))
 
 
 def is_system_managed(model):

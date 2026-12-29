@@ -88,6 +88,10 @@ class StockMove(ClickerModel):
     to_branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name='stock_arrivals', null=True, blank=True)
     date = models.DateField(default=timezone.localdate)
     note = models.CharField(max_length=255, blank=True)
+    # What caused it, when a person didn't type it: how a cancelled bill finds its own goods.
+    bill = models.ForeignKey(
+        'billing.Bill', on_delete=models.PROTECT, related_name='stock_moves', null=True, blank=True, editable=False
+    )
 
     class Meta:
         ordering = ['-date', '-id']
@@ -96,11 +100,14 @@ class StockMove(ClickerModel):
 
     class Schema:
         icon = 'arrow-left-right'
+        # A record of what happened: corrected by another entry, never changed.
+        append_only = True
+        read_only_fields = ['bill']
         display_field = 'label'
         on_save = 'on_save'
-        list_display = ['date', 'product', 'kind', 'quantity', 'branch', 'note']
+        list_display = ['date', 'product', 'kind', 'quantity', 'branch', 'bill', 'note']
         list_sort = [{'field': 'date', 'direction': 'desc'}]
-        groups = [{'label': 'Stock', 'fields': ['product', 'kind', 'quantity', 'branch', 'to_branch', 'date', 'note']}]
+        groups = [{'label': 'Stock', 'fields': ['product', 'kind', 'quantity', 'branch', 'to_branch', 'date', 'note', 'bill']}]
         visible_when = {'to_branch': {'field': 'kind', 'equals': 'transfer'}}
         default_grants = {SALESPERSON: ['view_stockmove'], 'Accounts': ['view_stockmove']}
         guide = {
@@ -122,8 +129,6 @@ class StockMove(ClickerModel):
         return self.label
 
     def clean(self):
-        if self.pk:
-            raise ValidationError('Stock entries are a record of what happened. Add another entry to correct one.')
         if self.kind == self.KIND_TRANSFER:
             if not self.to_branch_id or self.to_branch_id == self.branch_id:
                 raise ValidationError({'to_branch': 'Choose the branch it went to.'})

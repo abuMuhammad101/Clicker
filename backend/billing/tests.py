@@ -72,7 +72,7 @@ class BillTests(BillingWorld, TestCase):
         bill = self.officer_client.post(BILLS, {'customer': self.acme.pk}, format='json').json()
         response = self.officer_client.post(f'{BILLS}{bill["id"]}/transitions/post/', format='json')
         self.assertEqual(response.status_code, 409)
-        self.assertIn('at least one line', response.json()['detail'])
+        self.assertIn('at least one item', response.json()['detail'])
 
     def test_only_a_customer_can_be_billed(self):
         supplier = Contact.objects.create(name='Only a vendor', type='company', is_vendor=True)

@@ -12,6 +12,8 @@ const TAB_ROWS = 25
 
 interface Tab {
   key: string
+  /** Keeps its place in the strip with nothing in it. */
+  lead?: boolean
   label: string
   count?: number | null
   panel: ReactNode
@@ -49,17 +51,18 @@ export function RecordTabs({
   const listTabs: Tab[] = lists.map((list) => ({
     key: list.name,
     label: list.label,
+    lead: list.lead && list.can_add,
     count: totals[list.name] ?? null,
     panel: <RelatedList parent={parent} list={list} bare rows={TAB_ROWS} onTotal={(total) => report(list.name, total)} />,
   }))
   // In strip order: the record's details, what it has (a list keeps its tab until its count says it is empty),
-  // then its activity. Empty lists only ever live in More.
+  // then its activity. Empty lists live in More, but for the one a new record is waiting for.
   const primary: Tab[] = [
     ...(details ? [{ key: 'details', label: 'Details', panel: details }] : []),
-    ...listTabs.filter((tab) => tab.count !== 0),
+    ...listTabs.filter((tab) => tab.count !== 0 || tab.lead),
     { key: 'activity', label: 'Activity', panel: activity },
   ]
-  const empty = listTabs.filter((tab) => tab.count === 0)
+  const empty = listTabs.filter((tab) => tab.count === 0 && !tab.lead)
 
   // How many of the primary tabs fit whole, measured from an unseen copy of the strip.
   const strip = useRef<HTMLDivElement>(null)

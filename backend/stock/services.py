@@ -45,7 +45,7 @@ def sell(ctx, bill):
             continue
         actions.create(
             ctx, StockMove, product=line.product, kind=StockMove.KIND_SOLD, quantity=line.quantity,
-            branch=branch, date=bill.issue_date, note=bill.number,
+            branch=branch, date=bill.issue_date, bill=bill,
         )
 
 
@@ -55,8 +55,8 @@ def unsell(ctx, bill):
 
     if not running():
         return
-    for move in StockMove.objects.filter(kind=StockMove.KIND_SOLD, note=bill.number):
+    for move in StockMove.objects.filter(kind=StockMove.KIND_SOLD, bill=bill):
         actions.create(
             ctx, StockMove, product=move.product, kind=StockMove.KIND_RETURNED, quantity=move.quantity,
-            branch=move.branch, note=f'{bill.number} cancelled',
+            branch=move.branch, bill=bill, note='Bill cancelled',
         )

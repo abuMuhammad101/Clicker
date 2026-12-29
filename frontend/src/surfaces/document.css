@@ -33,6 +33,12 @@
 }
 
 .document-head,
+.document-head__line {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
 .document-meta {
   display: flex;
   justify-content: space-between;
