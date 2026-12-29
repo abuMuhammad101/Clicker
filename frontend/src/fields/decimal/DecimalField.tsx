@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { decimalParts } from '@/lib/money'
@@ -56,6 +56,15 @@ export function DecimalField({
     if (!focused) setRaw(toRawDecimalString(value))
   }, [value, focused])
 
+  // Typing replaces what is there, as in a spreadsheet: "1" and then "2.5" is 2.5, never 12.5. Selected as soon
+  // as the raw value is in the box, so nothing typed can land first; a click places the caret after that, so
+  // the first click selects again as it ends.
+  const input = useRef<HTMLInputElement>(null)
+  const arriving = useRef(false)
+  useLayoutEffect(() => {
+    if (focused) input.current?.select()
+  }, [focused])
+
   if (loading) {
     return (
       <FieldShell label={label} required={required} computed={computed}>
@@ -88,6 +97,7 @@ export function DecimalField({
           </span>
         )}
         <Input
+          ref={input}
           id={name}
           inputMode="decimal"
           value={showRaw ? raw : formatDecimalDisplay(value, decimalPlaces)}
@@ -99,12 +109,19 @@ export function DecimalField({
             setRaw(candidate)
             onChange?.(parseDecimalInput(candidate))
           }}
-          onFocus={(event) => {
-            const input = event.target
+          onFocus={() => {
+            arriving.current = true
             setFocused(true)
             setRaw(toRawDecimalString(value))
-            // Typing replaces what is there, as in a spreadsheet: "1" and then "2.5" is 2.5, never 12.5.
-            requestAnimationFrame(() => input.select())
+          }}
+          onMouseUp={(event) => {
+            const box = event.currentTarget
+            // A drag chose part of it on purpose; a plain click didn't.
+            if (arriving.current && box.selectionStart === box.selectionEnd) box.select()
+            arriving.current = false
+          }}
+          onKeyDown={() => {
+            arriving.current = false
           }}
           onBlur={() => setFocused(false)}
           disabled={disabled}

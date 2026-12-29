@@ -61,8 +61,8 @@ export function GuidePanel({ guide, onHide }: { guide: Guide; onHide: () => void
               </Link>
               {step.done && (
                 <span className="guide-step__what">
-                  {step.named.slice(0, 3).join(', ')}
-                  {step.count > 3 && ` and ${step.count - 3} more`}
+                  {step.named.length === 0 ? step.count.toLocaleString() : step.named.slice(0, 3).join(', ')}
+                  {step.named.length > 0 && step.count > 3 && ` and ${step.count - 3} more`}
                 </span>
               )}
               {step === next && <span className="guide-step__what">{step.why}</span>}

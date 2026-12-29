@@ -110,7 +110,8 @@ def steps_for(user, company):
             'done': count > 0,
             'noun': names['one'],
             'nouns': _capital(names['many']),
-            'named': [display_label(record) for record in counted.order_by('-pk')[:NAMED]],
+            # Entries against something else (stock against products) have no name worth reading back: the count says it.
+            'named': [] if spec.get('each') else [display_label(record) for record in counted.order_by('-pk')[:NAMED]],
             'quick': list(spec.get('quick', ())),
             'preset': spec.get('preset', {}),
         }

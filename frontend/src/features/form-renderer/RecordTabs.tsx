@@ -57,9 +57,11 @@ export function RecordTabs({
   }))
   // In strip order: the record's details, what it has (a list keeps its tab until its count says it is empty),
   // then its activity. Empty lists live in More, but for the one a new record is waiting for.
+  // A lead list is what the record is made of (a bill's items), so with no column beside it, it comes first.
   const primary: Tab[] = [
+    ...(details ? listTabs.filter((tab) => tab.lead) : []),
     ...(details ? [{ key: 'details', label: 'Details', panel: details }] : []),
-    ...listTabs.filter((tab) => tab.count !== 0 || tab.lead),
+    ...listTabs.filter((tab) => (tab.lead ? !details : tab.count !== 0)),
     { key: 'activity', label: 'Activity', panel: activity },
   ]
   const empty = listTabs.filter((tab) => tab.count === 0 && !tab.lead)

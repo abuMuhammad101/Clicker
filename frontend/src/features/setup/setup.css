@@ -233,6 +233,7 @@
 /* Packs: two quiet rows */
 .setup__options {
   width: 100%;
+  min-width: 0; /* a fieldset is otherwise as wide as its longest line */
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
@@ -281,9 +282,6 @@
 .setup-option__hint {
   font-size: var(--text-micro);
   color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .setup-option__tick {
   flex: none;
