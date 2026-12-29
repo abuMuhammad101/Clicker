@@ -1,12 +1,10 @@
 /*
- * Setup: the question on the left, the owner's own Clicker on the right,
- * holding only what they have answered. Both start on the same line, so the
- * eye goes from the question to where its answer lands. Below 960px there is
- * only the question. Tokens only. Motion only answers an action, and none of
+ * Setup: the question on the left, a map of their company on the
+ * right, holding only what they have answered. Below 1080px there is only the
+ * question. Tokens only. Motion only answers an action, and none of
  * it runs under prefers-reduced-motion.
  */
 .setup {
-  --setup-line: clamp(var(--space-11), 16vh, 144px);
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(440px, 5fr) 7fr;
@@ -23,238 +21,15 @@
 .setup__stage {
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: calc(100vh - 2 * var(--space-5));
   min-width: 0;
-  padding: var(--setup-line) var(--space-10) var(--space-10);
-  background: var(--ground);
-  border-left: 1px solid var(--border-subtle);
-}
-
-/* The preview: the app's own shape, at the app's own sizes. */
-.setup-preview {
-  display: grid;
-  grid-template-columns: 184px minmax(0, 1fr);
-  max-width: 880px;
-  height: 100%;
-  max-height: 560px;
-  margin: 0 auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  overflow: hidden;
-  font-size: var(--text-sm);
-}
-.setup-preview__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  margin: var(--space-5) var(--space-5) var(--space-5) 0;
   padding: var(--space-5);
-  background: var(--surface-sunken);
-  border-right: 1px solid var(--border-subtle);
-}
-.setup-preview__company {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  height: 28px;
-  margin-bottom: var(--space-5);
-  font-weight: var(--weight-semibold);
-}
-.setup-preview__mark {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--text-on-accent);
-  font-size: var(--text-micro);
-}
-.setup-preview__name,
-.setup-preview__list > span:nth-child(2) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.setup-preview__list {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  height: 30px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-}
-.setup-preview__list:has(svg) {
-  animation: setup-arrive var(--duration-slow) var(--ease-out);
-}
-.setup-preview__list--at {
-  background: var(--surface-selected);
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-.setup-preview__list svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--text-muted);
-}
-.setup-preview__list--at svg {
-  color: var(--accent);
-}
-.setup-preview__count {
-  margin-left: auto;
-  color: var(--text-muted);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-normal);
-  font-variant-numeric: tabular-nums;
-}
-.setup-preview__page {
-  min-width: 0;
-  padding: var(--space-6) var(--space-7);
-  overflow: hidden;
-}
-.setup-preview__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-5);
-  height: 28px;
-  margin-bottom: var(--space-6);
-}
-.setup-preview__title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-semibold);
-}
-.setup-preview__add {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--control-height-sm);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--text-on-accent);
-  font-weight: var(--weight-medium);
-}
-.setup-preview__add svg {
-  width: 14px;
-  height: 14px;
-}
-.setup-preview__bar {
-  flex: none;
-  display: block;
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--border-subtle);
-}
-.setup-preview__side .setup-preview__bar {
-  background: var(--border);
-}
-.setup-preview__bar--tall {
-  height: 12px;
-}
-.setup-preview__waiting > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--row-height);
-  border-bottom: 1px solid var(--border-subtle);
-}
-.setup-preview__waiting > .setup-preview__heads,
-.setup-preview__table th {
-  height: 28px;
-  color: var(--text-muted);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-normal);
-}
-
-.setup-preview__table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-.setup-preview__table th {
-  padding: 0;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.setup-preview__table th + th,
-.setup-preview__table td + td {
-  padding-left: var(--space-5);
-}
-.setup-preview__table th.setup-preview__number {
-  text-align: right;
-}
-.setup-preview__table th.setup-preview__here {
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-.setup-preview__table td {
-  height: var(--row-height);
-  padding: 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.setup-preview__table .list-cell {
-  min-width: 0;
-  max-width: none;
-}
-.setup-preview__table td:first-child {
-  font-weight: var(--weight-medium);
-}
-/* Being typed: there, but not yet theirs. */
-.setup-preview__typing .list-cell,
-.setup-preview__typing .list-cell * {
-  color: var(--text-muted);
-}
-.setup-preview__saved {
-  animation: setup-fade var(--duration-slow) var(--ease-out);
-}
-
-.setup-preview__steps,
-.setup-preview__built {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.setup-preview__steps li,
-.setup-preview__built li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  height: var(--row-height);
-  border-top: 1px solid var(--border-subtle);
-  white-space: nowrap;
-}
-.setup-preview__steps span {
-  min-width: 20px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.setup-preview__built li {
-  gap: var(--space-3);
-}
-.setup-preview__built strong {
-  min-width: 20px;
-  font-variant-numeric: tabular-nums;
-}
-.setup-preview__names {
-  flex: 1;
-  min-width: 0;
-  margin-left: var(--space-5);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-muted);
-  text-align: right;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  /* The light comes from the company: the one wash of colour on the page. */
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%) var(--ground);
 }
 
 .setup__top {
@@ -263,9 +38,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* What is left above the line both halves start on. */
-  height: var(--setup-line);
-  padding-bottom: calc(var(--setup-line) - var(--space-11));
+  height: 64px;
 }
 .setup__count {
   display: flex;
@@ -280,6 +53,210 @@
 }
 .setup__dot--on {
   background: var(--text);
+}
+
+/* The map: the company at the centre, an orbit for each kind of thing. --hue is the orbit's own colour. */
+.map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.map__plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  font-size: var(--text-sm);
+}
+.map__lines {
+  position: absolute;
+  left: -380px;
+  top: -368px;
+  width: 760px;
+  height: 736px;
+  overflow: visible;
+  fill: none;
+}
+.map__orbit {
+  stroke: var(--border-strong);
+  stroke-dasharray: 2 6;
+  transition: stroke var(--duration-slow) var(--ease);
+}
+.map__orbit--known {
+  stroke: color-mix(in srgb, var(--hue) 28%, var(--border));
+  stroke-dasharray: none;
+}
+.map__orbit--at {
+  stroke: var(--hue);
+  stroke-width: 1.5;
+}
+.map__glow {
+  stroke: color-mix(in srgb, var(--hue) 6%, transparent);
+  stroke-width: 26;
+  animation: setup-fade var(--duration-slow) var(--ease-out);
+}
+.map__rim {
+  stroke: var(--accent-border);
+  stroke-width: 3;
+}
+.map__progress {
+  stroke: var(--accent);
+  stroke-width: 3;
+  transition: stroke-dashoffset var(--duration-slow) var(--ease-out);
+}
+.map__link {
+  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
+  stroke-linecap: round;
+  animation: setup-fade var(--duration-slow) var(--ease-out);
+}
+.map__link--quiet {
+  stroke: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.map__core {
+  position: absolute;
+  transform: translate(-50%, -42px);
+  width: 144px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.map__disc {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: radial-gradient(circle at 32% 26%, var(--brand-panel), var(--brand-panel-deep));
+  color: var(--brand-panel-ink);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+.map__company {
+  max-width: 100%;
+  margin-top: var(--space-6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+}
+.map__company--empty {
+  color: var(--text-muted);
+  font-weight: var(--weight-normal);
+}
+.map__about {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+}
+
+/* The orbit's name, sitting on its line. */
+.map__label {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 26px;
+  padding: 0 var(--space-5) 0 var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--hue) 28%, var(--border));
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-micro);
+  white-space: nowrap;
+  animation: setup-fade var(--duration-slow) var(--ease-out);
+}
+.map__label svg {
+  width: 13px;
+  height: 13px;
+  color: var(--hue);
+}
+.map__label strong {
+  color: var(--hue);
+  font-variant-numeric: tabular-nums;
+}
+.map__label--at {
+  border-color: var(--hue);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+.map__thing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: -18px;
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+.map__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--hue);
+  background: color-mix(in srgb, var(--hue) 12%, var(--surface));
+  color: var(--hue);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  animation: map-land var(--duration-slow) var(--ease-out);
+}
+.map__mark--draft {
+  border-style: dashed;
+  background: var(--surface);
+}
+.map__name,
+.map__detail {
+  border-radius: var(--radius-sm);
+  max-width: 116px;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Its own ground, washed like the page behind it, so a line never strikes a word through. */
+  background: color-mix(in srgb, var(--accent) 6%, var(--ground));
+  font-size: var(--text-micro);
+  line-height: 16px;
+}
+.map__name {
+  margin-top: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.map__name--draft {
+  color: var(--text-muted);
+}
+.map__detail,
+.map__detail .list-cell,
+.map__detail .list-cell * {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+}
+.map__detail .list-cell {
+  min-width: 0;
+  max-width: none;
+}
+.map__note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  text-align: center;
 }
 
 /* The question */
@@ -298,10 +275,27 @@
 .setup__form {
   width: 100%;
   max-width: 440px;
+  /* On the company's own line: the middle of the page, header and all. */
+  margin: auto 0;
+  padding-bottom: 24px;
 }
 .setup__question {
   width: 100%;
   animation: setup-arrive var(--duration-slow) var(--ease-out);
+}
+.setup__badge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: var(--space-6);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--hue) 12%, var(--surface));
+  color: var(--hue);
+}
+.setup__badge svg {
+  width: 18px;
+  height: 18px;
 }
 .setup__title {
   margin: 0;
@@ -553,27 +547,42 @@
   }
 }
 
+@keyframes map-land {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .map__thing,
+  .map__progress {
+    transition: none;
+  }
   .setup__question,
   .setup__doing,
-  .setup-preview__list:has(svg),
-  .setup-preview__saved {
+  .map__glow,
+  .map__link,
+  .map__label,
+  .map__mark {
     animation: none;
   }
 }
 
 /* No room for both: the question alone, and what was added listed under it. */
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .setup {
-    --setup-line: 88px;
     display: block;
+  }
+  .setup__form {
+    margin: var(--space-8) auto 0;
   }
   .setup__stage {
     display: none;
   }
 }
-@media (min-width: 961px) {
-  /* The preview already shows these; they stay for screen readers. */
+@media (min-width: 1081px) {
+  /* The map already shows these; they stay for screen readers. */
   .setup__tally,
   .setup .quick-add__added {
     position: absolute;
