@@ -23,6 +23,16 @@ ended badly. Especially then.
 
 ## Entries
 
+## 2026-12-28 | cloud | golden thread
+
+- Closed the eight gaps between a job and its final invoice. A line can't move to another bill. Whoever posted an invoice or payment can't cancel it, and cancelling asks why. Months can be closed (Billing → Closed months). A posted invoice keeps the name it was issued to. Whoever changed a cost's amount can't approve it. A closed job takes no costs. A new job step, "Bill what is missing", adds late costs or redrafts a cancelled invoice.
+- Workflow steps can declare `needs` (what is missing) and `reason`. Nothing missing is still one click; otherwise a top role may go ahead with a reason, which goes on the trail. Schema-driven: the renderer shows it without knowing the model.
+- Accounts gained `cancel_payment`, so a payment the Owner posted can still be cancelled by someone.
+- Half-finished: nothing. `scripts/demo_stack.sh both` fails on this Vite version ("another Vite dev process"); the second app needs `--bypass-lock`.
+- Next single action: Hassan tries the pull request and judges the warning dialog.
+- For the Decision Log: rules are enforced at the step (post, approve, close), not by blocking typing.
+
+
 ## 2026-09-08 | office | ~1.5h
 
 - Scaffolded `backend/`: Django 6.1.1 + DRF 3.18.1 + django-environ + psycopg 3

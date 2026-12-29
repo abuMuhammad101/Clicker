@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("billing", "0002_bill_notes_billline_pass_through"),
+        ("billing", "0004_backfill_thread_fields"),
         ("catalog", "0004_product_unit_alter_product_sku"),
         ("core", "0013_alter_staff_role_branch_staff_branch"),
     ]

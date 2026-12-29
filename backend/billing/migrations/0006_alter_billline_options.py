@@ -6,7 +6,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("billing", "0003_bill_branch_billline_product_and_more"),
+        ("billing", "0005_bill_branch_billline_product_and_more"),
     ]
 
     operations = [

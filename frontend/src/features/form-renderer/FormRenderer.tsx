@@ -28,6 +28,7 @@ import { useModelSchema } from '@/lib/useModelSchema'
 import { isVisible } from '@/lib/visibility'
 import type { RecordEnvelope } from '@/types/record'
 import type { ModelSchema, WorkflowTransition } from '@/types/schema'
+import { GateDialog } from '../workflow/GateDialog'
 import { chooseSteps } from '../workflow/WorkflowBar'
 import { WorkflowDock } from '../workflow/WorkflowDock'
 import { ActivityTrail } from './ActivityTrail'
@@ -557,14 +558,18 @@ function EditableForm({
     emitRecordChanged({ app_label: appLabel, model }, saved)
   }
 
-  const runTransition = async (transition: WorkflowTransition) => {
+  const [gated, setGated] = useState<WorkflowTransition | null>(null)
+
+  const runTransition = async (transition: WorkflowTransition, reason?: string) => {
     if (!record || !workflow) return
     setConfirmTransition(null)
+    setGated(null)
     setRunning(transition.name)
     try {
       const saved = await apiSend<RecordEnvelope>(
         'POST',
         `/data/${appLabel}/${model}/${record.id}/transitions/${transition.name}/`,
+        reason ? { reason } : undefined,
       )
       accept(saved)
       const to = workflow.states.find((s) => s.value === transition.to)?.label ?? transition.to
@@ -588,7 +593,8 @@ function EditableForm({
     transition ? (record?.workflow?.confirms?.[transition.name] ?? transition.confirm) : undefined
 
   const askToRun = (transition: WorkflowTransition) => {
-    if (transition.confirm) setConfirmTransition(transition)
+    if (record?.workflow?.gates?.[transition.name]) setGated(transition)
+    else if (transition.confirm) setConfirmTransition(transition)
     else void runTransition(transition)
   }
 
@@ -981,6 +987,17 @@ function EditableForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {gated && record?.workflow?.gates?.[gated.name] && (
+        <GateDialog
+          gate={record.workflow.gates[gated.name]}
+          title={`${gated.label} ${record.display}?`}
+          action={gated.label}
+          consequence={confirmText(gated) ?? gated.hint}
+          onRun={(reason) => void runTransition(gated, reason)}
+          onClose={() => setGated(null)}
+        />
+      )}
 
       <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
         <AlertDialogContent>

@@ -204,7 +204,7 @@ class WorkflowApiTests(LabTestCase):
         self.assertIsNotNone(status.pop('since'))
         self.assertEqual(
             status,
-            {'available': ['post'], 'locked': False, 'locked_reason': None, 'waiting': None, 'held_back': [], 'confirms': {}},
+            {'available': ['post'], 'locked': False, 'locked_reason': None, 'waiting': None, 'held_back': [], 'confirms': {}, 'gates': {}},
         )
         self.assertEqual(self.status_for(self.manager_client, bill)['available'], ['post', 'cancel'])
 

@@ -52,7 +52,8 @@ def draft_invoice(ctx, job):
     for disbursement in plan['lines']:
         actions.create(
             ctx, BillLine, bill=bill, description=_describe(disbursement), quantity=1,
-            unit_price=disbursement.amount, pass_through=True, summary=why, run_hooks=False,
+            unit_price=disbursement.amount, pass_through=True, approved_amount=disbursement.amount,
+            summary=why, run_hooks=False,
         )
         actions.change(ctx, disbursement, state='billed', summary=f'Billed on the draft invoice from {locked.number}')
     count = len(plan['lines']) + (1 if plan['fee'] > 0 else 0)
@@ -65,3 +66,25 @@ def release_disbursements(ctx, job):
     """A withdrawn draft frees the disbursements it had taken: approved again, billable on the next invoice."""
     for disbursement in job.disbursements.filter(state='billed'):
         actions.change(ctx, disbursement, state='approved', summary=f'Freed because the draft invoice for {job.number} was withdrawn')
+
+
+def bill_missing(ctx, job):
+    """
+    Put what the job's invoice lacks on it: the approved costs not yet billed,
+    added to its draft, or a new draft when the old one was cancelled.
+    """
+    invoice = Bill.objects.select_for_update().get(pk=job.invoice_id)
+    if invoice.state == 'cancelled':
+        release_disbursements(ctx, job)
+        actions.change(ctx, job, invoice=None, summary=f'{invoice.number} was cancelled')
+        return draft_invoice(ctx, job)
+    why = f'Added to the draft invoice from {job.number}'
+    for disbursement in job.disbursements.filter(billable=True, state='approved').order_by('paid_on', 'id'):
+        actions.create(
+            ctx, BillLine, bill=invoice, description=_describe(disbursement), quantity=1,
+            unit_price=disbursement.amount, pass_through=True, approved_amount=disbursement.amount,
+            summary=why, run_hooks=False,
+        )
+        actions.change(ctx, disbursement, state='billed', summary=why)
+    invoice.recalculate(ctx, summary=why)
+    return invoice

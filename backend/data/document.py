@@ -46,12 +46,15 @@ def _addressee(user, record, declared):
     if party is None:
         raise Http404('Not found.')
     readable = build_schema(target, user)['fields']
+    # A document already issued keeps the words it was issued with (Schema.document's `to_frozen`).
+    frozen = getattr(record, declared['to_frozen'], None) if declared.get('to_frozen') else None
+    values = frozen['fields'] if frozen else {name: getattr(party, name) for name in declared.get('to_fields', [])}
     lines = [
-        {'label': readable[name]['label'], 'value': str(getattr(party, name))}
+        {'label': readable[name]['label'], 'value': str(values[name])}
         for name in declared.get('to_fields', [])
-        if name in readable and getattr(party, name)
+        if name in readable and values.get(name)
     ]
-    return {'name': display_label(party), 'lines': lines}
+    return {'name': frozen['name'] if frozen else display_label(party), 'lines': lines}
 
 
 def _sender(user, record, declared):
