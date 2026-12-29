@@ -125,6 +125,10 @@ class RecurringTests(TestCase):
         self.assertEqual(self.cashier_client.get(f'{API}subscription/').status_code, 200)
         self.assertEqual(RunItem.objects.count(), 0)
 
+    def test_the_next_invoice_date_is_shown(self):
+        schema = self.officer_client.get('/api/schema/recurring/subscription/').json()
+        self.assertTrue(schema['fields']['next_bill_on']['read_only'])
+
     def test_server_owned_fields_are_refused(self):
         data = {'customer': self.customer.pk, 'plan': self.plan(), 'next_bill_on': '2030-01-01'}
         self.assertIn('next_bill_on', self.post('subscription/', data, expect=400))

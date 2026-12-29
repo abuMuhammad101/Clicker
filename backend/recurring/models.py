@@ -112,6 +112,7 @@ class Subscription(ClickerModel):
         icon = 'repeat'
         display_field = 'label'
         numbering = {'field': 'number', 'prefix': 'SUB', 'digits': 5}
+        read_only_fields = ['next_bill_on']
         on_save = 'on_save'
         domains = {'customer': {'is_customer': True}, 'plan': {'active': True}}
         search_fields = ['number']
@@ -277,6 +278,7 @@ class Run(ClickerModel):
         icon = 'calendar-clock'
         display_field = 'label'
         numbering = {'field': 'number', 'prefix': 'RUN', 'digits': 4}
+        read_only_fields = ['waiting']
         list_display = ['number', 'issue_date', 'bills', 'total_billed', 'waiting', 'state']
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]
         related_lists = [{'relation': 'items', 'label': 'Invoices', 'columns': ['subscription', 'period', 'bill', 'amount']}]
