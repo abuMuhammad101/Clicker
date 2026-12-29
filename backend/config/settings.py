@@ -79,6 +79,13 @@ if IS_PRODUCTION and DEBUG:
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
 
+# Render gives every web service its public hostname in this variable. Trust
+# it without a second copy in ALLOWED_HOSTS, so the first deploy needs no
+# edit once the service's address is known. Unset everywhere else.
+RENDER_EXTERNAL_HOSTNAME = env('RENDER_EXTERNAL_HOSTNAME', default='')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
 # The Vite dev server's default origin. Explicit allow-list rather than
 # CORS_ALLOW_ALL_ORIGINS — this is dev-only today but cheap to keep correct.
 CORS_ALLOWED_ORIGINS = env.list(
@@ -91,6 +98,8 @@ CORS_ALLOWED_ORIGINS = env.list(
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = (*default_headers, 'x-view-as-role')
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=CORS_ALLOWED_ORIGINS)
+if RENDER_EXTERNAL_HOSTNAME:
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_EXTERNAL_HOSTNAME}')
 
 
 # Authentication
@@ -196,6 +205,8 @@ if CLICKER_LAB or (len(sys.argv) > 1 and sys.argv[1] == 'test'):
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Serves collected static files and the built frontend (see "One link").
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -313,6 +324,21 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+
+# One link
+#
+# Deployed, Django serves the built frontend itself, so the app and its API
+# share one origin and the SameSite=Lax session cookie just works, with no
+# custom domain. FRONTEND_DIST points at `frontend/dist` (the Dockerfile sets
+# it); WhiteNoise serves its files at the site root and config.urls answers
+# every other non-API path with its index.html. Unset in development, where
+# Vite serves the frontend on its own port.
+FRONTEND_DIST = Path(env('FRONTEND_DIST')) if env('FRONTEND_DIST', default='') else None
+if FRONTEND_DIST:
+    WHITENOISE_ROOT = str(FRONTEND_DIST)
+    WHITENOISE_INDEX_FILE = True
 
 
 # Email
@@ -325,7 +351,9 @@ MAILERS = {
 }
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Clicker <no-reply@localhost>')
 # Where the app's screens live, for links in emails (invitations, new passwords).
-CLICKER_APP_URL = env('CLICKER_APP_URL', default='http://localhost:5173')
+CLICKER_APP_URL = env('CLICKER_APP_URL', default='') or (
+    f'https://{env("RENDER_EXTERNAL_HOSTNAME")}' if env('RENDER_EXTERNAL_HOSTNAME', default='') else 'http://localhost:5173'
+)
 # A set-password link lasts three days.
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3
 

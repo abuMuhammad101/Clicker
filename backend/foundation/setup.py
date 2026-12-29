@@ -328,9 +328,10 @@ class WorkspaceView(APIView):
             )
             forget()
             transaction.on_commit(forget)
-            from .roles import seed_roles, top_roles
+            from .roles import top_roles
+            from .signals import ensure_permissions
 
-            seed_roles()
+            ensure_permissions(sender=None)
             top, _ = Group.objects.get_or_create(name=top_roles()[0])
             request.user.groups.add(top)
         return Response(describe(request.user), status=status.HTTP_201_CREATED)
@@ -372,7 +373,7 @@ class WorkspaceView(APIView):
             )
             forget()
             transaction.on_commit(forget)
-            from .roles import seed_roles
+            from .signals import ensure_permissions
 
-            seed_roles()
+            ensure_permissions(sender=None)
         return Response(describe(request.user))

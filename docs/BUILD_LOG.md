@@ -2363,3 +2363,9 @@ Hassan's direction: no more demos or rehearsals. An owner who has never used an 
 - `CLICKER_JOURNEY` still exists for a host that fixes the way of working; nothing here sets it.
 
 **Next single action.** Hassan sets up their own business from an empty company and says where they hesitated.
+
+## 2026-12-29: release branch
+
+Guided setup (with PRs 11, 12, 13) merged with `deploy/one-link`. `CLICKER_HIDE_DEMOS` is retired: packs decide what shows, and the flag left permissions uncreated at migrate, so choosing a pack afterwards crashed. Setup now creates the permissions for whatever it exposes. `sqlparse` 0.6.1. Email links default to the Render address.
+
+Next single action: Hassan tries the pull request and says whether to release.
