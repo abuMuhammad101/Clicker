@@ -62,7 +62,8 @@ What a step asks for before it runs, all optional:
   grants it). The problems and the reason go on the activity trail.
 - **`reason`**: the states from which running it always asks for a reason.
 - **`optional`**: a way out (Cancel), not the next step: nobody is "waiting"
-  for it. **`barred`** is the sentence for someone `not_by` keeps from it.
+  for it. **`owner_may`** lifts `not_by` for the business owner (a top role
+  or superuser), who has no one above them to ask. **`barred`** is the sentence for someone `not_by` keeps from it.
 
 And for how it reads on screen, all optional:
 
@@ -179,11 +180,20 @@ def blocked_reason(user, obj, name, check=True):
 def barred_reason(user, obj, spec):
     """Why this user is barred from the transition by `not_by` (they made the request), or None."""
     model = type(obj)
+    if spec.get('owner_may') and is_business_owner(user):
+        return None
     for not_by in not_by_fields(spec):
         if getattr(obj, model._meta.get_field(not_by).attname) == user.pk:
             field_label = model._meta.get_field(not_by).verbose_name
             return f'You are this {words.singular(model)}’s {field_label}, so someone else has to do this.'
     return None
+
+
+def is_business_owner(user):
+    """Does `user` run the business: a superuser, or in the role that may do everything here?"""
+    from .roles import top_roles
+
+    return user.is_superuser or user.groups.filter(name__in=top_roles()).exists()
 
 
 def not_by_fields(spec):

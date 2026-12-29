@@ -2384,3 +2384,11 @@ New app `spaces` and pack "Spaces and storage": spaces with a size, and bookings
 - `Schema.field_requires` hides a field about a part the company doesn't run (a shop is not asked whose goods they are). Server-side; no renderer change.
 - Not built: charging by weight or by day, and a link from a customer's goods to the space they sit in.
 - **Next single action:** Hassan tries the pull request.
+
+## 2026-12-29: release branch
+
+Guided setup (with PRs 11, 12, 13) merged with `deploy/one-link`. `CLICKER_HIDE_DEMOS` is retired: packs decide what shows, and the flag left permissions uncreated at migrate, so choosing a pack afterwards crashed. Setup now creates the permissions for whatever it exposes. `sqlparse` 0.6.1. Email links default to the Render address.
+
+Next single action: Hassan tries the pull request and says whether to release.
+
+Later the same day: the business owner (a top role or superuser) may cancel a bill they posted, with a written reason (`owner_may` on the transition). Staff keep the two-person rule. Payments are unchanged.
