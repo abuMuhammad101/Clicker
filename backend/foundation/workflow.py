@@ -296,7 +296,7 @@ def schema_for(user, model):
             # `confirm_with` names a method that words the question for one record
             # ("This creates a draft invoice for Rs 12,48,500…"); the record carries that
             # sentence, and this is only the fallback.
-            entry['confirm'] = spec.get('confirm') or 'Go ahead?'
+            entry['confirm'] = words.reword(model, spec.get('confirm') or 'Go ahead?')
         hint = _hint(model, decl, spec)
         if hint:
             entry['hint'] = hint

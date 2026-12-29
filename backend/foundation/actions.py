@@ -25,7 +25,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework.exceptions import APIException
 
-from . import numbering, workflow
+from . import numbering, words, workflow
 from .audit import record_change, snapshot
 from .models import AuditEntry, ClickerModel
 
@@ -118,6 +118,7 @@ def create(ctx, model, *, summary='', run_hooks=True, **values):
     """
     fields = audited_fields(model)
     with transaction.atomic():
+        values = {**words.hidden_defaults(model), **values}
         obj = model(**values, **_server_owned(ctx, model, creating=True), **numbering.assigned_values(model))
         try:
             obj.full_clean()

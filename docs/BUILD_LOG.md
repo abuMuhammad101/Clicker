@@ -2307,3 +2307,23 @@ Hassan's "command center" is Mercury's Command: a chat that helps with the day's
 **Next single action.** Hassan talks to Command on the clearing agency data and says where it misreads them and where the look is still too heavy.
 
 **Same day: Command in the company's own words** (Hassan: "make the product language generic"). Its built-in examples named a clearing agency's job; they now quote one of the company's own records, stages and fields. It also finds records by the pack's number prefix (PRJ-2026-0001), and by the old one on earlier records. Tests set up a "project" company with containers off and check nothing it says is in the old trade's words. Stage and step names come from the schema, so they follow whatever the pack settles on.
+
+## 2026-12-29 | cloud container | Clicker serves any business (branch `claude/project-thread-8hgarj`, into redesign/mercury)
+
+Hassan's direction: Clicker is a custom SaaS for any business, using whichever industry packs fit, not a product around two businesses. Older entries that describe two journeys are history, not the direction.
+
+**Done.**
+- **General pack** (`general`, "Customers, products and invoices"): the shared core with no industry app, for a business no industry pack fits.
+- **More than one pack.** `Workspace.also` lists packs run beside the first; their apps and roles add up and the first pack names the top role. Setup asks "Does <company> also work another way?"; `PATCH /api/workspace/ {also}` adds one later. Packs are only added, never removed.
+- **Recurring billing reads plain** unless the company calls its record a "connection": no district, pipe size, billing basis, meter or sewerage; Customer, Plan, Price, Quantity each month; any account number. Two new generic rules in `foundation.words`: `hidden` fields (enforced in `field_access`, so unreadable and unwritable everywhere) and `defaults` the server fills in for them.
+- **Sign-in page** shows an invoice list from mixed businesses instead of a clearing agency's jobs and demurrage.
+- A module view that groups by a field not available here is no longer offered; confirm questions, help text and computed descriptions now go through the company's words.
+- Migrations `foundation/0008`, `water/0002`. The demo machines (`CLICKER_JOURNEY`) keep their words and fields.
+
+**Half-finished / known limits.**
+- No screen yet to add a pack after setup (API only), and `noun`, `off`, `states` change the first pack only.
+- Trading and Purchases are still "coming soon".
+- Currency (PKR) and time zone (Asia/Karachi) are one setting per install, not per company.
+- The browser rehearsal scripts were not run.
+
+**Next single action.** Hassan sets a company up as a business that is neither demo (a school, a gym, a shop) and says which words still sound like someone else's.

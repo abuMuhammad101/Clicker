@@ -136,7 +136,7 @@ def _field_schema(field, overrides):
 
     help_text = getattr(field, 'help_text', '')
     if help_text:
-        entry['help_text'] = str(help_text)
+        entry['help_text'] = words.reword(field.model, help_text)
 
     if field.has_default():
         entry['default'] = json_safe(field.get_default())
@@ -222,15 +222,13 @@ def is_exposed(model):
 def _other_journeys_apps():
     from django.conf import settings
 
-    from foundation.packs import running_journey
+    from foundation.packs import running_journeys
 
-    running = running_journey()
-    return {
-        app
-        for name, journey in settings.CLICKER_JOURNEYS.items()
-        if running and name != running
-        for app in journey['apps']
-    }
+    running = running_journeys()
+    if not running:
+        return set()
+    every = {app for journey in settings.CLICKER_JOURNEYS.values() for app in journey['apps']}
+    return every - {app for key in running for app in settings.CLICKER_JOURNEYS[key]['apps']}
 
 
 def _sentence_case(text):
@@ -508,7 +506,7 @@ def _computed_entry(model, spec):
         'visible_when': None,
         'computed': {
             'from': computed_fields.dependencies(spec),
-            'description': computed_fields.describe(model, spec),
+            'description': words.reword(model, computed_fields.describe(model, spec)),
         },
     }
     if spec['type'] in ('currency', 'decimal'):

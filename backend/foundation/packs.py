@@ -7,6 +7,11 @@ page points at first. A pack is named after how the work runs ("Jobs and
 projects"), never after one industry, so a clearing agency, a repair
 workshop and a contractor can all run the same pack.
 
+Clicker serves any business: every pack sits on the same shared core
+(contacts, products, invoices, payments), a company whose work fits no
+industry pack runs the core alone ("general"), and a company with two ways
+of working adds the second pack to the first.
+
 Which pack runs is decided in this order:
 
 1. `CLICKER_JOURNEY` in the environment (the rehearsed demo machines, set
@@ -37,6 +42,8 @@ PACKS = {
         'group': 'Operations',
         # Parts a company can switch off: the model and the question that decides it.
         'optional': {'clearance.container': 'Do you track shipping containers and their free days?'},
+        # Added beside another pack, it starts in plain words; the shipping part can be turned on later.
+        'as_extra': {'noun': 'job', 'off': ['clearance.container']},
         # Words that make a pack born in a clearing agency read right for any business.
         'neutral': {
             'fields': {'goods': 'Description', 'assigned_to': 'Assigned to'},
@@ -102,6 +109,70 @@ PACKS = {
         'nouns': [['account', 'accounts'], ['member', 'members'], ['student', 'students'], ['subscriber', 'subscribers'], ['connection', 'connections']],
         'group': 'Accounts',
         'optional': {'water.recoverycase': 'Do you chase overdue accounts through recovery cases?'},
+        'as_extra': {'noun': 'account'},
+        # The pack was born at a utility. Unless the company bills "connections", it
+        # reads as ordinary recurring billing: utility-only fields are not there (the
+        # server fills the ones the database needs), and the rest is in plain words.
+        'neutral_words': {
+            'unless_noun': 'connection',
+            'hidden': {
+                'water.connection': ['district', 'size_mm', 'billing_basis', 'meter_number'],
+                'water.tariff': ['category', 'sewerage_percent'],
+                'water.billingrun': ['district'],
+            },
+            'defaults': {
+                'water.connection': {'district': 'central', 'size_mm': 15, 'billing_basis': 'average'},
+                'water.tariff': {'category': 'commercial'},
+            },
+            'fields': {
+                'water.connection': {'consumer': 'Customer', 'tariff': 'Plan', 'assessed_monthly_kgal': 'Quantity each month'},
+                'water.tariff': {'rate_per_kgal': 'Price'},
+                'water.recoverycase': {'consumer': 'Customer'},
+            },
+            'icons': {'water.connection': 'repeat'},
+            'models': {
+                'water.tariff': {'singular': 'plan', 'plural': 'plans'},
+                'water.connectionbill': {'singular': 'billed item', 'plural': 'billed items'},
+            },
+            'choices': {'water.connection': {'status': {'disconnected': 'Stopped'}}},
+            'other_states': {'water.recoverycase': {'disconnection_ordered': 'Suspension ordered'}},
+            'phrases': {
+                'water.connection': {
+                    'What the bill is based on. For an average connection it is the average; for a metered one, the last reading’s monthly use.':
+                        'The plan’s price is multiplied by this on each bill. Use 1 for a flat fee.',
+                    'Assessed (thousand gallons a month)': 'Quantity each month, in all',
+                },
+                'water.billingrun': {
+                    'One draft bill for every active connection in scope. A month is billed once per connection.':
+                        'One draft bill for everyone active. Nobody is billed twice for the same month.',
+                },
+                'water.recoverycase': {
+                    'Order disconnection': 'Suspend service',
+                    'order disconnection on {this}': 'suspend service on {this}',
+                    'A Manager orders this. Nothing is disconnected automatically.':
+                        'A Manager decides this. Nothing is switched off automatically.',
+                    'What the consumer owed the day the case was opened, kept for comparison.':
+                        'What the customer owed the day the case was opened, kept for comparison.',
+                    'Everything this consumer owes on posted bills today': 'Everything this customer owes on posted bills today',
+                    'Days since the consumer’s oldest unpaid bill fell due': 'Days since the customer’s oldest unpaid bill fell due',
+                },
+                'core.contact': {
+                    'Recovery cases for this consumer that are not yet settled or written off':
+                        'Recovery cases for this customer that are not yet settled or written off',
+                },
+            },
+        },
+    },
+    'general': {
+        'label': 'Customers, products and invoices',
+        'promise': 'The shared core on its own: who you sell to, what you sell, what they owe.',
+        'fits': ['Shops', 'Consultants and freelancers', 'Any other business'],
+        'journey': 'general',
+        'home': 'core.contact',
+        'icon': 'building-2',
+        'available': True,
+        # The lists the setup page draws: the core has no app of its own to read them from.
+        'preview': ['core.contact', 'catalog.product', 'billing.bill', 'billing.payment'],
     },
     'trading': {
         'label': 'Trading and distribution',
@@ -127,7 +198,7 @@ PACKS = {
 # is chosen once, so this only matters in the minute after setup, and only for
 # the other workers of a multi-process server (the one that saved it is cleared).
 _TTL_SECONDS = 30
-_cache = {'at': 0.0, 'value': None, 'words': {}, 'loaded': False}
+_cache = {'at': 0.0, 'value': None, 'also': [], 'words': {}, 'loaded': False}
 
 
 def pack_for_journey(journey):
@@ -136,7 +207,7 @@ def pack_for_journey(journey):
 
 def forget():
     """Drop the cached choice; the next question reads the database again."""
-    _cache.update(at=0.0, value=None, words={}, loaded=False)
+    _cache.update(at=0.0, value=None, also=[], words={}, loaded=False)
 
 
 def _load():
@@ -146,14 +217,14 @@ def _load():
     from .models import Workspace
 
     try:
-        row = Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('pack', 'words').first()
+        row = Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('pack', 'words', 'also').first()
     except DatabaseError:
         # Before the first migrate (and while the post-migrate seed runs on a fresh
         # database) there is no table: nothing has been chosen.
-        _cache.update(value=None, words={}, loaded=False)
+        _cache.update(value=None, also=[], words={}, loaded=False)
         return
-    pack, words = row or (None, {})
-    _cache.update(at=now, value=pack or None, words=words or {}, loaded=True)
+    pack, words, also = row or (None, {}, [])
+    _cache.update(at=now, value=pack or None, also=list(also or []), words=words or {}, loaded=True)
 
 
 def chosen_pack():
@@ -170,12 +241,23 @@ def chosen_words():
     return _cache['words']
 
 
-def running_journey():
-    """The journey key whose apps and roles this deployment runs, or '' for everything."""
+def added_packs():
+    """The packs the company runs beside its first one; none where the environment fixes the pack."""
     if settings.CLICKER_JOURNEY:
-        return settings.CLICKER_JOURNEY
-    pack = chosen_pack()
-    return (PACKS.get(pack) or {}).get('journey') or ''
+        return []
+    _load()
+    return _cache['also']
+
+
+def running_journeys():
+    """
+    The journey keys whose apps and roles this deployment runs, the company's
+    first pack leading; empty means everything.
+    """
+    if settings.CLICKER_JOURNEY:
+        return [settings.CLICKER_JOURNEY]
+    keys = [chosen_pack(), *added_packs()]
+    return [PACKS[key]['journey'] for key in keys if key in PACKS and PACKS[key]['journey']]
 
 
 def running_pack():

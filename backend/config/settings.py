@@ -44,6 +44,12 @@ IS_PRODUCTION = CLICKER_ENV == 'production'
 # roles are the only roles that exist. Empty (tests, plain development): everything.
 CLICKER_JOURNEY = env('CLICKER_JOURNEY', default='')
 CLICKER_JOURNEYS = {
+    # No industry apps: the shared core (contacts, products, invoices, payments) on its own.
+    'general': {
+        'apps': [],
+        'top_role': 'Owner',
+        'roles': ['Owner', 'Accounts', 'Clerk', 'Auditor'],
+    },
     'water': {
         'apps': ['water'],
         'top_role': 'Manager',

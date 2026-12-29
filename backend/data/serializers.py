@@ -16,6 +16,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models as djm
 from rest_framework import serializers
 
+from foundation import words
 from foundation.models import ClickerModel
 
 from schema.engine import display_label, json_safe
@@ -64,7 +65,7 @@ class ModelRecordSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             candidate = copy.copy(self.instance)
         else:
-            candidate = self.Meta.model()
+            candidate = self.Meta.model(**words.hidden_defaults(self.Meta.model))
         for name, value in attrs.items():
             setattr(candidate, name, value)
 

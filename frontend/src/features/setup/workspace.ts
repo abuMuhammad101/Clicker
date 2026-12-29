@@ -28,6 +28,13 @@ export interface PackOption {
   neutral_roles?: { when_off: string; names: Record<string, string> } | null
   /** The steps' starting names when the company switches `neutral_when_off` off. */
   neutral_states?: Record<string, string> | null
+  /** The neutral words also apply unless one piece of work is called this. */
+  neutral_unless_noun?: string | null
+  /** What the home list is called before the company picks a word. */
+  home_label?: string
+  /** Can run beside another pack, and the lists it brings when it does. */
+  addable?: boolean
+  added?: { model: string; label: string; icon: string | null; home: boolean; neutral_label?: string | null }[]
   neutral_when_off?: string | null
 }
 
@@ -36,6 +43,8 @@ export interface Workspace {
   name: string
   pack: string | null
   pack_label: string | null
+  /** Packs run beside the first one. */
+  also?: string[]
   /** The list the pack opens on, if this person may see it. */
   home: string | null
   fixed: boolean

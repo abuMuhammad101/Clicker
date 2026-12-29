@@ -10,6 +10,8 @@ Full documentation lives in Notion. This file is the working context for Claude 
 
 Clicker is **not** a suite of business apps. It is a framework that generates business apps from model definitions.
 
+**Clicker serves any business.** It is one SaaS that a company shapes with whichever industry packs fit (`backend/foundation/packs.py`), on a shared core of contacts, products, invoices and payments. A business that fits no pack runs the core alone. Never describe or build it around one or two industries; the two demo journeys below are history, not the product's scope.
+
 A module author defines data models. The platform derives the API, the list views, the form views, the search filters, and the permissions from those definitions. Adding a module means declaring models and refining generated views — never building screens.
 
 ## The loop
