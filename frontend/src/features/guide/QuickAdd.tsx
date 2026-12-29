@@ -18,6 +18,17 @@ const asked = (field: FieldSchema): FieldSchema => ({
   help_text: undefined,
   required: false,
 })
+/** What the form holds right now, for a container that shows it taking shape. */
+export interface Live {
+  route: string
+  schema: ModelSchema
+  /** The fields being asked for, in order. */
+  names: string[]
+  /** By field name; or, when counting, by `place:row`. */
+  values: Values
+  place?: number | null
+}
+
 const empty = (value: unknown) => value == null || value === ''
 
 /**
@@ -29,10 +40,12 @@ const empty = (value: unknown) => value == null || value === ''
 export function QuickAdd({
   step,
   onAdded,
+  onLive,
   onNext,
 }: {
   step: GuideStep
-  onAdded: (step: GuideStep, name: string) => void
+  onAdded: Props['onAdded']
+  onLive?: Props['onLive']
   onNext: () => void
 }) {
   const state = useModelSchema(step.app_label, step.model)
@@ -47,18 +60,20 @@ export function QuickAdd({
       </>
     )
   }
-  const props = { step, schema: state.schema, onAdded, onNext }
+  const props = { step, schema: state.schema, onAdded, onLive, onNext }
   return step.each ? <FillDown {...props} /> : <OneByOne {...props} />
 }
 
 interface Props {
   step: GuideStep
   schema: ModelSchema
-  onAdded: (step: GuideStep, name: string) => void
+  onAdded: (step: GuideStep, record: RecordEnvelope) => void
+  /** Told on every change. Must keep its identity between renders. */
+  onLive?: (live: Live) => void
   onNext: () => void
 }
 
-function OneByOne({ step, schema, onAdded, onNext }: Props) {
+function OneByOne({ step, schema, onAdded, onLive, onNext }: Props) {
   // The fields named, plus any the record can't be saved without.
   const names = useMemo(() => {
     const needed = Object.entries(schema.fields)
@@ -79,6 +94,7 @@ function OneByOne({ step, schema, onAdded, onNext }: Props) {
 
   const focusLead = () => form.current?.querySelector<HTMLElement>('input, button[role="combobox"]')?.focus()
   useEffect(focusLead, [])
+  useEffect(() => onLive?.({ route: step.route, schema, names, values }), [onLive, step.route, schema, names, values])
 
   async function add() {
     setSaving(true)
@@ -86,7 +102,7 @@ function OneByOne({ step, schema, onAdded, onNext }: Props) {
     try {
       const filled = Object.fromEntries(Object.entries(values).filter(([, value]) => !empty(value)))
       const saved = await apiSend<RecordEnvelope>('POST', `/data/${step.app_label}/${step.model}/`, { ...step.preset, ...filled })
-      onAdded(step, saved.display)
+      onAdded(step, saved)
       // What was picked stays picked (the same unit, the same branch); what was typed is new each time.
       setValues((current) =>
         Object.fromEntries(
@@ -148,7 +164,7 @@ function OneByOne({ step, schema, onAdded, onNext }: Props) {
 }
 
 /** One row per record already there: type down the list, each number saved as its own record. */
-function FillDown({ step, schema, onAdded, onNext }: Props) {
+function FillDown({ step, schema, onAdded, onLive, onNext }: Props) {
   const field = step.quick[0]
   const places = step.per?.rows ?? []
   const [place, setPlace] = useState<number | null>(places[0]?.id ?? null)
@@ -158,6 +174,11 @@ function FillDown({ step, schema, onAdded, onNext }: Props) {
   const [saving, setSaving] = useState(false)
   const rows = step.each!.rows
   const at = (row: number, where = place) => `${where ?? ''}:${row}`
+
+  useEffect(
+    () => onLive?.({ route: step.route, schema, names: [field], values: { ...typed, ...saved }, place }),
+    [onLive, step.route, schema, field, typed, saved, place],
+  )
 
   /** Everything typed anywhere and not yet saved. True when it all went in. */
   async function save() {
@@ -175,7 +196,7 @@ function FillDown({ step, schema, onAdded, onNext }: Props) {
         })
         setSaved((all) => ({ ...all, [key]: value }))
         setErrors((all) => Object.fromEntries(Object.entries(all).filter(([other]) => other !== key)))
-        onAdded(step, record.display)
+        onAdded(step, record)
       } catch (error) {
         clean = false
         const why = error instanceof ApiError && error.validation ? Object.values(error.validation)[0][0] : (error as Error).message
