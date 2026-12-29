@@ -1,4 +1,4 @@
-"""Journey B: the invoice that drafts itself, the countdown, and every role's denials."""
+"""The invoice that drafts itself, the countdown, and every role's denials."""
 import datetime
 import threading
 

@@ -16,7 +16,7 @@ only ever added: taking one away would hide records.
 
 Choosing seeds the pack's roles in the same transaction and gives the person
 who chose the pack's top role, so they land in the app they just picked. A
-pack the environment fixes (CLICKER_JOURNEY on the demo machines) can't be
+pack the environment fixes (CLICKER_JOURNEY) can't be
 chosen or changed here.
 """
 from django.apps import apps

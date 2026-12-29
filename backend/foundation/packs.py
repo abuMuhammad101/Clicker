@@ -1,7 +1,7 @@
 """
 Packs: a way of working that a business picks once, when it sets Clicker up.
 
-A pack is the generic name for what the demo sprint called a journey. It
+A pack runs one or more journeys (the apps and roles in `settings`). It
 says which apps a company runs, which roles exist and which model its home
 page points at first. A pack is named after how the work runs ("Jobs and
 projects"), never after one industry, so a clearing agency, a repair
@@ -14,8 +14,8 @@ of working adds the second pack to the first.
 
 Which pack runs is decided in this order:
 
-1. `CLICKER_JOURNEY` in the environment (the rehearsed demo machines, set
-   per database). It can't be changed from the app.
+1. `CLICKER_JOURNEY` in the environment (a host that fixes
+   it, set per database). It can't be changed from the app.
 2. The company's own choice, stored in `Workspace` (one row: one company,
    one database).
 3. Nothing chosen yet: every app is exposed (tests and plain development),

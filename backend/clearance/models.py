@@ -1,5 +1,5 @@
 """
-Journey B: a port clearing agency in Karachi. A client's consignment is a Job
+The Jobs and projects pack, first built for a port clearing agency in Karachi. A client's consignment is a Job
 that moves through customs stages; its containers run a free-days countdown
 (after it, demurrage accrues); the agency pays money out on the client's behalf
 (disbursements) and bills it back at cost. At gate-out the invoice drafts

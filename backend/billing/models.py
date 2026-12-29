@@ -1,7 +1,7 @@
 """
 The shared receivables core: customer bills, payments allocated oldest-first,
 and reductions (corrections, credits, write-offs) that a second person
-approves. Journey A (water) and Journey B (clearing) both sit on it.
+approves. Every pack sits on it.
 
 Money rules, each enforced here and proved by a test:
 

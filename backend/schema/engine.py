@@ -209,7 +209,7 @@ def get_exposed_model(app_label, model_name):
 def is_exposed(model):
     """
     A model is part of Clicker's UI and API exactly when it declares a Schema, and
-    (when a demo journey is running) it isn't another journey's: the water
+    (when a pack is running) it isn't another pack's: the water
     board's models don't exist in the clearing agency's deployment.
     """
     if not hasattr(model, 'Schema'):
