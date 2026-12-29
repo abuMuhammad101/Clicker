@@ -3,7 +3,7 @@ Choosing a pack: once, by someone who may run everything, and after that the
 other packs' apps are not here at all. Each test proves a denial.
 """
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -369,3 +369,32 @@ class AnyBusinessTests(TestCase):
         _, clerk = client_for('clerk', CLERK)
         self.assertEqual(clerk.patch('/api/workspace/', {'also': ['recurring']}, format='json').status_code, 403)
         self.assertEqual(Workspace.objects.get().also, [])
+
+
+class PermissionsForANewPackTests(TestCase):
+    """
+    A pack's apps may have been hidden when the database was last migrated, so
+    their field and workflow permissions don't exist yet. Choosing the pack
+    makes them, instead of failing on a missing one.
+    """
+
+    def setUp(self):
+        forget()
+        self.addCleanup(forget)
+        self.addCleanup(seed_roles)
+        self.owner = User.objects.create_superuser('owner', 'o@example.com', 'x-test-only-123')
+        self.client_ = APIClient()
+        self.client_.force_authenticate(self.owner)
+
+    def test_setup_creates_the_permissions_the_pack_needs(self):
+        # What a database migrated with the clearance app hidden looks like.
+        missing = Permission.objects.filter(content_type__app_label='clearance').exclude(
+            codename__regex=r'^(add|change|delete|view)_(job|disbursement)$'
+        )
+        self.assertTrue(missing.exists())
+        missing.delete()
+
+        response = self.client_.post('/api/workspace/', {'name': 'Harbour Gate', 'pack': 'jobs'}, format='json')
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertTrue(Permission.objects.filter(codename='view_job_service_fee').exists())
