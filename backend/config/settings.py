@@ -181,6 +181,7 @@ INSTALLED_APPS = [
     'billing',
     'water',
     'clearance',
+    'recurring',
     'schema',
     'data',
     'userstate',
