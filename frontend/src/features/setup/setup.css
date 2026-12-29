@@ -1,7 +1,7 @@
 /*
- * Setup: the question on the left, a map of their company on the
- * right, holding only what they have answered. Below 1080px there is only the
- * question. Tokens only. Motion only answers an action, and none of
+ * Setup: the question on the left, an example of their first bill on
+ * the right, holding only what they have answered. Below 1080px there is only the
+ * question, and the finished bill at the end. Tokens only. Motion only answers an action, and none of
  * it runs under prefers-reduced-motion.
  */
 .setup {
@@ -21,6 +21,8 @@
 .setup__stage {
   position: sticky;
   top: 0;
+  display: grid;
+  place-items: center;
   height: calc(100vh - 2 * var(--space-5));
   min-width: 0;
   margin: var(--space-5) var(--space-5) var(--space-5) 0;
@@ -55,208 +57,115 @@
   background: var(--text);
 }
 
-/* The map: the company at the centre, an orbit for each kind of thing. --hue is the orbit's own colour. */
-.map {
-  position: relative;
+/* The example bill: one of each thing, in their own words. A grey bar is what isn't known yet. */
+.bill {
   width: 100%;
-  height: 100%;
+  max-width: 460px;
 }
-.map__plane {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  font-size: var(--text-sm);
+.bill__paper {
+  padding: var(--space-9) var(--space-9) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: var(--text-md);
 }
-.map__lines {
-  position: absolute;
-  left: -380px;
-  top: -368px;
-  width: 760px;
-  height: 736px;
-  overflow: visible;
-  fill: none;
+.bill__part {
+  padding: var(--space-7) 0;
+  border-bottom: 1px solid var(--border-subtle);
 }
-.map__orbit {
-  stroke: var(--border-strong);
-  stroke-dasharray: 2 6;
-  transition: stroke var(--duration-slow) var(--ease);
+.bill__part:first-child {
+  padding-top: 0;
 }
-.map__orbit--known {
-  stroke: color-mix(in srgb, var(--hue) 28%, var(--border));
-  stroke-dasharray: none;
+.bill__part:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
 }
-.map__orbit--at {
-  stroke: var(--hue);
-  stroke-width: 1.5;
-}
-.map__glow {
-  stroke: color-mix(in srgb, var(--hue) 6%, transparent);
-  stroke-width: 26;
-  animation: setup-fade var(--duration-slow) var(--ease-out);
-}
-.map__rim {
-  stroke: var(--accent-border);
-  stroke-width: 3;
-}
-.map__progress {
-  stroke: var(--accent);
-  stroke-width: 3;
-  transition: stroke-dashoffset var(--duration-slow) var(--ease-out);
-}
-.map__link {
-  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
-  stroke-linecap: round;
-  animation: setup-fade var(--duration-slow) var(--ease-out);
-}
-.map__link--quiet {
-  stroke: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
-.map__core {
-  position: absolute;
-  transform: translate(-50%, -42px);
-  width: 144px;
+.bill__row {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: 26px;
+  line-height: 26px;
+}
+.bill__row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bill__row > :last-child {
+  text-align: right;
+}
+.bill__row > .bill__amount,
+.bill__row > .bill__label {
+  flex: none;
+}
+.bill__company {
+  font-size: var(--text-figure-sm);
+  font-weight: var(--weight-semibold);
+}
+.bill__line {
+  font-weight: var(--weight-semibold);
+}
+.bill__label,
+.bill__detail {
+  color: var(--text-muted);
+}
+.bill__detail {
+  min-height: 22px;
+  font-size: var(--text-sm);
+  line-height: 22px;
+}
+.bill__detail .amount__fraction,
+.bill__detail .amount__symbol {
+  color: inherit;
+}
+.bill__amount {
+  font-variant-numeric: tabular-nums;
+}
+.bill__total {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+/* Typed and not added yet; it lands once it is theirs. */
+.bill__draft {
+  color: var(--text-muted);
+}
+.bill__known {
+  animation: setup-fade var(--duration-slow) var(--ease-out);
+}
+.bill__bar {
+  display: inline-block;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--border-subtle);
+  vertical-align: middle;
+  transition: background-color var(--duration-slow) var(--ease);
+}
+.bill__bar--asked {
+  background: var(--accent-border);
+}
+/* Always there, so the bill never moves when it speaks. */
+.bill__note {
+  display: flex;
   align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  margin: var(--space-7) 0 0;
   text-align: center;
 }
-.map__disc {
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-full);
-  background: radial-gradient(circle at 32% 26%, var(--brand-panel), var(--brand-panel-deep));
-  color: var(--brand-panel-ink);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
-}
-.map__company {
-  max-width: 100%;
-  margin-top: var(--space-6);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  line-height: 1.2;
-}
-.map__company--empty {
-  color: var(--text-muted);
-  font-weight: var(--weight-normal);
-}
-.map__about {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-muted);
-  font-size: var(--text-micro);
-}
-
-/* The orbit's name, sitting on its line. */
-.map__label {
-  position: absolute;
+.bill__note span {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  height: 26px;
-  padding: 0 var(--space-5) 0 var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--hue) 28%, var(--border));
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--text-micro);
-  white-space: nowrap;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   animation: setup-fade var(--duration-slow) var(--ease-out);
 }
-.map__label svg {
-  width: 13px;
-  height: 13px;
-  color: var(--hue);
-}
-.map__label strong {
-  color: var(--hue);
-  font-variant-numeric: tabular-nums;
-}
-.map__label--at {
-  border-color: var(--hue);
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-
-.map__thing {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-top: -18px;
-  transition: transform var(--duration-slow) var(--ease-out);
-}
-.map__mark {
+.bill__note svg {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  border: 1.5px solid var(--hue);
-  background: color-mix(in srgb, var(--hue) 12%, var(--surface));
-  color: var(--hue);
-  font-size: var(--text-micro);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  animation: map-land var(--duration-slow) var(--ease-out);
-}
-.map__mark--draft {
-  border-style: dashed;
-  background: var(--surface);
-}
-.map__name,
-.map__detail {
-  border-radius: var(--radius-sm);
-  max-width: 116px;
-  padding: 0 var(--space-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  /* Its own ground, washed like the page behind it, so a line never strikes a word through. */
-  background: color-mix(in srgb, var(--accent) 6%, var(--ground));
-  font-size: var(--text-micro);
-  line-height: 16px;
-}
-.map__name {
-  margin-top: var(--space-1);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-.map__name--draft {
-  color: var(--text-muted);
-}
-.map__detail,
-.map__detail .list-cell,
-.map__detail .list-cell * {
-  color: var(--text-muted);
-  font-size: var(--text-micro);
-}
-.map__detail .list-cell {
-  min-width: 0;
-  max-width: none;
-}
-.map__note {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: var(--space-3);
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-micro);
-  text-align: center;
+  width: 14px;
+  height: 14px;
 }
 
 /* The question */
@@ -290,8 +199,8 @@
   height: 36px;
   margin-bottom: var(--space-6);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--hue) 12%, var(--surface));
-  color: var(--hue);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
 }
 .setup__badge svg {
   width: 18px;
@@ -547,24 +456,14 @@
   }
 }
 
-@keyframes map-land {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .map__thing,
-  .map__progress {
+  .bill__bar {
     transition: none;
   }
   .setup__question,
   .setup__doing,
-  .map__glow,
-  .map__link,
-  .map__label,
-  .map__mark {
+  .bill__known,
+  .bill__note span {
     animation: none;
   }
 }
@@ -580,9 +479,19 @@
   .setup__stage {
     display: none;
   }
+  .setup__stage--ready {
+    position: static;
+    display: grid;
+    height: auto;
+    margin: 0 var(--space-5) var(--space-5);
+    padding: var(--space-8) var(--space-5) var(--space-5);
+  }
+  .bill__paper {
+    padding: var(--space-7);
+  }
 }
 @media (min-width: 1081px) {
-  /* The map already shows these; they stay for screen readers. */
+  /* The bill already shows these; they stay for screen readers. */
   .setup__tally,
   .setup .quick-add__added {
     position: absolute;

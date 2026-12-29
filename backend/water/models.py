@@ -102,6 +102,7 @@ class Tariff(ClickerModel):
             'tip': 'One {one} for each price you charge. You can add more later.',
             'ask': 'What does {company} charge?',
             'quick': ['name', 'rate_per_kgal'],
+            'bill': {'part': 'line', 'price': 'rate_per_kgal'},
         }
         views = [{'key': 'by_category', 'label': 'By category', 'group_by': 'category'}]
 

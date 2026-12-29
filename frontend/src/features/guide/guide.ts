@@ -29,6 +29,8 @@ export interface GuideStep {
   named: string[]
   quick: string[]
   preset: Record<string, unknown>
+  /** Where its answer goes on the example bill, and which of its fields fill it in. */
+  bill?: { part: 'from' | 'for' | 'by' | 'line' | 'shelf'; detail?: string; price?: string; unit?: string } | null
   each?: { field: string; rows: GuideRow[] }
   per?: { field: string; rows: GuideRow[] }
 }

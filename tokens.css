@@ -128,13 +128,6 @@
   --brand-panel-deep: #3428c2;
   --brand-panel-ink: #ffffff;
 
-  /* The company map in setup: a colour for each kind of thing. Kinds, never states,
-     so green, amber and red stay out of it. Each clears 4.5:1 on its own 12% tint. */
-  --orbit-1: #4a3fcf;
-  --orbit-2: #0b6f9e;
-  --orbit-3: #a1308f;
-  --orbit-4: #3b5570;
-
   /* ---------- Status ----------
      These carry meaning. They are data, not decoration. Each has a text
      colour that passes contrast on its own subtle background. */
@@ -326,10 +319,6 @@
   --brand-panel: #2c249a;
   --brand-panel-deep: #1b1666;
   --brand-panel-ink: #ffffff;
-  --orbit-1: #9ea5ff;
-  --orbit-2: #6cc4f0;
-  --orbit-3: #f09be0;
-  --orbit-4: #a9bdd3;
 
   --positive: #68d7a1;
   --positive-subtle: #0e3020;
