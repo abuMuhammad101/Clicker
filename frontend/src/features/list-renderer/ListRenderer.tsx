@@ -18,7 +18,7 @@ import {
   Check,
   ChevronRight,
   CloudOff,
-  Download,
+  Download, MoreHorizontal,
   FileQuestion,
   Filter,
   Inbox,
@@ -27,6 +27,7 @@ import {
   SearchX,
   Upload,
 } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ImportDialog } from '@/features/import/ImportDialog'
 import { StatePanel } from '@/components/StatePanel'
 import { PersonMark } from '@/components/PersonMark'
@@ -881,37 +882,48 @@ function ListView({
             {showArchived ? `${verbs.archived} ${plural}` : capitalize(plural)}
           </h1>
           <div className="list-head__actions">
-            {status === 'ready' && recordCount > 0 && (
-              <Button
-                variant="outline"
-                className="h-[var(--control-height)]"
-                disabled={exporting}
-                onClick={() => void exportList()}
-                title="Download these rows and columns as a spreadsheet (CSV)"
-              >
-                <Download className="size-4" aria-hidden />
-                <span className="list-head__quiet-label">{exporting ? 'Exporting…' : 'Export'}</span>
-              </Button>
+            {((status === 'ready' && recordCount > 0) || (schema.actions.create && !showArchived)) && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" className="size-[var(--control-height)] p-0" aria-label="More actions" title="Export or import">
+                    <MoreHorizontal className="size-4" aria-hidden />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="list-more">
+                  {status === 'ready' && recordCount > 0 && (
+                    <button
+                      type="button"
+                      className="list-more__item"
+                      disabled={exporting}
+                      onClick={() => void exportList()}
+                      title="Download these rows and columns as a spreadsheet (CSV)"
+                    >
+                      <Download className="size-4" aria-hidden />
+                      {exporting ? 'Exporting…' : 'Export to CSV'}
+                    </button>
+                  )}
+                  {schema.actions.create && !showArchived && (
+                    <button type="button" className="list-more__item" onClick={() => setImporting(true)}>
+                      <Upload className="size-4" aria-hidden />
+                      Import
+                    </button>
+                  )}
+                </PopoverContent>
+              </Popover>
             )}
             {schema.actions.create && !showArchived && (
-              <>
-                <Button variant="outline" className="h-[var(--control-height)]" onClick={() => setImporting(true)}>
-                  <Upload className="size-4" aria-hidden />
-                  <span className="list-head__quiet-label">Import</span>
-                </Button>
-                <ImportDialog
-                  open={importing}
-                  onOpenChange={setImporting}
-                  appLabel={appLabel}
-                  model={modelRef.model}
-                  singular={schema.verbose_name}
-                  plural={plural}
-                  onImported={(count) => {
-                    toast({ kind: 'success', message: `Imported ${count.toLocaleString()} ${count === 1 ? schema.verbose_name : plural}` })
-                    retry()
-                  }}
-                />
-              </>
+              <ImportDialog
+                open={importing}
+                onOpenChange={setImporting}
+                appLabel={appLabel}
+                model={modelRef.model}
+                singular={schema.verbose_name}
+                plural={plural}
+                onImported={(count) => {
+                  toast({ kind: 'success', message: `Imported ${count.toLocaleString()} ${count === 1 ? schema.verbose_name : plural}` })
+                  retry()
+                }}
+              />
             )}
             {schema.actions.create && !showArchived && (
               <Button asChild className="h-[var(--control-height)]">

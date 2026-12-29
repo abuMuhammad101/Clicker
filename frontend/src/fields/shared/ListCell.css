@@ -56,3 +56,9 @@
   color: var(--cell-strong-text);
   font-weight: var(--cell-strong-weight);
 }
+
+/* A real zero is still shown as a value, a step quieter, so the amounts that aren't zero stand out. */
+.list-cell--zero,
+.list-cell--zero span {
+  color: var(--text-muted);
+}

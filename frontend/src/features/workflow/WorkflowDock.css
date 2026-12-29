@@ -371,3 +371,8 @@
 .workflow-dock__line-sub:last-child::after {
   content: none;
 }
+
+/* The segments and "Step 7 of 9" say where the record is; a ring as well said it a third time. */
+.workflow-dock__ring {
+  display: none;
+}

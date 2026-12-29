@@ -2307,3 +2307,9 @@ Hassan's "command center" is Mercury's Command: a chat that helps with the day's
 **Next single action.** Hassan talks to Command on the clearing agency data and says where it misreads them and where the look is still too heavy.
 
 **Same day: Command in the company's own words** (Hassan: "make the product language generic"). Its built-in examples named a clearing agency's job; they now quote one of the company's own records, stages and fields. It also finds records by the pack's number prefix (PRJ-2026-0001), and by the old one on earlier records. Tests set up a "project" company with containers off and check nothing it says is in the old trade's words. Stage and step names come from the schema, so they follow whatever the pack settles on.
+
+## 2026-12-29 | cloud container | Declutter pass on the dense screens
+
+Small tweaks, no new screens and no renderer contract change. List rows: routine states are glyph and word, only warning and danger keep a fill; a real zero amount is muted. List header: Export and Import behind "More actions"; row height, columns and reload behind "Display"; view tabs lose their icons. Summary strips and record figures are a step smaller, icons plain. Read views drop the field-type glyphs. Title tiles are neutral, the stage card drops its ring, and Home shows one record per waiting row with "Open list" on hover or focus. Accessibility: axe (WCAG 2.2 AA rules) reports nothing on nine screens; before, it flagged the faint "Add view", small "Open list" targets and an unnamed-role mark. Frontend: 83 tests, `tsc -b` and build clean; backend untouched; rehearsal not run.
+
+- **Next single action:** Hassan looks at `/mnt/project-files/design/declutter/` or runs the branch, and says what is still loud.
