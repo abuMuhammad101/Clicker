@@ -35,7 +35,7 @@ export function ViewMenu({
   onApply: (view: SavedView | null) => void
   onSave: (label: string, shared: boolean) => Promise<void>
   onUpdate: () => Promise<void>
-  onDelete: (view: SavedView) => Promise<void>
+  onDelete: (view: SavedView) => void | Promise<void>
   /** Gallery only. */
   forceOpen?: boolean
   /** Replaces the default trigger (the view's name as a title): the header's "More views". */
@@ -100,7 +100,10 @@ export function ViewMenu({
                             className="view-menu__delete"
                             aria-label={`Delete view ${view.label}`}
                             title="Delete view"
-                            onClick={() => void onDelete(view)}
+                            onClick={() => {
+                              setOpen(false)
+                              void onDelete(view)
+                            }}
                           >
                             <Trash2 aria-hidden />
                           </button>

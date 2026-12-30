@@ -1,4 +1,6 @@
-.command-bar {
+/* Doubled so it outranks the dialog's own `top-1/3`, which pushed the foot off a laptop screen. */
+.command-bar.command-bar {
+  top: 12vh;
   max-width: 640px;
 }
 .command-bar__list {

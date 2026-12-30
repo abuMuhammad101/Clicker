@@ -58,6 +58,43 @@
   background: var(--accent);
 }
 
+/* The open view's "⋯", tucked against its tab. */
+.view-tabs__options {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  margin-left: calc(-1 * var(--space-3));
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.view-tabs__options:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.view-tabs__options:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.view-tabs__options svg {
+  width: 15px;
+  height: 15px;
+}
+
+.save-view__menu.view-tabs__menu {
+  width: 200px;
+}
+
+.view-tabs__delete,
+.view-tabs__delete svg {
+  color: var(--danger);
+}
+
 .view-tabs__icon {
   width: 15px;
   height: 15px;

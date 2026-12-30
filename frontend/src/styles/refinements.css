@@ -98,6 +98,16 @@
   padding-right: var(--space-9);
 }
 
+/* A command row ends in a tick that only the chosen row shows; unchosen rows don't keep its room. */
+:root [data-slot='command-item']:not([data-checked='true']) > svg:last-child {
+  display: none;
+}
+
+/* The popover and the list already inset the rows; a second inset per group only narrows the names. */
+:root [data-slot='command-group'] {
+  padding-inline: 0;
+}
+
 :root [data-slot='select-item']:focus,
 :root [data-slot='select-item'][data-highlighted],
 :root [data-slot='command-item'][data-selected='true'] {

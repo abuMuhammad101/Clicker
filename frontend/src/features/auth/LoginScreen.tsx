@@ -98,6 +98,7 @@ export function LoginScreen({ mode = 'sign-in' }: { mode?: 'sign-in' | 'forgot' 
                   Forgot password?
                 </Link>
               }
+              secondaryBelow
               submitLabel="Continue"
               onSubmit={async (username, password) => {
                 await login(username, password)

@@ -50,7 +50,6 @@ export function SortControl({
                   // A second click on the sorted column turns it around.
                   onClick={() => onSort({ id: option.id, desc: on ? !sort?.desc : false })}
                 >
-                  <Check className={cn('list-group-option__check', !on && 'invisible')} aria-hidden />
                   <span className="flex-1">{option.label}</span>
                   {on && (sort?.desc ? <ArrowDown className="size-3.5" aria-hidden /> : <ArrowUp className="size-3.5" aria-hidden />)}
                 </button>
@@ -108,8 +107,8 @@ export function GroupControl({
                   aria-pressed={on}
                   onClick={() => onGroupBy(option.id || null)}
                 >
-                  <Check className={cn('list-group-option__check', !on && 'invisible')} aria-hidden />
-                  <span>{option.label}</span>
+                  <span className="flex-1">{option.label}</span>
+                  {on && <Check className="list-group-option__check" aria-hidden />}
                 </button>
               </li>
             )

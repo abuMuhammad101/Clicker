@@ -2372,3 +2372,12 @@ Guided setup (with PRs 11, 12, 13) merged with `deploy/one-link`. `CLICKER_HIDE_
 Next single action: Hassan tries the pull request and says whether to release.
 
 Later the same day: the business owner (a top role or superuser) may cancel a bill they posted, with a written reason (`owner_may` on the transition). Staff keep the two-person rule. Payments are unchanged.
+
+## 2026-12-30 | cloud container | Sign-in link, menu spacing, Command history drawer, deleting views
+
+- "Forgot password?" sits under Continue on the sign-in page (the session-expired dialog keeps its button beside).
+- Pickers: one tick, on the right, on the chosen row only; the panel widens to its longest name. Sort and Group menus lost the empty left slot. The command bar (Ctrl K) opens higher so its foot stays on a 768px screen.
+- Command's past conversations open in a right-hand drawer (page and side panel).
+- Saved views: "⋯" beside your own open view, and the bin in "All views" is always visible. Both ask first. A module's built-in views can't be deleted.
+- Checked: `tsc -b`, 89 frontend tests, build, and screenshots on a local Postgres. Not deployed.
+- **Next single action:** Hassan's look, then merge into `redesign/mercury`; it reaches the live site only with the next release into `deploy/one-link`.
