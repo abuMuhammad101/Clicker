@@ -102,7 +102,7 @@ PACKS = {
     },
     'recurring': {
         'label': 'Recurring billing and collections',
-        'promise': 'Bill everyone every cycle, take payments, and chase what is overdue.',
+        'promise': 'Invoice everyone every cycle, take payments, and chase what is overdue.',
         'fits': ['Schools and academies', 'Housing societies', 'Gyms and clubs', 'Internet and cable'],
         'journey': 'water',
         'home': 'water.connection',
@@ -111,7 +111,7 @@ PACKS = {
         'available': True,
         'nouns': [['account', 'accounts'], ['member', 'members'], ['student', 'students'], ['subscriber', 'subscribers'], ['connection', 'connections']],
         'group': 'Accounts',
-        'optional': {'water.recoverycase': 'Do you chase overdue accounts through recovery cases?'},
+        'optional': {'water.recoverycase': 'Do you chase overdue accounts through overdue follow-ups?'},
         'as_extra': {'noun': 'account'},
         # The pack was born at a utility. Unless the company bills "connections", it
         # reads as ordinary recurring billing: utility-only fields are not there (the
@@ -141,13 +141,13 @@ PACKS = {
             'other_states': {'water.recoverycase': {'disconnection_ordered': 'Suspension ordered'}},
             'phrases': {
                 'water.connection': {
-                    'What the bill is based on. For an average connection it is the average; for a metered one, the last reading’s monthly use.':
-                        'The plan’s price is multiplied by this on each bill. Use 1 for a flat fee.',
+                    'What the invoice is based on. For an average connection it is the average; for a metered one, the last reading’s monthly use.':
+                        'The plan’s price is multiplied by this on each invoice. Use 1 for a flat fee.',
                     'Assessed (thousand gallons a month)': 'Quantity each month, in all',
                 },
                 'water.billingrun': {
-                    'One draft bill for every active connection in scope. A month is billed once per connection.':
-                        'One draft bill for everyone active. Nobody is billed twice for the same month.',
+                    'One draft invoice for every active connection in scope. A month is billed once per connection.':
+                        'One draft invoice for everyone active. Nobody is billed twice for the same month.',
                 },
                 'water.recoverycase': {
                     'Order disconnection': 'Suspend service',
@@ -156,12 +156,12 @@ PACKS = {
                         'A Manager decides this. Nothing is switched off automatically.',
                     'What the consumer owed the day the case was opened, kept for comparison.':
                         'What the customer owed the day the case was opened, kept for comparison.',
-                    'Everything this consumer owes on posted bills today': 'Everything this customer owes on posted bills today',
-                    'Days since the consumer’s oldest unpaid bill fell due': 'Days since the customer’s oldest unpaid bill fell due',
+                    'Everything this consumer owes on posted invoices today': 'Everything this customer owes on posted invoices today',
+                    'Days since the consumer’s oldest unpaid invoice fell due': 'Days since the customer’s oldest unpaid invoice fell due',
                 },
                 'core.contact': {
-                    'Recovery cases for this consumer that are not yet settled or written off':
-                        'Recovery cases for this customer that are not yet settled or written off',
+                    'Overdue follow-ups for this consumer that are not yet settled or written off':
+                        'Overdue follow-ups for this customer that are not yet settled or written off',
                 },
             },
         },

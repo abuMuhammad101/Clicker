@@ -174,7 +174,7 @@ class DoingTests(Talk, TestCase):
         self.assertEqual(done['plans'][-1]['status'], 'done')
         self.assertEqual(set(Disbursement.objects.filter(state='approved').values_list('pk', flat=True)), {s.pk for s in spends[1:]})
         entry = AuditEntry.objects.filter(action=AuditEntry.ACTION_TRANSITION).order_by('-id').first()
-        self.assertEqual((entry.actor, entry.summary), (self.accounts, 'Asked for in Command'))
+        self.assertEqual((entry.actor, entry.summary), (self.accounts, 'Asked for in Ask Clicker'))
         # Settled once: a second press is refused and nothing runs twice.
         self.settle(self.accounts_client, plan, 'confirm', status=409)
 
@@ -182,7 +182,7 @@ class DoingTests(Talk, TestCase):
         self.advance(self.job, 'released')
         body = self.say(self.owner_client, f'gate out {self.job.number}')
         plan = self.block(body, 'plan')
-        self.assertIn('bill', [e.get('kind') for e in plan['effects'] if not e.get('main')])
+        self.assertIn('invoice', [e.get('kind') for e in plan['effects'] if not e.get('main')])
         self.assertFalse(Bill.objects.exists())
         done = self.say(self.owner_client, 'yes')
         self.assertEqual(Bill.objects.count(), 1, done)

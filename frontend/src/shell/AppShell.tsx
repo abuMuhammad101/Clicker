@@ -224,10 +224,10 @@ export function AppShell({ user }: { user: User }) {
 }
 
 function breadcrumbs(pathname: string, apps: RegistryApp[] | null, pageLabel: string | null): Crumb[] {
-  if (pathname === '/') return [{ label: 'Recent' }]
+  if (pathname === '/') return [{ label: 'Home' }]
   const talk = parseCommandPath(pathname)
-  if (talk === null) return [{ label: 'Command' }]
-  if (talk !== undefined) return [{ label: 'Command', to: '/command' }, { label: pageLabel ?? '…' }]
+  if (talk === null) return [{ label: 'Ask Clicker' }]
+  if (talk !== undefined) return [{ label: 'Ask Clicker', to: '/command' }, { label: pageLabel ?? '…' }]
   if (DEV_PAGES[pathname]) return [{ label: 'Developer' }, { label: DEV_PAGES[pathname] }]
 
   const record = parseRecordPath(pathname)
@@ -239,12 +239,13 @@ function breadcrumbs(pathname: string, apps: RegistryApp[] | null, pageLabel: st
   const found = findInRegistry(apps, target.app_label, target.model)
   if (!found) return [{ label: 'Not found' }]
 
-  // A module that is named for its one model ("Contacts > Contacts") says it
-  // once. The model crumb stays: it's the way back up to the list.
+  // A section named for the one list it leads to ("Contacts > Contacts") says it
+  // once. The list's crumb stays: it's the way back up to the list.
+  const section = found.model.section
   const crumbs: Crumb[] =
-    found.app.label.toLowerCase() === found.model.label.toLowerCase()
+    !section || section.toLowerCase() === found.model.label.toLowerCase()
       ? [{ label: found.model.label, to: found.model.route }]
-      : [{ label: found.app.label }, { label: found.model.label, to: found.model.route }]
+      : [{ label: section }, { label: found.model.label, to: found.model.route }]
   if (record) crumbs.push({ label: pageLabel ?? '…' })
   return crumbs
 }
@@ -415,7 +416,7 @@ function NotFound({ pathname, onLabelChange }: { pathname: string; onLabelChange
         </Button>
       )}
       <Button asChild className="h-[var(--control-height)]">
-        <Link to="/">Open Recent</Link>
+        <Link to="/">Go home</Link>
       </Button>
     </StatePanel>
   )

@@ -114,7 +114,7 @@ class BillingRunTests(WaterWorld, TestCase):
         again = self.make_run()
         response = self.generate(again)
         self.assertEqual(response.status_code, 409)
-        self.assertIn('already have a bill for October 2026', response.json()['detail'])
+        self.assertIn('already have an invoice for October 2026', response.json()['detail'])
         self.assertEqual(Bill.objects.count(), 2)  # nothing half-made
         again.refresh_from_db()
         self.assertEqual(again.state, 'draft')
@@ -209,12 +209,12 @@ class RecoveryTests(WaterWorld, TestCase):
 
     def test_automation_opens_a_case_for_every_overdue_consumer_without_one(self):
         report = dict(automation.run_all())
-        self.assertEqual(report['open_recovery_cases'], 'opened 1 recovery case')
+        self.assertEqual(report['open_recovery_cases'], 'opened 1 overdue follow-up')
         case = RecoveryCase.objects.get()
         self.assertEqual((case.consumer, case.owner, case.state), (self.mill, None, 'open'))
         self.assertEqual(case.amount_opened, money('1000.00'))  # what was owed the day it opened
         # Running it again opens nothing: it is safe to schedule.
-        self.assertEqual(dict(automation.run_all())['open_recovery_cases'], 'opened 0 recovery cases')
+        self.assertEqual(dict(automation.run_all())['open_recovery_cases'], 'opened 0 overdue follow-ups')
         self.assertEqual(RecoveryCase.objects.count(), 1)
 
     def test_automations_audit_entries_name_the_system_actor_never_a_person_or_blank(self):
@@ -231,7 +231,7 @@ class RecoveryTests(WaterWorld, TestCase):
 
     def test_a_consumer_with_a_case_open_gets_no_second_one(self):
         self.case(self.mill)
-        self.assertEqual(dict(automation.run_all())['open_recovery_cases'], 'opened 0 recovery cases')
+        self.assertEqual(dict(automation.run_all())['open_recovery_cases'], 'opened 0 overdue follow-ups')
         with self.assertRaises(Exception):
             self.case(self.mill)
 

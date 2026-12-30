@@ -1,0 +1,60 @@
+/* In line with the figures under it. */
+.record-chain {
+  margin: var(--space-4) var(--form-pad-x, var(--space-8)) 0;
+}
+
+.record-chain ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-chain__step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.record-chain__arrow {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.record-chain__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+a.record-chain__item:hover {
+  background: var(--surface-hover);
+}
+
+a.record-chain__item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.record-chain__item--current {
+  background: var(--surface-selected);
+  border-color: transparent;
+  font-weight: var(--weight-medium);
+}
+
+.record-chain__kind,
+.record-chain__more {
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+}

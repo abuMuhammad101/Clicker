@@ -185,6 +185,8 @@ export interface ArchiveVerbs {
 }
 
 export interface ModelSchema {
+  /** The model says what it is made from or leads to: the form shows the chain. */
+  has_chain?: boolean
   model: string
   app_label: string
   verbose_name: string

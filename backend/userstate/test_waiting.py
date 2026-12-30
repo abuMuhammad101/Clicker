@@ -26,7 +26,7 @@ class WaitingTests(BillingWorld, TestCase):
         group = self.groups(self.manager_client)[('adjustment', 'Approve')]
         self.assertEqual(group['count'], 1)
         self.assertEqual(group['records'][0]['id'], self.adjustment.pk)
-        self.assertEqual(group['label'], 'Adjustments')
+        self.assertEqual(group['label'], 'Credits & write-offs')
 
     def test_it_does_not_wait_for_whoever_requested_it(self):
         self.assertNotIn(('adjustment', 'Approve'), self.groups(self.officer_client))

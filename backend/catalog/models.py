@@ -64,7 +64,10 @@ class Product(ClickerModel):
         ]
 
     class Schema:
+        menu = ('products', 10)
         icon = 'package'
+        # Left out of the list until a product has one (a business may buy from nobody it tracks).
+        columns_when_used = ['supplier']
         display_field = 'name'
         archive_field = 'active'
 

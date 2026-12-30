@@ -50,13 +50,13 @@ export function CommandPanel({ pathname }: { pathname: string }) {
       ref={panel}
       className="cmd-panel"
       data-talking={talking || undefined}
-      aria-label="Command"
+      aria-label="Ask Clicker"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) setPanelOpen(false)
       }}
     >
       <header className="cmd-panel__head">
-        <h2 title={conversation?.title}>{conversation?.title ?? 'Command'}</h2>
+        <h2 title={conversation?.title}>{conversation?.title ?? 'Ask Clicker'}</h2>
         {talking && <button type="button" className="cmd-icon-button" aria-label="New conversation" title="New conversation" onClick={startNew}><Plus aria-hidden /></button>}
         <PastConversations onOpen={(id) => void openConversation(id)} />
         <button

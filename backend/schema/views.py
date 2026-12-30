@@ -3,7 +3,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .engine import SCHEMA_MODES, build_registry, build_schema, get_exposed_model
+from foundation.menu import build_menu
+from .engine import SCHEMA_MODES, build_registry, build_schema, get_exposed_model, menu_places
 
 
 class ModelSchemaView(APIView):
@@ -27,4 +28,5 @@ class RegistryView(APIView):
     """GET /api/registry/ — the modules and models this user may view, for navigation."""
 
     def get(self, request):
-        return Response({'apps': build_registry(request.user)})
+        registry = build_registry(request.user)
+        return Response({'apps': registry, 'menu': build_menu(registry, menu_places())})
