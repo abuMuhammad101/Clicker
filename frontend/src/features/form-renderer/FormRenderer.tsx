@@ -28,6 +28,7 @@ import { useModelSchema } from '@/lib/useModelSchema'
 import { isVisible } from '@/lib/visibility'
 import type { RecordEnvelope } from '@/types/record'
 import type { ModelSchema, WorkflowTransition } from '@/types/schema'
+import { RecordChain } from '../chain/RecordChain'
 import { GateDialog } from '../workflow/GateDialog'
 import { chooseSteps } from '../workflow/WorkflowBar'
 import { WorkflowDock } from '../workflow/WorkflowDock'
@@ -820,6 +821,11 @@ function EditableForm({
           )}
         </div>
       </header>
+
+      {record && schema.has_chain && (
+        // Keyed like the related lists: a step or a save can add to the chain.
+        <RecordChain key={record.meta?.updated_at ?? record.id} appLabel={appLabel} model={model} id={record.id} />
+      )}
 
       {record && <RecordSummaries summaries={record.summaries} />}
 

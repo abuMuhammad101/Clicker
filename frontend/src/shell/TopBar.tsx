@@ -125,13 +125,13 @@ function CommandButton() {
     <button
       type="button"
       className="top-bar__command"
-      aria-label="Command"
+      aria-label="Ask Clicker"
       aria-pressed={panelOpen}
-      title={`Command (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘J' : 'Ctrl J'})`}
+      title={`Ask Clicker (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘J' : 'Ctrl J'})`}
       onClick={() => setPanelOpen(!session().panelOpen)}
     >
       <SquareTerminal aria-hidden />
-      <span>Command</span>
+      <span>Ask Clicker</span>
     </button>
   )
 }

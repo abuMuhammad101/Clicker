@@ -282,7 +282,7 @@ class AdjustmentTests(BillingWorld, TestCase):
         row = self.manager_client.get(f'{BILLS}{self.bill.pk}/').json()['values']
         self.assertEqual((row['balance'], row['payment_status']), ('700.00', 'overdue'))
         summaries = [e.summary for e in audit_for(self.bill) if e.summary]
-        self.assertEqual(summaries, [f'Adjustment {adjustment.number} reduced the balance by {{money:300.00}}'])
+        self.assertEqual(summaries, [f'Write-off {adjustment.number} reduced the balance by {{money:300.00}}'])
 
     def test_a_rejected_adjustment_changes_nothing(self):
         adjustment = self.make_adjustment(self.bill, '300.00')
@@ -458,7 +458,7 @@ class RoleTests(BillingWorld, TestCase):
         values = self.manager_client.get(f'/api/data/core/contact/{self.acme.pk}/').json()['values']
         self.assertEqual((values['outstanding'], values['oldest_overdue_days']), ('600.00', 95))
         labels = [rl['label'] for rl in build_schema(Contact, self.manager)['related_lists']]
-        self.assertEqual(labels[:4], ['Bills', 'Payments', 'Adjustments', 'Recovery cases'])
+        self.assertEqual(labels[:4], ['Invoices', 'Payments', 'Credits & write-offs', 'Overdue follow-ups'])
         owing = self.manager_client.get('/api/data/core/contact/', {'filter': 'outstanding:gte:0.01'}).json()
         self.assertEqual(owing['count'], 1)
         # Not for someone who can't view bills.

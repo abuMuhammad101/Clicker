@@ -87,6 +87,11 @@ export function exampleBill({
   const counted = Object.entries(live?.values ?? {})
     .filter(([, value]) => Number(value) >= 1)
     .map(([key, value]) => ({ place: key.split(':')[0], thing: key.split(':')[1], count: Number(value) }))
+    // Only what is still on the list.
+    .filter(({ place, thing }) => {
+      const has = (rows: { id: number }[] | undefined, id: string) => !rows || !id || rows.some((row) => String(row.id) === id)
+      return has(shelf?.each?.rows, thing) && has(shelf?.per?.rows, place)
+    })
   const here = String(live?.place ?? '')
   const held = counted.filter(({ place }) => place === here).at(-1) ?? (shelf === asking ? undefined : counted.at(-1))
   const place = held?.place ?? here

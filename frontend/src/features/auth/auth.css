@@ -109,6 +109,11 @@
   margin-top: var(--space-9);
 }
 
+.login-card .sign-in-form__actions--stacked {
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
 /* In the card, the one action is the whole width. In the session-expired dialog the secondary
    action sits beside it and keeps its own size. */
 .login-card .sign-in-form__submit {

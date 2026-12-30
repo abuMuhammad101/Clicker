@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Clock, PanelLeftClose, PanelLeftOpen, Search, SquareTerminal } from 'lucide-react'
+import { ChevronDown, ChevronRight, House, PanelLeftClose, PanelLeftOpen, Search, SquareTerminal } from 'lucide-react'
 import { COMMAND_SHORTCUT, openCommandBar } from './commandBar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BrandMark } from '@/components/BrandMark'
@@ -8,27 +8,28 @@ import { useHoverIntent } from './useHoverIntent'
 import { cn } from '@/lib/utils'
 import { viewingAs } from '@/lib/viewAs'
 import { ModelIcon } from './ModelIcon'
-import type { RegistryApp } from './useRegistry'
+import type { MenuSection } from './useRegistry'
 
 interface SidebarProps {
-  registry: { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; apps: RegistryApp[] }
+  registry: { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; menu: MenuSection[] }
   onRetry: () => void
   pathname: string
   /** The narrow icon rail, as opposed to the full-width sidebar. */
   collapsed: boolean
   onToggle: () => void
-  /** App labels whose section is folded shut. Per user, kept on the server. */
+  /** Keys of the sections folded shut. Per user, kept on the server. */
   foldedSections: string[]
-  onToggleSection: (appLabel: string) => void
+  onToggleSection: (key: string) => void
   /** On a phone the sidebar is a drawer over the page: whether it is open. Null where it has a place of its own. */
   drawer?: 'open' | 'closed' | null
 }
 
 /**
- * Navigation, generated. Every group, link and icon comes from the registry
- * endpoint; nothing here names a module or a model. Installing a module adds
- * its models to this list with no change to this file. The fixed entries are
- * Search, Recent and Command, because none of them is a module.
+ * Navigation, generated. Every section, its order, every link and icon come
+ * from the registry endpoint; nothing here names a module or a model. A
+ * section with one list in it is that link alone: a heading over one item
+ * says it twice. The fixed entries are Search, Home and Ask Clicker, because
+ * none of them is a module.
  *
  * Collapsed, the sidebar is an icon rail, not nothing: you can still see
  * where you are and where you can go. The rail shows every model's icon
@@ -99,13 +100,13 @@ export function Sidebar({
             )}
           </li>
           <li>
-            <NavLink to="/" label="Recent" active={pathname === '/'} collapsed={collapsed}>
-              <Clock className="sidebar__icon" aria-hidden />
+            <NavLink to="/" label="Home" active={pathname === '/'} collapsed={collapsed}>
+              <House className="sidebar__icon" aria-hidden />
             </NavLink>
           </li>
           {!viewingAs() && (
             <li>
-              <NavLink to="/command" label="Command" active={pathname === '/command' || pathname.startsWith('/command/')} collapsed={collapsed}>
+              <NavLink to="/command" label="Ask Clicker" active={pathname === '/command' || pathname.startsWith('/command/')} collapsed={collapsed}>
                 <SquareTerminal className="sidebar__icon" aria-hidden />
               </NavLink>
             </li>
@@ -130,32 +131,39 @@ export function Sidebar({
         )}
 
         {registry.status === 'ready' &&
-          registry.apps.map((app) => {
-            const folded = !collapsed && foldedSections.includes(app.app_label)
-            const listId = `sidebar-section-${app.app_label}`
+          registry.menu.map((section) => {
+            const alone = section.models.length === 1
+            const folded = !collapsed && !alone && foldedSections.includes(section.key)
+            const listId = `sidebar-section-${section.key}`
             return (
-              <section key={app.app_label} className="sidebar__group" aria-label={app.label}>
+              <section
+                key={section.key}
+                className={cn('sidebar__group', alone && 'sidebar__group--alone')}
+                aria-label={section.label}
+              >
                 {collapsed ? (
                   <hr className="sidebar__divider" />
                 ) : (
-                  <button
-                    type="button"
-                    className="sidebar__group-toggle"
-                    aria-expanded={!folded}
-                    aria-controls={listId}
-                    onClick={() => onToggleSection(app.app_label)}
-                  >
-                    {folded ? (
-                      <ChevronRight className="sidebar__chevron" aria-hidden />
-                    ) : (
-                      <ChevronDown className="sidebar__chevron" aria-hidden />
-                    )}
-                    <span className="sidebar__group-label">{app.label}</span>
-                  </button>
+                  !alone && (
+                    <button
+                      type="button"
+                      className="sidebar__group-toggle"
+                      aria-expanded={!folded}
+                      aria-controls={listId}
+                      onClick={() => onToggleSection(section.key)}
+                    >
+                      {folded ? (
+                        <ChevronRight className="sidebar__chevron" aria-hidden />
+                      ) : (
+                        <ChevronDown className="sidebar__chevron" aria-hidden />
+                      )}
+                      <span className="sidebar__group-label">{section.label}</span>
+                    </button>
+                  )
                 )}
                 {!folded && (
                   <ul className="sidebar__list" id={listId}>
-                    {app.models.filter((entry) => entry.nav !== false).map((entry) => {
+                    {section.models.map((entry) => {
                       const active = pathname === entry.route || pathname.startsWith(`${entry.route}/`)
                       return (
                         <li key={entry.route}>
@@ -163,8 +171,8 @@ export function Sidebar({
                             to={entry.route}
                             label={entry.label}
                             title={
-                              collapsed && app.label.toLowerCase() !== entry.label.toLowerCase()
-                                ? `${entry.label} · ${app.label}`
+                              collapsed && section.label.toLowerCase() !== entry.label.toLowerCase()
+                                ? `${entry.label} · ${section.label}`
                                 : entry.label
                             }
                             active={active}

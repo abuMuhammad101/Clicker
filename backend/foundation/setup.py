@@ -186,7 +186,7 @@ def _pack_entry(key, spec):
         model = _home_model(key)
         decl = workflow.declaration(model)
         entry['home_label'] = _capital(model._meta.verbose_name_plural)
-        if decl:
+        if decl and not spec.get('fixed_steps'):
             entry['steps'] = [{'value': v, 'label': str(l)} for v, l in model._meta.get_field(decl['field']).choices]
         entry.update(_preview(key, spec))
     return entry

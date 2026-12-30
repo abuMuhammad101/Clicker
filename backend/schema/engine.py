@@ -24,7 +24,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import models as djm
 
 from foundation import computed as computed_fields
-from foundation import numbering, workflow
+from foundation import menu, numbering, workflow
 from foundation.permissions import CREATE_ONLY, WRITE, can, field_access, roles_that_can_change
 
 
@@ -304,6 +304,15 @@ def build_registry(user):
     return registry
 
 
+def menu_places():
+    """Where each exposed model sits in the menu (see foundation.menu)."""
+    return {
+        (model._meta.app_label, model._meta.model_name): menu.place(model)
+        for model in apps.get_models()
+        if is_exposed(model)
+    }
+
+
 ARCHIVE_VERB_KEYS = ('archive', 'restore', 'archived', 'restored', 'consequence', 'notice')
 
 
@@ -550,6 +559,15 @@ def all_fields(model):
     return fields
 
 
+def unused_columns(model, names):
+    """Those of `Schema.columns_when_used` that no record has a value for yet."""
+    declared = getattr(getattr(model, 'Schema', None), 'columns_when_used', ())
+    return {
+        name for name in declared
+        if name in names and not model._default_manager.filter(**{f'{name}__isnull': False}).exists()
+    }
+
+
 def _list_tools(model, fields):
     """
     What a list can do with this user's fields: which they can group by, and
@@ -739,6 +757,10 @@ def build_schema(model, user, mode=None):
 
     document = document_for(model, user, fields)
 
+    # A column the model holds back until some record has a value: still a field, and the
+    # person can turn its column on, but not in the list (or grouped by) until then.
+    unused = unused_columns(model, fields)
+
     return {
         'model': meta.model_name,
         'app_label': meta.app_label,
@@ -747,7 +769,7 @@ def build_schema(model, user, mode=None):
         'display_field': getattr(schema_cls, 'display_field', None),
         'groups': [{**group, 'label': words.reword(model, group['label'])} for group in groups],
         'list': {
-            'columns': [c for c in getattr(schema_cls, 'list_display', all_names) if c in fields],
+            'columns': [c for c in getattr(schema_cls, 'list_display', all_names) if c in fields and c not in unused],
             'sort': [s for s in getattr(schema_cls, 'list_sort', []) if s['field'] in fields],
             'default_filters': {
                 k: v for k, v in getattr(schema_cls, 'list_filter_defaults', {}).items() if k in fields
@@ -757,6 +779,8 @@ def build_schema(model, user, mode=None):
             'bulk_actions': _bulk_actions(model, user, fields),
         },
         'fields': fields,
+        # What it was made from and led to (see data.chain): the form asks for it.
+        'has_chain': bool(getattr(schema_cls, 'links', None)),
         'related_lists': related_lists(model, user),
         # Where the related lists sit among the groups: after the group with this label
         # (the statement of a customer leads with its bills, not its phone numbers).

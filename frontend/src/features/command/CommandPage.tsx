@@ -29,7 +29,7 @@ export function CommandPage({ id, onLabelChange }: { id: number | null; onLabelC
   }, [id])
   const title = conversation?.title ?? null
   useEffect(() => {
-    onLabelChange(id && title ? title : 'Command')
+    onLabelChange(id && title ? title : 'Ask Clicker')
     return () => onLabelChange(null)
   }, [id, title, onLabelChange])
 

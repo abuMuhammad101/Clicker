@@ -17,20 +17,23 @@ def only_branch():
     return found[0] if len(found) == 1 else None
 
 
-def _shift(ctx, product, branch_id, amount):
+def _shift(ctx, product, branch_id, amount, owner=None):
     from .models import StockLevel
 
-    level = StockLevel.objects.select_for_update().filter(product=product, branch_id=branch_id).first()
+    level = StockLevel.objects.select_for_update(of=('self',)).filter(product=product, branch_id=branch_id, owner=owner).first()
+    held = level.quantity if level else 0
+    if owner is not None and held + amount < 0:
+        raise actions.Refused(f'Only {held.normalize() if level else 0:f} of {owner.name}’s {product.name} is here.')
     if level is None:
-        actions.create(ctx, StockLevel, product=product, branch_id=branch_id, quantity=amount, run_hooks=False)
+        actions.create(ctx, StockLevel, product=product, branch_id=branch_id, owner=owner, quantity=amount, run_hooks=False)
     else:
         actions.change(ctx, level, quantity=level.quantity + amount)
 
 
 def apply(ctx, move):
-    _shift(ctx, move.product, move.branch_id, move.SIGN[move.kind] * move.quantity)
+    _shift(ctx, move.product, move.branch_id, move.SIGN[move.kind] * move.quantity, move.owner)
     if move.kind == move.KIND_TRANSFER:
-        _shift(ctx, move.product, move.to_branch_id, move.quantity)
+        _shift(ctx, move.product, move.to_branch_id, move.quantity, move.owner)
 
 
 def sell(ctx, bill):
@@ -58,5 +61,5 @@ def unsell(ctx, bill):
     for move in StockMove.objects.filter(kind=StockMove.KIND_SOLD, bill=bill):
         actions.create(
             ctx, StockMove, product=move.product, kind=StockMove.KIND_RETURNED, quantity=move.quantity,
-            branch=move.branch, bill=bill, note='Bill cancelled',
+            branch=move.branch, bill=bill, note='Invoice cancelled',
         )
