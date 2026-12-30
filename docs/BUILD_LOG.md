@@ -2366,6 +2366,26 @@ Hassan's direction: no more demos or rehearsals. An owner who has never used an 
 
 **Next single action.** Hassan sets up their own business from an empty company and says where they hesitated.
 
+## 2026-12-29 | cloud container | Recurring charges, for any business
+
+Hassan asked for a generic module instead of the water utility. New app `recurring`: plans (weekly, monthly, three-monthly or yearly; flat, price × quantity, or price × use from readings), subscriptions (pause, resume, end), readings, and billing runs that draft invoices through `billing`. The "Recurring billing and collections" pack now runs it, and the pack's `neutral_words` over water are gone. No renderer change.
+
+- A period is billed once (unique per subscription and period). Periods are counted from "bill from", so a 31st doesn't drift.
+- A reading plan with no new use is left out and counted on the run.
+- Paused periods are not billed on resume.
+- The `water` app stays installed but no company is offered it. A company that had chosen the recurring pack before this keeps its water records in the database but no longer sees them.
+- **Not moved:** recovery cases (chasing overdue accounts). Overdue invoices still show in the invoice views.
+- **Next single action:** Spaces and goods, on the stock ledger.
+
+## 2026-12-29 | cloud container | Spaces and goods
+
+New app `spaces` and pack "Spaces and storage": spaces with a size, and bookings that give part of one to a customer for some dates. A space is never booked beyond its size on any day. A booking can name the subscription that bills it, where recurring billing runs.
+
+- Stock can belong to a customer: `StockMove.owner` and `StockLevel.owner` (migration `stock/0002`), and a "Given back to its owner" entry. A customer's goods are never sold, never counted as the company's own, and can't go below zero.
+- `Schema.field_requires` hides a field about a part the company doesn't run (a shop is not asked whose goods they are). Server-side; no renderer change.
+- Not built: charging by weight or by day, and a link from a customer's goods to the space they sit in.
+- **Next single action:** Hassan tries the pull request.
+
 ## 2026-12-29: release branch
 
 Guided setup (with PRs 11, 12, 13) merged with `deploy/one-link`. `CLICKER_HIDE_DEMOS` is retired: packs decide what shows, and the flag left permissions uncreated at migrate, so choosing a pack afterwards crashed. Setup now creates the permissions for whatever it exposes. `sqlparse` 0.6.1. Email links default to the Render address.

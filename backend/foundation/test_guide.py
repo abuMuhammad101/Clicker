@@ -56,12 +56,12 @@ class GuideTests(TestCase):
     def test_a_warehouse_that_rents_space_gets_recurring_steps_and_can_add_stock(self):
         self.set_up(pack='recurring', noun='account')
         steps = self.steps()
-        self.assertEqual(steps['water.connection']['title'], 'Open your first account')
-        self.assertIn('water.tariff', steps)
+        self.assertEqual(steps['recurring.subscription']['title'], 'Open your first account')
+        self.assertIn('recurring.plan', steps)
         self.assertNotIn('stock.stockmove', steps)
         self.assertEqual(self.client_.patch('/api/workspace/', {'also': ['trading']}, format='json').status_code, 200)
         self.assertIn('stock.stockmove', self.steps())
-        self.assertIn('water.connection', self.steps())
+        self.assertIn('recurring.subscription', self.steps())
 
     def test_every_answer_goes_on_the_example_bill_as_a_field_that_was_asked_for(self):
         for pack in PACKS.values():

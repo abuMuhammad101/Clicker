@@ -95,15 +95,6 @@ class Tariff(ClickerModel):
             RECOVERY_OFFICER: ['view_tariff'],
             'Cashier': ['view_tariff'],
         }
-        guide = {
-            'order': 25,
-            'title': 'Add what you charge',
-            'why': 'Each {one} once, with its price. Everyone on it is billed from here.',
-            'tip': 'One {one} for each price you charge. You can add more later.',
-            'ask': 'What does {company} charge?',
-            'quick': ['name', 'rate_per_kgal'],
-            'bill': {'part': 'line', 'price': 'rate_per_kgal'},
-        }
         views = [{'key': 'by_category', 'label': 'By category', 'group_by': 'category'}]
 
     def __str__(self):
@@ -162,12 +153,6 @@ class Connection(ClickerModel):
             {'label': 'How it is billed', 'fields': ['billing_basis', 'meter_number', 'assessed_monthly_kgal']},
             {'label': 'Status', 'fields': ['status', 'account_officer']},
         ]
-        guide = {
-            'order': 55,
-            'title': 'Open your first {one}',
-            'why': 'It ties a customer to what they pay every month.',
-            'tip': 'Choose the customer and what they are on. Billing does the rest each month.',
-        }
         visible_when = {'meter_number': {'field': 'billing_basis', 'equals': 'metered'}}
         default_grants = {
             BILLING_OFFICER: [

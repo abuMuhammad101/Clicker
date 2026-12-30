@@ -103,7 +103,7 @@ class Product(ClickerModel):
                 'expression': over()(
                     lambda context: Coalesce(
                         Subquery(
-                            apps.get_model('stock.stocklevel').objects.filter(product=OuterRef('pk'))
+                            apps.get_model('stock.stocklevel').objects.filter(product=OuterRef('pk'), owner=None)
                             .order_by().values('product').annotate(total=Sum('quantity')).values('total')
                         ),
                         Value(Decimal('0')),
