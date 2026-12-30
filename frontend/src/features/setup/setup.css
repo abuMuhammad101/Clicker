@@ -1,7 +1,7 @@
 /*
- * Setup: the question on the left, an example of their first bill on
- * the right, holding only what they have answered. Below 1080px there is only the
- * question, and the finished bill at the end. Tokens only. Motion only answers an action, and none of
+ * Setup: the question on the left, what their answers are making on
+ * the right, holding only what they have answered. Below 1080px the page being
+ * made sits under the question. Tokens only. Motion only answers an action, and none of
  * it runs under prefers-reduced-motion.
  */
 .setup {
@@ -22,6 +22,7 @@
   position: sticky;
   top: 0;
   display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   height: calc(100vh - 2 * var(--space-5));
   min-width: 0;
@@ -168,19 +169,303 @@
   height: 14px;
 }
 
-/* The question */
-.setup__tally {
+/* One tab a step, to look back at any page made so far. */
+.setup__tabs {
+  grid-row: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
-  margin: var(--space-5) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
+  justify-content: center;
+  gap: var(--space-2);
 }
-.setup__tally strong {
-  color: var(--text);
+.setup__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-instant) var(--ease),
+    border-color var(--duration-instant) var(--ease);
+}
+.setup__tab em {
+  color: var(--text-muted);
+  font-style: normal;
   font-variant-numeric: tabular-nums;
 }
+.setup__tab:hover:not(:disabled) {
+  background: var(--surface);
+}
+.setup__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-halo);
+}
+.setup__tab[aria-current] {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.setup__tab:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+.setup__page {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  animation: setup-fade var(--duration-base) var(--ease-out);
+}
+
+/* The page a step is making. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 500px;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.sheet--grid {
+  max-width: 600px;
+}
+.sheet__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-9) var(--space-7);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sheet__company {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-figure-sm);
+  font-weight: var(--weight-semibold);
+}
+.sheet__kind {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+.sheet__scroll {
+  min-height: 0;
+  overflow: auto;
+}
+.sheet__group {
+  margin: 0;
+  padding: var(--space-6) var(--space-9) var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+}
+.sheet__scroll > :first-child > .sheet__group {
+  border-top: 0;
+}
+.sheet__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sheet__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 52px;
+  padding: var(--space-3) var(--space-9);
+  animation: setup-arrive var(--duration-slow) var(--ease-out);
+  transition: background-color var(--duration-instant) var(--ease);
+}
+.sheet__row + .sheet__row {
+  border-top: 1px solid var(--border-subtle);
+}
+.sheet__row:hover,
+.sheet__row:focus-within {
+  background: var(--surface-hover);
+}
+.sheet__row--draft {
+  color: var(--text-muted);
+}
+.sheet__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-medium);
+}
+.sheet__name small,
+.sheet__grid th small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-normal);
+}
+.sheet__price {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.sheet__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-semibold);
+}
+/* Quiet until the row is pointed at or tabbed into; always there on touch. */
+.sheet__actions {
+  display: flex;
+  gap: var(--space-2);
+  opacity: 0;
+  transition: opacity var(--duration-instant) var(--ease);
+}
+.sheet__row:hover .sheet__actions,
+.sheet__row:focus-within .sheet__actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .sheet__actions {
+    opacity: 1;
+  }
+}
+.sheet__actions button {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.sheet__actions button:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.sheet__actions button:focus-visible,
+.sheet__foot button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-halo);
+}
+.sheet__actions svg {
+  width: 14px;
+  height: 14px;
+}
+.sheet__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 46px;
+  padding: var(--space-3) var(--space-9);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.sheet__foot button {
+  height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.sheet__edit {
+  padding: var(--space-6) var(--space-9);
+  border-block: 1px solid var(--border-subtle);
+  background: var(--accent-subtle);
+}
+.sheet__edit form {
+  display: grid;
+  gap: var(--space-5);
+}
+.sheet__edit-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.sheet__empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-height: 200px;
+  padding: var(--space-8) var(--space-9);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.sheet__empty i {
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--border-subtle);
+}
+.sheet__empty i:nth-child(2) {
+  width: 70%;
+}
+.sheet__empty i:nth-child(3) {
+  width: 45%;
+}
+.sheet__empty p {
+  margin: auto 0 0;
+}
+.sheet__grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sheet__grid th,
+.sheet__grid td {
+  height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  text-align: right;
+}
+.sheet__grid thead th {
+  height: 36px;
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+}
+.sheet__grid thead th.sheet__at {
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+.sheet__grid tr > :first-child {
+  padding-left: var(--space-9);
+  text-align: left;
+  font-weight: var(--weight-medium);
+}
+.sheet__grid tr > :last-child {
+  padding-right: var(--space-9);
+}
+.sheet__none {
+  color: var(--text-muted);
+}
+.sheet__total {
+  font-weight: var(--weight-semibold);
+}
+
+/* The question */
 .setup__form {
   width: 100%;
   max-width: 440px;
@@ -457,13 +742,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bill__bar {
+  .bill__bar,
+  .sheet__row,
+  .sheet__actions,
+  .setup__tab {
     transition: none;
   }
   .setup__question,
   .setup__doing,
   .bill__known,
-  .bill__note span {
+  .bill__note span,
+  .sheet__row,
+  .setup__page {
     animation: none;
   }
 }
@@ -479,25 +769,43 @@
   .setup__stage {
     display: none;
   }
-  .setup__stage--ready {
+  /* Once there is something of theirs to show, it follows the question. */
+  .setup__stage--open {
     position: static;
     display: grid;
     height: auto;
     margin: 0 var(--space-5) var(--space-5);
-    padding: var(--space-8) var(--space-5) var(--space-5);
+    padding: var(--space-6) var(--space-4);
+    gap: var(--space-6);
   }
   .bill__paper {
     padding: var(--space-7);
   }
-}
-@media (min-width: 1081px) {
-  /* The bill already shows these; they stay for screen readers. */
-  .setup__tally,
-  .setup .quick-add__added {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  /* One line of tabs, scrolled sideways. */
+  .setup__tabs {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
   }
+  .setup__tab {
+    flex: none;
+  }
+  .sheet__head,
+  .sheet__group,
+  .sheet__row,
+  .sheet__foot,
+  .sheet__edit,
+  .sheet__empty {
+    padding-inline: var(--space-6);
+  }
+  .sheet__grid tr > :first-child {
+    padding-left: var(--space-6);
+  }
+  .sheet__grid tr > :last-child {
+    padding-right: var(--space-6);
+  }
+}
+/* The preview lists these, so the form doesn't say them twice. */
+.setup .quick-add__added {
+  display: none;
 }

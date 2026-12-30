@@ -225,6 +225,7 @@ class Contact(ClickerModel):
             'preset': {'is_customer': True},
             'filter': {'is_customer': True},
             'bill': {'part': 'for'},
+            'tab': 'Customers',
         }
         default_grants = {
             'Salesperson': ['view_contact', 'add_contact', 'change_contact', 'view_contact_active'],
@@ -564,6 +565,7 @@ class Staff(ClickerModel):
             'quick': ['display_name', 'role', 'branch'],
             'others': 'user',
             'bill': {'part': 'by'},
+            'tab': 'Team',
         }
 
     def __str__(self):
