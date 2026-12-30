@@ -53,6 +53,7 @@ class Plan(ClickerModel):
         ordering = ['name']
 
     class Schema:
+        menu = ('recurring', 5)
         icon = 'tag'
         display_field = 'name'
         field_types = {'price': 'currency'}
@@ -95,7 +96,7 @@ class Subscription(ClickerModel):
     )
     branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.PROTECT, related_name='subscriptions')
     first_bill_on = models.DateField(
-        default=timezone.localdate, verbose_name='bill from',
+        default=timezone.localdate, verbose_name='invoice from',
         help_text='The first period Clicker bills. Every period from this date gets an invoice.',
     )
     opening_reading = models.DecimalField(
@@ -110,6 +111,7 @@ class Subscription(ClickerModel):
         ordering = ['-id']
 
     class Schema:
+        menu = ('recurring', 15)
         icon = 'repeat'
         display_field = 'label'
         numbering = {'field': 'number', 'prefix': 'SUB', 'digits': 5}
@@ -122,7 +124,7 @@ class Subscription(ClickerModel):
             'order': 55,
             'title': 'Open your first {one}',
             'why': 'It ties a customer to what they pay each time.',
-            'tip': 'Choose the customer and what they are on. Each billing run does the rest.',
+            'tip': 'Choose the customer and what they are on. Each bulk invoice does the rest.',
         }
         related_lists = [
             {'relation': 'items', 'label': 'Invoices', 'columns': ['period', 'bill', 'quantity', 'amount']},
@@ -262,7 +264,7 @@ class Run(ClickerModel):
 
     number = models.CharField(max_length=32, blank=True, editable=False)
     issue_date = models.DateField(
-        default=timezone.localdate, verbose_name='bill up to',
+        default=timezone.localdate, verbose_name='invoice up to',
         help_text='Everything due on or before this date. Invoices are dated this day.',
     )
     waiting = models.PositiveIntegerField(
@@ -273,9 +275,10 @@ class Run(ClickerModel):
 
     class Meta:
         ordering = ['-issue_date', '-id']
-        verbose_name = 'billing run'
+        verbose_name = 'bulk invoice'
 
     class Schema:
+        menu = ('recurring', 25)
         icon = 'calendar-clock'
         display_field = 'label'
         numbering = {'field': 'number', 'prefix': 'RUN', 'digits': 4}

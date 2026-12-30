@@ -56,6 +56,7 @@ class Space(ClickerModel):
         ]
 
     class Schema:
+        menu = ('spaces', 10)
         icon = 'warehouse'
         display_field = 'name'
         search_fields = ['name']
@@ -128,6 +129,7 @@ class Booking(ClickerModel):
         ordering = ['-from_date', '-id']
 
     class Schema:
+        menu = ('spaces', 20)
         icon = 'calendar-range'
         display_field = 'label'
         on_save = 'on_save'

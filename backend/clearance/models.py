@@ -87,6 +87,8 @@ class Job(ClickerModel):
         ]
 
     class Schema:
+        links = {'to': ['invoice']}
+        menu = ('jobs', 10)
         icon = 'ship'
         display_field = 'label'
         numbering = {'field': 'number', 'prefix': 'JOB', 'digits': 4}
@@ -99,7 +101,7 @@ class Job(ClickerModel):
         guide = {
             'order': 55,
             'title': 'Open your first {one}',
-            'why': 'Everything about it in one place, from the first call to the final bill.',
+            'why': 'Everything about it in one place, from the first call to the final invoice.',
             'tip': 'Choose the customer and say what it’s about. The rest can wait until you know it.',
         }
         domains = {'client': {'is_customer': True}, 'assigned_to': {'active': True, 'role': FIELD_AGENT}}
@@ -249,7 +251,7 @@ class Job(ClickerModel):
                     'hint': 'Drafts this job’s invoice from the service fee and the approved disbursements.',
                 },
                 'bill_again': {
-                    'label': 'Bill what is missing', 'waiting_verb': 'bill what is missing on {this}',
+                    'label': 'Invoice what is missing', 'waiting_verb': 'invoice what is missing on {this}',
                     'from': ['gate_out'],
                     'to': 'gate_out',
                     'when': 'invoice_is_behind',
@@ -384,7 +386,7 @@ class Job(ClickerModel):
         if invoice is None:
             return 'This job has no invoice yet.'
         if invoice.state == 'cancelled':
-            return f'The invoice {invoice.number} was cancelled. Bill what is missing first.'
+            return f'The invoice {invoice.number} was cancelled. Invoice what is missing first.'
         if invoice.state != 'posted':
             return f'Post the invoice {invoice.number} first: a job closes once its invoice is posted.'
         return None
@@ -438,6 +440,7 @@ class Container(ClickerModel):
         ]
 
     class Schema:
+        menu = ('jobs', 30)
         icon = 'container'
         display_field = 'number'
         restricted_fields = ['demurrage_rate_per_day']
@@ -554,6 +557,7 @@ class Disbursement(ClickerModel):
         ]
 
     class Schema:
+        menu = ('jobs', 20)
         icon = 'wallet'
         display_field = 'label'
         restricted_fields = ['amount']

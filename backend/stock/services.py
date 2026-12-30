@@ -61,5 +61,5 @@ def unsell(ctx, bill):
     for move in StockMove.objects.filter(kind=StockMove.KIND_SOLD, bill=bill):
         actions.create(
             ctx, StockMove, product=move.product, kind=StockMove.KIND_RETURNED, quantity=move.quantity,
-            branch=move.branch, bill=bill, note='Bill cancelled',
+            branch=move.branch, bill=bill, note='Invoice cancelled',
         )

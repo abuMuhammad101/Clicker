@@ -102,7 +102,7 @@ PACKS = {
     },
     'recurring': {
         'label': 'Recurring billing and collections',
-        'promise': 'Bill everyone every cycle, take payments, and see what is overdue.',
+        'promise': 'Invoice everyone every cycle, take payments, and see what is overdue.',
         'fits': ['Rentals and storage', 'Schools and academies', 'Gyms and clubs', 'Internet and cable'],
         'journey': 'recurring',
         'home': 'recurring.subscription',

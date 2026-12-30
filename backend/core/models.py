@@ -27,6 +27,7 @@ class Country(ClickerModel):
         verbose_name_plural = 'countries'
 
     class Schema:
+        nav = False  # a fixed reference list: picked on a contact, never worked on
         icon = 'globe'
         display_field = 'name'
         # Countries are seeded reference data: a Clerk reads them (a contact's
@@ -64,6 +65,7 @@ class Branch(ClickerModel):
         verbose_name_plural = 'branches'
 
     class Schema:
+        menu = ('setup', 20)
         icon = 'store'
         display_field = 'name'
         archive_field = 'active'
@@ -199,6 +201,7 @@ class Contact(ClickerModel):
         ]
 
     class Schema:
+        menu = ('contacts', 10)
         icon = 'users'
         display_field = 'display_name'
 
@@ -219,7 +222,7 @@ class Contact(ClickerModel):
             'order': 50,
             'title': 'Add a customer',
             'why': 'Their balance and history build up by themselves from here.',
-            'tip': 'A name is enough to start. Turn on “Is customer” so you can bill them.',
+            'tip': 'A name is enough to start. Turn on “Is customer” so you can invoice them.',
             'ask': 'Who does {company} serve?',
             'quick': ['name', 'phone'],
             'preset': {'is_customer': True},
@@ -274,28 +277,28 @@ class Contact(ClickerModel):
             'outstanding': {
                 'label': 'Outstanding',
                 'type': 'currency',
-                'description': 'Everything this customer owes on posted bills',
+                'description': 'Everything this customer owes on posted invoices',
                 'expression': customer_outstanding('pk'),
                 'requires': ['billing.bill'],
             },
             'oldest_overdue_days': {
                 'label': 'Oldest overdue (days)',
                 'type': 'integer',
-                'description': 'Days since the oldest unpaid bill fell due',
+                'description': 'Days since the oldest unpaid invoice fell due',
                 'expression': customer_oldest_overdue_days('pk'),
                 'requires': ['billing.bill'],
             },
             'advance': {
                 'label': 'Advance held',
                 'type': 'currency',
-                'description': 'Payments received that are not yet applied to any bill',
+                'description': 'Payments received that are not yet applied to any invoice',
                 'expression': customer_advance('pk'),
                 'requires': ['billing.paymentallocation'],
             },
             'open_recovery_cases': {
-                'label': 'Open recovery cases',
+                'label': 'Open overdue follow-ups',
                 'type': 'integer',
-                'description': 'Recovery cases for this consumer that are not yet settled or written off',
+                'description': 'Overdue follow-ups for this consumer that are not yet settled or written off',
                 'expression': consumer_open_cases('pk'),
                 'requires': ['water.recoverycase'],
             },
@@ -307,7 +310,7 @@ class Contact(ClickerModel):
             {'label': 'Outstanding', 'aggregate': 'sum', 'field': 'outstanding'},
             {'label': 'Oldest overdue (days)', 'aggregate': 'sum', 'field': 'oldest_overdue_days'},
             {'label': 'Advance held', 'aggregate': 'sum', 'field': 'advance'},
-            {'label': 'Open recovery cases', 'aggregate': 'sum', 'field': 'open_recovery_cases'},
+            {'label': 'Open overdue follow-ups', 'aggregate': 'sum', 'field': 'open_recovery_cases'},
         ]
 
         # Order here is form layout, not Django's declaration order — group
@@ -333,7 +336,7 @@ class Contact(ClickerModel):
             # The statement: what was billed, what was paid, what was reduced, what is being chased.
             {
                 'relation': 'bills',
-                'label': 'Bills',
+                'label': 'Invoices',
                 'columns': ['number', 'due_date', 'amount_total', 'balance', 'payment_status'],
             },
             {
@@ -341,10 +344,10 @@ class Contact(ClickerModel):
                 'label': 'Payments',
                 'columns': ['number', 'payment_date', 'reference', 'amount', 'advance'],
             },
-            {'relation': 'adjustments', 'label': 'Adjustments', 'columns': ['number', 'kind', 'amount', 'state']},
+            {'relation': 'adjustments', 'label': 'Credits & write-offs', 'columns': ['number', 'kind', 'amount', 'state']},
             {
                 'relation': 'recovery_cases',
-                'label': 'Recovery cases',
+                'label': 'Overdue follow-ups',
                 'columns': ['number', 'state', 'owner', 'next_action_date'],
             },
             {
@@ -512,6 +515,7 @@ class Staff(ClickerModel):
         permissions = [('view_as_role', 'Can see the app as another role sees it')]
 
     class Schema:
+        menu = ('setup', 10)
         icon = 'id-card'
         # Each record is a person: lists and links show their initials beside their name.
         people = True

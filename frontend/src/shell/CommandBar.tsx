@@ -82,7 +82,7 @@ export function CommandBar({ apps }: { apps: RegistryApp[] | null }) {
   const models = useMemo(
     () =>
       (apps ?? []).flatMap((app) =>
-        app.models.map((model) => ({ ...model, app_label: app.app_label, app: app.label })),
+        app.models.map((model) => ({ ...model, app_label: app.app_label, app: model.section ?? app.label })),
       ) as (RegistryModel & { app_label: string; app: string })[],
     [apps],
   )
@@ -143,7 +143,7 @@ export function CommandBar({ apps }: { apps: RegistryApp[] | null }) {
         <CommandList className="command-bar__list">
           {/* Anything that is a sentence rather than a name goes to Command, beside the page that is open. */}
           {text.split(/\s+/).length >= 2 && !viewingAs() && (
-            <CommandGroup heading="Command">
+            <CommandGroup heading="Ask Clicker">
               <CommandItem value="ask" onSelect={() => run(() => tellCommand(query.trim()))}>
                 <SquareTerminal className="command-bar__icon" aria-hidden />
                 <span className="command-bar__label">{query.trim()}</span>

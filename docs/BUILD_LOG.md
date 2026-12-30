@@ -23,6 +23,15 @@ ended badly. Especially then.
 
 ## Entries
 
+## 2026-12-30 | cloud | menu order, names and the chain
+
+- The sidebar is ordered by how work moves: Contacts, Products & stock, the work (jobs, subscriptions), Sales, Setup. Each model declares its place (`Schema.menu`); sections are in `foundation/menu.py`. A section with one list shows as that list alone. Countries left the menu.
+- Names: Bills are Invoices everywhere a person reads (model names, URLs and the BILL- number prefix are unchanged), Adjustments are Credits & write-offs, billing runs are Bulk invoices, recovery cases are Overdue follow-ups, Command is Ask Clicker, Recent is Home.
+- `Schema.columns_when_used` holds a column back until a record has a value (Supplier on products).
+- `Schema.links` draws what a record was made from and led to (`data/chain.py`, `/chain/`), scoped to the reader.
+- Half-finished: PR 16's recurring and spaces models need `menu` (and `links`) before or after it merges, and its `stock/0002` migration will need a merge with this one.
+- Next single action: Hassan looks at the new menu and the chain.
+
 ## 2026-12-28 | cloud | golden thread
 
 - Closed the eight gaps between a job and its final invoice. A line can't move to another bill. Whoever posted an invoice or payment can't cancel it, and cancelling asks why. Months can be closed (Billing → Closed months). A posted invoice keeps the name it was issued to. Whoever changed a cost's amount can't approve it. A closed job takes no costs. A new job step, "Bill what is missing", adds late costs or redrafts a cancelled invoice.

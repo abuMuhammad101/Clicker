@@ -6,6 +6,7 @@ from .importer import ModelImportView
 from .views import (
     ModelAggregateView,
     ModelBulkActionView,
+    ModelRecordChainView,
     ModelRecordDetailView,
     ModelRecordHistoryView,
     ModelRecordListView,
@@ -29,6 +30,11 @@ urlpatterns = [
         '<str:app_label>/<str:model_name>/<int:pk>/document/',
         ModelDocumentView.as_view(),
         name='model-record-document',
+    ),
+    path(
+        '<str:app_label>/<str:model_name>/<int:pk>/chain/',
+        ModelRecordChainView.as_view(),
+        name='model-record-chain',
     ),
     path(
         '<str:app_label>/<str:model_name>/<int:pk>/history/',

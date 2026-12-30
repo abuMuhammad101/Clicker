@@ -35,6 +35,7 @@ from foundation.models import ClickerModel
 from schema.engine import build_schema, display_label, get_exposed_model
 from userstate.services import record_view
 
+from .chain import chain_for
 from . import query
 from .access import get_record, readable_fields, scoped_queryset, visible_labels, visible_related_ids, writable_fields
 from .serializers import serialize_record
@@ -455,6 +456,18 @@ class ModelRecordHistoryView(APIView):
                 labels_for=lambda name, ids: visible_labels(request.user, model, name, ids),
             )
         })
+
+
+class ModelRecordChainView(APIView):
+    """
+    GET /api/data/<app>/<model>/<pk>/chain/ — what the record was made from and
+    what was made from it, only as far as this user may see (see data.chain).
+    """
+
+    def get(self, request, app_label, model_name, pk):
+        model = _resolve(app_label, model_name)
+        obj = get_record(request.user, model, pk)
+        return Response({'steps': chain_for(request.user, obj)})
 
 
 class ModelSearchView(APIView):

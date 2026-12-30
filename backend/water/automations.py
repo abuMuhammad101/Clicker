@@ -8,7 +8,7 @@ OVERDUE_DAYS = 60
 
 @automation(
     'open_recovery_cases',
-    f'Open a recovery case for every consumer more than {OVERDUE_DAYS} days overdue who has no open case',
+    f'Open an overdue follow-up for every consumer more than {OVERDUE_DAYS} days overdue who has no open case',
 )
 def open_recovery_cases(ctx):
     from core.models import Contact
@@ -30,7 +30,7 @@ def open_recovery_cases(ctx):
             consumer=consumer,
             next_action='Assign an owner and send the first notice',
             summary=f'Opened by Clicker automation: {money_token(consumer.outstanding)} owed, '
-            f'oldest bill {consumer.oldest_overdue_days} days overdue',
+            f'oldest invoice {consumer.oldest_overdue_days} days overdue',
         )
         opened += 1
-    return f'opened {opened} recovery case{"" if opened == 1 else "s"}'
+    return f'opened {opened} overdue follow-up{"" if opened == 1 else "s"}'

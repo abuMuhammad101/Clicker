@@ -84,6 +84,7 @@ class Tariff(ClickerModel):
         ordering = ['category', 'name']
 
     class Schema:
+        menu = ('recurring', 10)
         icon = 'tag'
         display_field = 'name'
         field_types = {'rate_per_kgal': 'currency'}
@@ -124,7 +125,7 @@ class Connection(ClickerModel):
         decimal_places=3,
         validators=[MinValueValidator(Decimal('0'))],
         verbose_name='assessed monthly consumption (thousand gallons)',
-        help_text='What the bill is based on. For an average connection it is the average; for a metered one, the last reading’s monthly use.',
+        help_text='What the invoice is based on. For an average connection it is the average; for a metered one, the last reading’s monthly use.',
     )
     status = models.CharField(max_length=14, choices=STATUS_CHOICES, default='active')
     account_officer = models.ForeignKey(
@@ -141,6 +142,7 @@ class Connection(ClickerModel):
         ]
 
     class Schema:
+        menu = ('recurring', 20)
         icon = 'plug'
         display_field = 'number'
         restricted_fields = ['number']
@@ -193,33 +195,37 @@ class BillingRun(ClickerModel):
     number = models.CharField(max_length=32, blank=True, editable=False)
     period = models.DateField(help_text='The first day of the month being billed.')
     district = models.CharField(
-        max_length=16, choices=DISTRICTS, blank=True, help_text='Leave blank to bill every district.'
+        max_length=16, choices=DISTRICTS, blank=True, help_text='Leave blank to invoice every district.'
     )
-    issue_date = models.DateField(default=timezone.localdate, help_text='The date on every bill in the run.')
+    issue_date = models.DateField(default=timezone.localdate, help_text='The date on every invoice in the run.')
     state = models.CharField(max_length=16, choices=STATE_CHOICES, default='draft', editable=False)
 
     class Meta:
         ordering = ['-period', '-id']
-        verbose_name = 'billing run'
+        verbose_name = 'bulk invoice run'
+        verbose_name_plural = 'bulk invoices'
 
     class Schema:
+        links = {'to': ['items.bill']}
+        also_called = ['billing run', 'billing runs']
+        menu = ('recurring', 30)
         icon = 'calendar-clock'
         display_field = 'label'
         numbering = {'field': 'number', 'prefix': 'RUN', 'digits': 4}
         list_display = ['number', 'period', 'district', 'issue_date', 'bills', 'total_billed', 'state']
         list_sort = [{'field': 'period', 'direction': 'desc'}]
         groups = [
-            {'label': 'What to bill', 'fields': ['number', 'period', 'district', 'issue_date']},
+            {'label': 'What to invoice', 'fields': ['number', 'period', 'district', 'issue_date']},
             {'label': 'What it made', 'fields': ['bills', 'total_billed']},
         ]
         related_lists = [
-            {'relation': 'items', 'label': 'Bills', 'columns': ['connection', 'bill', 'bill_total']},
+            {'relation': 'items', 'label': 'Invoices', 'columns': ['connection', 'bill', 'bill_total']},
         ]
         computed = {
             'bills': {
-                'label': 'Bills made',
+                'label': 'Invoices made',
                 'type': 'integer',
-                'description': 'How many bills this run generated',
+                'description': 'How many invoices this run generated',
                 'requires': ['water.connectionbill'],
                 'expression': over()(
                     lambda context: Coalesce(
@@ -238,7 +244,7 @@ class BillingRun(ClickerModel):
             'total_billed': {
                 'label': 'Total billed',
                 'type': 'currency',
-                'description': 'The sum of the bills this run generated',
+                'description': 'The sum of the invoices this run generated',
                 'requires': ['water.connectionbill'],
                 'expression': over()(
                     lambda context: Coalesce(
@@ -262,18 +268,18 @@ class BillingRun(ClickerModel):
             'locked': ['generated', 'posted'],
             'transitions': {
                 'generate': {
-                    'label': 'Generate bills', 'waiting_verb': 'generate the bills for {this}',
+                    'label': 'Generate invoices', 'waiting_verb': 'generate the invoices for {this}',
                     'from': ['draft'],
                     'to': 'generated',
                     'run': 'generate_bills',
-                    'hint': 'One draft bill for every active connection in scope. A month is billed once per connection.',
+                    'hint': 'One draft invoice for every active connection in scope. A month is billed once per connection.',
                 },
                 'post_all': {
-                    'label': 'Post all', 'waiting_verb': 'post all the bills in {this}',
+                    'label': 'Post all', 'waiting_verb': 'post all the invoices in {this}',
                     'from': ['generated'],
                     'to': 'posted',
                     'run': 'post_bills',
-                    'confirm': 'Every bill in this run is posted. Posted bills can’t be edited, only reduced.',
+                    'confirm': 'Every invoice in this run is posted. Posted invoices can’t be edited, only reduced.',
                 },
             },
         }
@@ -290,7 +296,7 @@ class BillingRun(ClickerModel):
 
     @property
     def label(self):
-        base = self.period.strftime('%B %Y') if self.period else 'Billing run'
+        base = self.period.strftime('%B %Y') if self.period else 'Bulk invoice run'
         if _plain():
             return base
         scope = dict(DISTRICTS).get(self.district, 'all districts')
@@ -311,11 +317,11 @@ class BillingRun(ClickerModel):
 
         connections = self.in_scope()
         if not connections:
-            raise actions.Refused(f'There are no active {words.plural(Connection)} to bill.')
+            raise actions.Refused(f'There are no active {words.plural(Connection)} to invoice.')
         already = ConnectionBill.objects.filter(period=self.period, connection__in=[c.pk for c in connections]).count()
         if already:
             raise actions.Refused(
-                f'{already} of these {words.plural(Connection)} already have a bill for {self.period:%B %Y}. '
+                f'{already} of these {words.plural(Connection)} already have an invoice for {self.period:%B %Y}. '
                 f'A month is billed once per {words.singular(Connection)}.'
             )
         for connection in connections:
@@ -364,16 +370,16 @@ class ConnectionBill(ClickerModel):
     run = models.ForeignKey(BillingRun, on_delete=models.PROTECT, related_name='items')
     connection = models.ForeignKey(Connection, on_delete=models.PROTECT, related_name='bill_links')
     period = models.DateField()
-    bill = models.OneToOneField('billing.Bill', on_delete=models.PROTECT, related_name='water_link')
+    bill = models.OneToOneField('billing.Bill', on_delete=models.PROTECT, related_name='water_link', verbose_name='invoice')
 
     class Meta:
         ordering = ['run_id', 'connection__number']
-        verbose_name = 'connection bill'
+        verbose_name = 'connection invoice'
         constraints = [
             models.UniqueConstraint(
                 fields=['connection', 'period'],
                 name='one_bill_per_connection_per_month',
-                violation_error_message='This connection already has a bill for that month.',
+                violation_error_message='This connection already has an invoice for that month.',
             )
         ]
 
@@ -385,9 +391,9 @@ class ConnectionBill(ClickerModel):
         list_display = ['connection', 'bill', 'period', 'bill_total']
         computed = {
             'bill_total': {
-                'label': 'Bill total',
+                'label': 'Invoice total',
                 'type': 'currency',
-                'description': 'The total of the bill',
+                'description': 'The total of the invoice',
                 'requires': ['billing.bill'],
                 'expression': over()(lambda context: F('bill__amount_total')),
             }
@@ -438,7 +444,7 @@ class RecoveryCase(ClickerModel):
 
     class Meta:
         ordering = ['-id']
-        verbose_name = 'recovery case'
+        verbose_name = 'overdue follow-up'
         indexes = [
             models.Index(fields=['state'], name='case_state'),
             models.Index(fields=['next_action_date'], name='case_next_action'),
@@ -448,11 +454,13 @@ class RecoveryCase(ClickerModel):
                 fields=['consumer'],
                 condition=Q(state__in=OPEN_CASE_STATES),
                 name='one_open_case_per_consumer',
-                violation_error_message='This customer already has an open recovery case.',
+                violation_error_message='This customer already has an open overdue follow-up.',
             )
         ]
 
     class Schema:
+        also_called = ['recovery case', 'recovery cases']
+        menu = ('recurring', 40)
         icon = 'siren'
         display_field = 'label'
         restricted_fields = ['owner']
@@ -475,14 +483,14 @@ class RecoveryCase(ClickerModel):
             'outstanding': {
                 'label': 'Owed now',
                 'type': 'currency',
-                'description': 'Everything this consumer owes on posted bills today',
+                'description': 'Everything this consumer owes on posted invoices today',
                 'requires': ['billing.bill'],
                 'expression': customer_outstanding('consumer_id'),
             },
             'oldest_overdue_days': {
                 'label': 'Oldest overdue (days)',
                 'type': 'integer',
-                'description': 'Days since the consumer’s oldest unpaid bill fell due',
+                'description': 'Days since the consumer’s oldest unpaid invoice fell due',
                 'requires': ['billing.bill'],
                 'expression': customer_oldest_overdue_days('consumer_id'),
             },
@@ -601,6 +609,6 @@ class RecoveryCase(ClickerModel):
         if owed > 0:
             return (
                 f'{self.consumer.name} still owes {format_money(owed)}. A write-off is approved '
-                'bill by bill, through adjustments, before the case closes.'
+                'invoice by invoice, through adjustments, before the case closes.'
             )
         return None

@@ -35,11 +35,13 @@ class StockLevel(ClickerModel):
     class Meta:
         ordering = ['product__name', 'branch__name']
         verbose_name = 'stock level'
+        verbose_name_plural = 'stock on hand'
         constraints = [
             models.UniqueConstraint(fields=['product', 'branch', 'owner'], nulls_distinct=False, name='stock_level_once')
         ]
 
     class Schema:
+        menu = ('products', 20)
         icon = 'boxes'
         display_field = 'label'
         system_managed = True
@@ -103,15 +105,17 @@ class StockMove(ClickerModel):
     note = models.CharField(max_length=255, blank=True)
     # What caused it, when a person didn't type it: how a cancelled bill finds its own goods.
     bill = models.ForeignKey(
-        'billing.Bill', on_delete=models.PROTECT, related_name='stock_moves', null=True, blank=True, editable=False
+        'billing.Bill', on_delete=models.PROTECT, related_name='stock_moves', null=True, blank=True, editable=False,
+        verbose_name='invoice',
     )
 
     class Meta:
         ordering = ['-date', '-id']
         verbose_name = 'stock entry'
-        verbose_name_plural = 'stock entries'
+        verbose_name_plural = 'stock in & out'
 
     class Schema:
+        menu = ('products', 30)
         icon = 'arrow-left-right'
         # A record of what happened: corrected by another entry, never changed.
         append_only = True
