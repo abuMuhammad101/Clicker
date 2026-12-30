@@ -164,6 +164,11 @@
   margin-top: var(--space-6);
 }
 
+/* A link on its own (no heading) sits close to what is above it, like the fixed entries. */
+.sidebar:not(.sidebar--collapsed) .sidebar__group--alone + .sidebar__group--alone {
+  margin-top: 0;
+}
+
 .sidebar--collapsed .sidebar__group + .sidebar__group {
   margin-top: var(--space-3);
 }

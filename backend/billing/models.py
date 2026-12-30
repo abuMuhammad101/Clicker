@@ -168,7 +168,7 @@ class Bill(ClickerModel):
     amount_total = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
     amount_paid = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
     amount_adjusted = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
-    notes = models.TextField(blank=True, help_text='Anything the customer or an approver should know about this bill.')
+    notes = models.TextField(blank=True, help_text='Anything the customer or an approver should know about this invoice.')
     state = models.CharField(max_length=16, choices=STATE_CHOICES, default='draft', editable=False)
     posted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
@@ -179,6 +179,7 @@ class Bill(ClickerModel):
 
     class Meta:
         ordering = ['-issue_date', '-id']
+        verbose_name = 'invoice'
         indexes = [
             models.Index(fields=['state'], name='bill_state'),
             models.Index(fields=['due_date'], name='bill_due_date'),
@@ -188,10 +189,12 @@ class Bill(ClickerModel):
         ]
 
     class Schema:
+        links = {'from': ['job', 'water_link.run'], 'to': ['allocations.payment', 'adjustments']}
+        menu = ('sales', 10)
         icon = 'receipt'
         display_field = 'label'
         # What people call a bill when they ask Command for one.
-        also_called = ['invoice', 'invoices']
+        also_called = ['bill', 'bills']
         archive_field = None
         field_types = {'amount_total': 'currency', 'amount_paid': 'currency', 'amount_adjusted': 'currency'}
         domains = {'customer': {'is_customer': True}}
@@ -225,7 +228,7 @@ class Bill(ClickerModel):
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]
 
         groups = [
-            {'label': 'Bill', 'fields': ['number', 'customer', 'branch', 'issue_date', 'due_date', 'notes']},
+            {'label': 'Invoice', 'fields': ['number', 'customer', 'branch', 'issue_date', 'due_date', 'notes']},
             {
                 'label': 'Amounts',
                 'fields': ['amount_total', 'amount_paid', 'amount_adjusted', 'balance', 'payment_status', 'days_overdue'],
@@ -234,7 +237,7 @@ class Bill(ClickerModel):
         related_lists = [
             {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']},
             {'relation': 'allocations', 'label': 'Payments applied', 'columns': ['payment', 'amount', 'reversed']},
-            {'relation': 'adjustments', 'label': 'Adjustments', 'columns': ['number', 'kind', 'amount', 'state']},
+            {'relation': 'adjustments', 'label': 'Credits & write-offs', 'columns': ['number', 'kind', 'amount', 'state']},
         ]
         computed = {
             'balance': {
@@ -260,7 +263,7 @@ class Bill(ClickerModel):
                 'label': 'Days overdue',
                 'type': 'integer',
                 'expression': days_overdue,
-                'description': 'Days past the due date while the bill has a balance, in Karachi time',
+                'description': 'Days past the due date while the invoice has a balance, in Karachi time',
                 'buckets': [
                     {'label': 'Not yet due', 'max': -1},
                     {'label': '0–30 days', 'min': 0, 'max': 30},
@@ -274,7 +277,7 @@ class Bill(ClickerModel):
                 'label': 'Collected this month',
                 'type': 'currency',
                 'expression': paid_this_month,
-                'description': 'Payments allocated to this bill, dated this month',
+                'description': 'Payments allocated to this invoice, dated this month',
                 'requires': ['billing.paymentallocation'],
                 'form': False,
             },
@@ -283,7 +286,7 @@ class Bill(ClickerModel):
             {'label': 'Outstanding', 'icon': 'wallet', 'tone': 'info', 'aggregate': 'sum', 'field': 'balance', 'filter': ['state:in:posted']},
             {'label': 'Overdue', 'icon': 'alarm-clock', 'tone': 'danger', 'aggregate': 'sum', 'field': 'balance', 'filter': ['payment_status:in:overdue']},
             {'label': 'Collected this month', 'icon': 'circle-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'paid_this_month'},
-            {'label': 'Bills', 'icon': 'receipt', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:posted']},
+            {'label': 'Invoices', 'icon': 'receipt', 'tone': 'accent', 'aggregate': 'count', 'filter': ['state:in:posted']},
         ]
         # What a bill is opened to find out: how much, how much has come in, what is left and how late it is.
         record_summaries = [
@@ -319,7 +322,7 @@ class Bill(ClickerModel):
         ]
         guide = {
             'order': 60,
-            'title': 'Send your first bill',
+            'title': 'Send your first invoice',
             'why': 'With your name at the top. Clicker watches who has paid.',
             'tip': 'Choose the customer and save, add what they’re paying for, then Post. Print it from the same screen.',
             'filter': {'state': 'posted'},
@@ -338,7 +341,7 @@ class Bill(ClickerModel):
                     'check': 'check_post',
                     'needs': 'needs_to_post',
                     'records_actor': 'posted_by',
-                    'hint': 'Once posted, it can’t be edited, only reduced by an approved adjustment.',
+                    'hint': 'Once posted, it can’t be edited, only reduced by an approved credit.',
                 },
                 'cancel': {
                     'label': 'Cancel',
@@ -352,7 +355,7 @@ class Bill(ClickerModel):
                     'owner_may': True,
                     'reason': ['posted'],
                     'optional': True,
-                    'barred': 'You posted this bill, so cancelling it takes someone else.',
+                    'barred': 'You posted this invoice, so cancelling it takes someone else.',
                 },
             },
         }
@@ -425,7 +428,7 @@ class Bill(ClickerModel):
         self.recalculate(ctx)
         self.refresh_from_db()
         if self.amount_total <= 0:
-            raise actions.Refused('This bill needs a total above zero before it can be posted.')
+            raise actions.Refused('This invoice needs a total above zero before it can be posted.')
         if self.branch_id is None:
             self.branch = stock.only_branch()
             self.save(update_fields=['branch'])
@@ -450,12 +453,12 @@ class Bill(ClickerModel):
         if self.state == 'posted' and closed_refusal(self.issue_date):
             return closed_refusal(self.issue_date)
         if self.amount_paid or self.amount_adjusted:
-            return 'Payments or reductions have been applied to this bill, so it can’t be cancelled.'
+            return 'Payments or reductions have been applied to this invoice, so it can’t be cancelled.'
         return None
 
 
 class BillLine(ClickerModel):
-    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='lines')
+    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='lines', verbose_name='invoice')
     product = models.ForeignKey(
         'catalog.Product', on_delete=models.PROTECT, related_name='bill_lines', null=True, blank=True,
         help_text='Pick one and its name and price fill in when you save.',
@@ -511,10 +514,10 @@ class BillLine(ClickerModel):
         was = BillLine.objects.filter(pk=self.pk).values_list('bill_id', flat=True).first() if self.pk else None
         if was is not None and was != self.bill_id:
             # Checking only the new bill would let a line walk off a posted one.
-            raise ValidationError({'bill': 'A line can’t be moved to another bill.'})
+            raise ValidationError({'bill': 'A line can’t be moved to another invoice.'})
         if self.bill_id and self.bill.state != 'draft':
             raise ValidationError(
-                {'bill': f'This bill is {self.bill.get_state_display()}, so its lines can’t be changed.'}
+                {'bill': f'This invoice is {self.bill.get_state_display()}, so its lines can’t be changed.'}
             )
         self._from_product()
         errors = {}
@@ -544,7 +547,7 @@ class BillLine(ClickerModel):
         """The bill's total follows its lines, under the bill's row lock."""
         bill = Bill.objects.select_for_update().get(pk=self.bill_id)
         if bill.state != 'draft':
-            raise actions.Refused(f'This bill is {bill.get_state_display()}, so its lines can’t be changed.')
+            raise actions.Refused(f'This invoice is {bill.get_state_display()}, so its lines can’t be changed.')
         bill.recalculate(ctx)
 
     def __str__(self):
@@ -595,6 +598,8 @@ class Payment(ClickerModel):
         ]
 
     class Schema:
+        links = {'from': ['allocations.bill']}
+        menu = ('sales', 20)
         icon = 'banknote'
         display_field = 'label'
         field_types = {'amount': 'currency'}
@@ -611,9 +616,9 @@ class Payment(ClickerModel):
         related_lists = [{'relation': 'allocations', 'label': 'Allocated to', 'columns': ['bill', 'amount', 'reversed']}]
         computed = {
             'allocated': {
-                'label': 'Allocated to bills',
+                'label': 'Allocated to invoices',
                 'type': 'currency',
-                'description': 'The part of this payment applied to bills',
+                'description': 'The part of this payment applied to invoices',
                 'requires': ['billing.paymentallocation'],
                 'expression': over('amount')(
                     lambda context: Coalesce(
@@ -686,7 +691,7 @@ class Payment(ClickerModel):
                     'check': 'check_post',
                     'needs': 'needs_to_post',
                     'records_actor': 'posted_by',
-                    'hint': 'It is applied to the customer’s oldest bills first. Anything left stays with them as an advance.',
+                    'hint': 'It is applied to the customer’s oldest invoices first. Anything left stays with them as an advance.',
                 },
                 'cancel': {
                     'label': 'Cancel',
@@ -753,7 +758,7 @@ class PaymentAllocation(ClickerModel):
     """How much of a payment went to one bill. Written only by posting and cancelling a payment."""
 
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name='allocations')
-    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='allocations')
+    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='allocations', verbose_name='invoice')
     amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
     reversed = models.BooleanField(default=False, editable=False)
 
@@ -805,7 +810,7 @@ class Adjustment(ClickerModel):
     ]
 
     number = models.CharField(max_length=32, blank=True, editable=False)
-    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='adjustments')
+    bill = models.ForeignKey(Bill, on_delete=models.PROTECT, related_name='adjustments', verbose_name='invoice')
     customer = models.ForeignKey(
         Contact, on_delete=models.PROTECT, related_name='adjustments', null=True, blank=True, editable=False
     )
@@ -833,6 +838,8 @@ class Adjustment(ClickerModel):
     )
 
     class Meta:
+        verbose_name = 'credit or write-off'
+        verbose_name_plural = 'credits & write-offs'
         ordering = ['-id']
         indexes = [
             models.Index(fields=['state'], name='adjustment_state'),
@@ -840,6 +847,9 @@ class Adjustment(ClickerModel):
         ]
 
     class Schema:
+        links = {'from': ['bill']}
+        also_called = ['adjustment', 'adjustments', 'credit note', 'write-off']
+        menu = ('sales', 30)
         icon = 'receipt-text'
         display_field = 'label'
         field_types = {'amount': 'currency'}
@@ -860,9 +870,9 @@ class Adjustment(ClickerModel):
         ]
         computed = {
             'bill_days_overdue': {
-                'label': 'Bill days overdue',
+                'label': 'Invoice days overdue',
                 'type': 'integer',
-                'description': 'Days since this bill fell due',
+                'description': 'Days since this invoice fell due',
                 'expression': over()(
                     lambda context: ExtractDay(
                         ExpressionWrapper(Value(context.today) - F('bill__due_date'), output_field=DurationField())
@@ -873,14 +883,14 @@ class Adjustment(ClickerModel):
             'customer_outstanding': {
                 'label': 'Customer owes in all',
                 'type': 'currency',
-                'description': 'Everything this customer owes on posted bills',
+                'description': 'Everything this customer owes on posted invoices',
                 'expression': customer_outstanding('customer_id'),
                 'requires': ['billing.bill'],
             },
             'balance_before': {
-                'label': 'Bill balance before',
+                'label': 'Invoice balance before',
                 'type': 'currency',
-                'description': 'This bill’s balance without this reduction',
+                'description': 'This invoice’s balance without this reduction',
                 'expression': over('amount', 'state')(
                     lambda context: Case(
                         When(state='approved', then=_bill_balance() + F('amount')),
@@ -891,9 +901,9 @@ class Adjustment(ClickerModel):
                 'requires': ['billing.bill'],
             },
             'balance_after': {
-                'label': 'Bill balance after',
+                'label': 'Invoice balance after',
                 'type': 'currency',
-                'description': 'This bill’s balance with this reduction applied',
+                'description': 'This invoice’s balance with this reduction applied',
                 'expression': over('amount', 'state')(
                     lambda context: Case(
                         When(state='approved', then=_bill_balance()),
@@ -912,7 +922,7 @@ class Adjustment(ClickerModel):
                 'filter': ['state:in:requested,approved_once'],
             },
             {'label': 'Approved', 'icon': 'check-check', 'tone': 'positive', 'aggregate': 'sum', 'field': 'amount', 'filter': ['state:in:approved']},
-            {'label': 'Adjustments', 'icon': 'sliders-horizontal', 'tone': 'accent', 'aggregate': 'count'},
+            {'label': 'Credits & write-offs', 'icon': 'sliders-horizontal', 'tone': 'accent', 'aggregate': 'count'},
         ]
         views = [
             {
@@ -986,10 +996,10 @@ class Adjustment(ClickerModel):
         if not self.bill_id:
             return
         if self.state in ('draft',) and self.bill.state != 'posted':
-            raise ValidationError({'bill': f'Only a posted bill can be reduced. This one is {self.bill.get_state_display()}.'})
+            raise ValidationError({'bill': f'Only a posted invoice can be reduced. This one is {self.bill.get_state_display()}.'})
         if self.state == 'draft' and self.amount is not None and self.amount > self.bill.balance_value:
             raise ValidationError(
-                {'amount': f'Can’t be more than this bill’s balance, {format_money(self.bill.balance_value)}.'}
+                {'amount': f'Can’t be more than this invoice’s balance, {format_money(self.bill.balance_value)}.'}
             )
 
     def on_save(self, ctx, created):
@@ -1020,10 +1030,10 @@ class Adjustment(ClickerModel):
     def check_apply(self, user):
         bill = Bill.objects.get(pk=self.bill_id)
         if bill.state != 'posted':
-            return f'This bill is {bill.get_state_display()}, so it can no longer be reduced.'
+            return f'This invoice is {bill.get_state_display()}, so it can no longer be reduced.'
         if self.amount > bill.balance_value:
             return (
-                f'This bill’s balance is now {format_money(bill.balance_value)}, less than this reduction. '
+                f'This invoice’s balance is now {format_money(bill.balance_value)}, less than this reduction. '
                 'Reject it and request a new one.'
             )
         return None
@@ -1037,7 +1047,7 @@ class Adjustment(ClickerModel):
         actions.change(
             ctx,
             bill,
-            summary=f'Adjustment {self.number} reduced the balance by {money_token(self.amount)}',
+            summary=f'{self.get_kind_display()} {self.number} reduced the balance by {money_token(self.amount)}',
             amount_adjusted=bill.amount_adjusted + self.amount,
         )
 
@@ -1062,6 +1072,7 @@ class ClosedMonth(ClickerModel):
         verbose_name = 'closed month'
 
     class Schema:
+        menu = ('setup', 30)
         icon = 'lock'
         display_field = 'label'
         archive_field = 'active'

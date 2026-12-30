@@ -1,6 +1,18 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, Plus, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Ellipsis, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { SavedView } from '@/lib/listQuery'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { SaveViewDialog, ViewMenu } from './ViewMenu'
 import './ViewTabs.css'
@@ -42,6 +54,8 @@ export function ViewTabs({
   archived: boolean
 }) {
   const [saving, setSaving] = useState(false)
+  const [doomed, setDoomed] = useState<SavedView | null>(null)
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
 
   const ordered = [
@@ -92,7 +106,32 @@ export function ViewTabs({
     <div className="view-tabs">
       <div className="view-tabs__list" role="tablist" aria-label="Views" ref={listRef} onKeyDown={onKeyDown}>
         {tab('all', `All ${plural}`, null)}
-        {tabs.map((view) => tab(view.id, view.label, view))}
+        {tabs.map((view) => [
+          tab(view.id, view.label, view),
+          // The open view's own options, beside its name. A module's view can't be removed, so has none.
+          view.editable && !archived && view.id === activeId && (
+            <Popover key={`${view.id}-options`} open={optionsOpen} onOpenChange={setOptionsOpen}>
+              <PopoverTrigger asChild>
+                <button type="button" className="view-tabs__options" aria-label={`Options for ${view.label}`} title="View options">
+                  <Ellipsis aria-hidden />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="save-view__menu view-tabs__menu">
+                <button
+                  type="button"
+                  className="save-view__item view-tabs__delete"
+                  onClick={() => {
+                    setOptionsOpen(false)
+                    setDoomed(view)
+                  }}
+                >
+                  <Trash2 aria-hidden />
+                  <span>Delete view…</span>
+                </button>
+              </PopoverContent>
+            </Popover>
+          ),
+        ])}
       </div>
       {views !== null && views.length > 0 && (
         <ViewMenu
@@ -103,7 +142,7 @@ export function ViewTabs({
           onApply={onApply}
           onSave={onSave}
           onUpdate={onUpdate}
-          onDelete={onDelete}
+          onDelete={setDoomed}
           showActions={false}
           trigger={
             <button type="button" className="view-tabs__tab view-tabs__more">
@@ -126,6 +165,27 @@ export function ViewTabs({
         onClose={() => setSaving(false)}
         onSave={onSave}
       />
+      <AlertDialog open={doomed !== null} onOpenChange={(open) => !open && setDoomed(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the view “{doomed?.label}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {doomed?.shared ? 'It goes for everyone you shared it with. ' : ''}
+              Your {plural} stay as they are; only this way of looking at them is removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Go back</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (doomed) void onDelete(doomed).catch(() => toast({ message: 'Couldn’t delete the view. Try again.' }))
+              }}
+            >
+              Delete view
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

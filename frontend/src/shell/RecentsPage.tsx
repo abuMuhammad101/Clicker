@@ -50,7 +50,7 @@ export function RecentsPage({
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    onLabelChange('Recent')
+    onLabelChange('Home')
     return () => onLabelChange(null)
   }, [onLabelChange])
 

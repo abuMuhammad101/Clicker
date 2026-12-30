@@ -22,6 +22,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from schema.engine import unused_columns
 from data import query
 from schema.engine import build_schema, get_exposed_model
 
@@ -91,7 +92,10 @@ class SavedViewListView(APIView):
         model, schema = _schema(request.user, app_label, model_name)
         fields = schema['fields']
         views = []
+        unused = unused_columns(model, fields)
         for declared in query.declared_views(model):
+            if declared.get('group_by') in unused:
+                continue  # "By supplier" before anything has one would be one empty group
             state, dropped = query.narrow_view(declared, fields)
             unasked = len(state['filters']) < len(declared.get('filters') or [])
             unsplit = declared.get('group_by') and not state.get('group_by')

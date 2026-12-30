@@ -13,6 +13,8 @@ export interface RegistryModel {
   nav?: boolean
   /** Whether this user may add one. */
   can_create?: boolean
+  /** The heading of the menu section it sits in, if it is listed in one. */
+  section?: string
 }
 
 export interface RegistryApp {
@@ -21,10 +23,38 @@ export interface RegistryApp {
   models: RegistryModel[]
 }
 
+/** A heading in the sidebar and what sits under it, in the server's order (backend/foundation/menu.py). */
+export interface MenuSection {
+  key: string
+  label: string
+  models: RegistryModel[]
+}
+
+interface MenuSpec {
+  key: string
+  label: string
+  models: { app_label: string; model: string }[]
+}
+
+/** The menu's references resolved to the registry's entries, each of which learns its section. */
+export function readRegistry(apps: RegistryApp[], menu: MenuSpec[]) {
+  const sections: MenuSection[] = menu.map(({ key, label, models }) => ({
+    key,
+    label,
+    models: models.flatMap((ref) => {
+      const found = findInRegistry(apps, ref.app_label, ref.model)
+      if (!found) return []
+      found.model.section = label
+      return [found.model]
+    }),
+  }))
+  return { apps, menu: sections }
+}
+
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; apps: RegistryApp[] }
+  | { status: 'ready'; apps: RegistryApp[]; menu: MenuSection[] }
 
 /** What modules and models exist. Fetched once per page load, by the shell. */
 export function useRegistry() {
@@ -33,8 +63,8 @@ export function useRegistry() {
 
   useEffect(() => {
     let cancelled = false
-    apiGet<{ apps: RegistryApp[] }>('/registry/')
-      .then(({ apps }) => !cancelled && setState({ status: 'ready', apps }))
+    apiGet<{ apps: RegistryApp[]; menu: MenuSpec[] }>('/registry/')
+      .then(({ apps, menu }) => !cancelled && setState({ status: 'ready', ...readRegistry(apps, menu) }))
       .catch((error: unknown) => {
         if (cancelled) return
         const message = error instanceof ApiError ? error.message : 'Could not reach the API.'

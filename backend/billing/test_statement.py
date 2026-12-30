@@ -18,12 +18,12 @@ class StatementTests(BillingWorld, TestCase):
 
     def test_the_record_carries_its_figures_in_order(self):
         figures = {entry['label']: entry for entry in self.record(self.manager_client)['summaries']}
-        self.assertEqual(list(figures), ['Outstanding', 'Oldest overdue (days)', 'Advance held', 'Open recovery cases'])
+        self.assertEqual(list(figures), ['Outstanding', 'Oldest overdue (days)', 'Advance held', 'Open overdue follow-ups'])
         self.assertEqual(figures['Outstanding']['value'], '750.00')
         self.assertEqual(figures['Outstanding']['type'], 'currency')
         self.assertEqual(figures['Oldest overdue (days)']['value'], '64')
         self.assertEqual(figures['Advance held']['value'], '0.00')
-        self.assertEqual(figures['Open recovery cases']['value'], '0')
+        self.assertEqual(figures['Open overdue follow-ups']['value'], '0')
 
     def test_nothing_overdue_is_empty_not_zero(self):
         fresh = self.customer('Quiet Mills (demo)')
@@ -43,7 +43,7 @@ class StatementTests(BillingWorld, TestCase):
         self.assertNotIn('Account', [group['label'] for group in schema['groups']])
         self.assertEqual(
             [entry['label'] for entry in schema['related_lists']][:4],
-            ['Bills', 'Payments', 'Adjustments', 'Recovery cases'],
+            ['Invoices', 'Payments', 'Credits & write-offs', 'Overdue follow-ups'],
         )
         self.assertEqual([entry['label'] for entry in schema['record_summaries']][0], 'Outstanding')
 
@@ -51,5 +51,5 @@ class StatementTests(BillingWorld, TestCase):
         # The auditor reads everything the manager does; the cashier has no recovery grant,
         # so the open-case count is not offered to them.
         figures = [e['label'] for e in self.cashier_client.get('/api/schema/core/contact/').json()['record_summaries']]
-        self.assertNotIn('Open recovery cases', figures)
+        self.assertNotIn('Open overdue follow-ups', figures)
         self.assertIn('Outstanding', figures)

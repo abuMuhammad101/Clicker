@@ -66,7 +66,16 @@ def is_off(model):
 
 def hidden_fields(model):
     """Fields this company doesn't use at all: not readable, not writable, not anywhere."""
-    return set((chosen_words().get('hidden') or {}).get(_model_key(model)) or ())
+    hidden = set((chosen_words().get('hidden') or {}).get(_model_key(model)) or ())
+    # `Schema.field_requires`: a field about a part of Clicker this company doesn't run.
+    needs = getattr(getattr(model, 'Schema', None), 'field_requires', None)
+    if needs:
+        from django.apps import apps
+
+        from schema.engine import is_exposed
+
+        hidden |= {name for name, label in needs.items() if not is_exposed(apps.get_model(label))}
+    return hidden
 
 
 def hidden_defaults(model):

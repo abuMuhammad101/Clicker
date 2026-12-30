@@ -45,7 +45,7 @@ from schema.engine import display_label
 
 from .models import Plan
 
-TRAIL = 'Asked for in Command'
+TRAIL = 'Asked for in Ask Clicker'
 MAX_OPERATIONS = 100
 SHOWN_CHANGES = 8
 
@@ -468,7 +468,7 @@ def undo(lexicon, plan, ip_address):
             if now != operation['if']:
                 raise Stopped(f'{display_label(obj)} has been changed since, so nothing was put back.')
             try:
-                update_record(lexicon.user, thing.model, obj.pk, operation['values'], ip_address=ip_address, summary='Undone in Command')
+                update_record(lexicon.user, thing.model, obj.pk, operation['values'], ip_address=ip_address, summary='Undone in Ask Clicker')
             except (APIException, Http404) as error:
                 raise Stopped(f'{reason_of(error, thing)[0]} Nothing was put back.') from error
         plan.status = Plan.UNDONE

@@ -817,12 +817,51 @@ a.cmd-effect__name:hover {
 
 /* ---------------------------------------------------- past conversations */
 
+/* A drawer on the right, like the peek: over the page, under the top bar. */
+.cmd-past__scrim {
+  position: fixed;
+  inset: var(--topbar-height) 0 0 0;
+  z-index: 40;
+  background: var(--scrim);
+}
 .cmd-past {
-  width: 340px;
-  padding: 0;
+  position: fixed;
+  z-index: 41;
+  top: var(--topbar-height);
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, 100vw);
+  border-left: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: var(--shadow-drawer);
+  outline: none;
+  animation: cmd-past-in var(--duration-slow) var(--ease-out);
+}
+@keyframes cmd-past-in {
+  from {
+    transform: translateX(var(--travel-drawer));
+    opacity: 0;
+  }
+}
+.cmd-past__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--topbar-height);
+  padding: 0 var(--space-4) 0 var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cmd-past__head h2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
 }
 .cmd-past input {
+  flex: none;
   width: 100%;
   height: var(--control-height-xl);
   padding: 0 var(--space-6);
@@ -835,7 +874,8 @@ a.cmd-effect__name:hover {
   color: var(--text);
 }
 .cmd-past__list {
-  max-height: 360px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--space-4);
 }

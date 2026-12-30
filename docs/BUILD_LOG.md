@@ -23,6 +23,15 @@ ended badly. Especially then.
 
 ## Entries
 
+## 2026-12-30 | cloud | menu order, names and the chain
+
+- The sidebar is ordered by how work moves: Contacts, Products & stock, the work (jobs, subscriptions), Sales, Setup. Each model declares its place (`Schema.menu`); sections are in `foundation/menu.py`. A section with one list shows as that list alone. Countries left the menu.
+- Names: Bills are Invoices everywhere a person reads (model names, URLs and the BILL- number prefix are unchanged), Adjustments are Credits & write-offs, billing runs are Bulk invoices, recovery cases are Overdue follow-ups, Command is Ask Clicker, Recent is Home.
+- `Schema.columns_when_used` holds a column back until a record has a value (Supplier on products).
+- `Schema.links` draws what a record was made from and led to (`data/chain.py`, `/chain/`), scoped to the reader.
+- Half-finished: PR 16's recurring and spaces models need `menu` (and `links`) before or after it merges, and its `stock/0002` migration will need a merge with this one.
+- Next single action: Hassan looks at the new menu and the chain.
+
 ## 2026-12-28 | cloud | golden thread
 
 - Closed the eight gaps between a job and its final invoice. A line can't move to another bill. Whoever posted an invoice or payment can't cancel it, and cancelling asks why. Months can be closed (Billing → Closed months). A posted invoice keeps the name it was issued to. Whoever changed a cost's amount can't approve it. A closed job takes no costs. A new job step, "Bill what is missing", adds late costs or redrafts a cancelled invoice.
@@ -2351,6 +2360,7 @@ Hassan's direction: no more demos or rehearsals. An owner who has never used an 
 **Done.**
 - **Setup carries on after the packs.** "Where do you work from?", "What do you sell?", "How much is on the shelves today?", "Who works with you?", "Who do you serve?". Each answer is a real record the moment it is added, each step can be skipped, and an example bill beside the questions fills in as they go. It ends on "<company>, built by you".
 - **Setup's layout, and what is beside the question.** Hassan rejected a ring of lists above the form, a plain preview of the app ("too basic") and a map of every record ("too busy"), then chose an example bill from three stills. The question is on the left; on the right is one bill (`setup/ExampleBill.tsx`) that takes their name, branch, product, price, team member and customer as they type them: muted while typed, solid once added, a grey bar for anything not answered. The part being asked for has a violet bar. It is never saved, and only the quantity is made up. Each model says which part it plays with `bill` in its `Schema.guide` (`from`, `for`, `by`, `line`, `shelf`), so a new pack needs no frontend change. While shelves are counted it follows the shelf being counted and says what a sale would take off it. A pack with nothing priced (Jobs) bills for the company's own word, "Priced on each project". `setup/bill.ts` composes it and is tested. Below 1080px only the question shows, and the finished bill at the end.
+- **The preview follows the question.** After using the live site, the owner asked for added items to build a list with a preview they can control, without it becoming overwhelming, and chose this from two drawn directions. Once setup asks for records, the right side shows the page that answer makes (`setup/SetupPreview.tsx`, composed in `setup/preview.ts`): a list grouped by the first thing each row belongs to, or a grid of places while counting. Tabs look back at earlier pages and end on the example bill. Rows are edited where they stand (PATCH) and removed by archiving (`Schema.archive_field`), with Undo; both show only where the schema lets this person write the field. A count can't be edited once saved (stock is append-only). The guide no longer counts archived records, and each step can name its tab (`tab` in `Schema.guide`). Below 1080px the preview sits under the question. Still no module name in the frontend.
 - **The guide.** Home shows what is built and the one thing worth doing next, down to the first posted bill. The screen it leads to gets a one-line tip that can be closed for good. Steps come from each model's `Schema.guide`; "done" is worked out from records.
 - **Shop, stock and sales pack** (`trading`): `core.Branch`, `stock.StockMove` (append-only ledger) and `stock.StockLevel` per product and branch. Bill lines pick a product and fill in its name and price; posting takes goods off that branch's shelf, cancelling returns them. The invoice prints the branch's address.
 - **Removed:** `scripts/`, both `demo.py`, `seed_demo`, `measure_demo`, `rebase.py`, `DEMO_SPRINT.md`, `DEMO_RESET.md`, `CLICKER_DEMO_SESSION_HOURS`. All are in git history. The `water` and `clearance` apps stay: they are the Recurring and Jobs packs.
@@ -2365,6 +2375,26 @@ Hassan's direction: no more demos or rehearsals. An owner who has never used an 
 
 **Next single action.** Hassan sets up their own business from an empty company and says where they hesitated.
 
+## 2026-12-29 | cloud container | Recurring charges, for any business
+
+Hassan asked for a generic module instead of the water utility. New app `recurring`: plans (weekly, monthly, three-monthly or yearly; flat, price × quantity, or price × use from readings), subscriptions (pause, resume, end), readings, and billing runs that draft invoices through `billing`. The "Recurring billing and collections" pack now runs it, and the pack's `neutral_words` over water are gone. No renderer change.
+
+- A period is billed once (unique per subscription and period). Periods are counted from "bill from", so a 31st doesn't drift.
+- A reading plan with no new use is left out and counted on the run.
+- Paused periods are not billed on resume.
+- The `water` app stays installed but no company is offered it. A company that had chosen the recurring pack before this keeps its water records in the database but no longer sees them.
+- **Not moved:** recovery cases (chasing overdue accounts). Overdue invoices still show in the invoice views.
+- **Next single action:** Spaces and goods, on the stock ledger.
+
+## 2026-12-29 | cloud container | Spaces and goods
+
+New app `spaces` and pack "Spaces and storage": spaces with a size, and bookings that give part of one to a customer for some dates. A space is never booked beyond its size on any day. A booking can name the subscription that bills it, where recurring billing runs.
+
+- Stock can belong to a customer: `StockMove.owner` and `StockLevel.owner` (migration `stock/0002`), and a "Given back to its owner" entry. A customer's goods are never sold, never counted as the company's own, and can't go below zero.
+- `Schema.field_requires` hides a field about a part the company doesn't run (a shop is not asked whose goods they are). Server-side; no renderer change.
+- Not built: charging by weight or by day, and a link from a customer's goods to the space they sit in.
+- **Next single action:** Hassan tries the pull request.
+
 ## 2026-12-29: release branch
 
 Guided setup (with PRs 11, 12, 13) merged with `deploy/one-link`. `CLICKER_HIDE_DEMOS` is retired: packs decide what shows, and the flag left permissions uncreated at migrate, so choosing a pack afterwards crashed. Setup now creates the permissions for whatever it exposes. `sqlparse` 0.6.1. Email links default to the Render address.
@@ -2372,3 +2402,12 @@ Guided setup (with PRs 11, 12, 13) merged with `deploy/one-link`. `CLICKER_HIDE_
 Next single action: Hassan tries the pull request and says whether to release.
 
 Later the same day: the business owner (a top role or superuser) may cancel a bill they posted, with a written reason (`owner_may` on the transition). Staff keep the two-person rule. Payments are unchanged.
+
+## 2026-12-30 | cloud container | Sign-in link, menu spacing, Command history drawer, deleting views
+
+- "Forgot password?" sits under Continue on the sign-in page (the session-expired dialog keeps its button beside).
+- Pickers: one tick, on the right, on the chosen row only; the panel widens to its longest name. Sort and Group menus lost the empty left slot. The command bar (Ctrl K) opens higher so its foot stays on a 768px screen.
+- Command's past conversations open in a right-hand drawer (page and side panel).
+- Saved views: "⋯" beside your own open view, and the bin in "All views" is always visible. Both ask first. A module's built-in views can't be deleted.
+- Checked: `tsc -b`, 89 frontend tests, build, and screenshots on a local Postgres. Not deployed.
+- **Next single action:** Hassan's look, then merge into `redesign/mercury`; it reaches the live site only with the next release into `deploy/one-link`.

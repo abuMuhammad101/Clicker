@@ -131,13 +131,6 @@
   place-items: center;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
-  opacity: 0;
-  transition: opacity var(--duration-instant) var(--ease);
-}
-
-.view-menu__row:hover .view-menu__delete,
-.view-menu__delete:focus-visible {
-  opacity: 1;
 }
 
 .view-menu__delete:hover {

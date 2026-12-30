@@ -13,6 +13,8 @@ interface SignInFormProps {
   onSubmit: (username: string, password: string) => Promise<void>
   /** Rendered beside the submit button, e.g. "Sign in as someone else". */
   secondaryAction?: ReactNode
+  /** Put the secondary action under the submit button instead of beside it (the sign-in page). */
+  secondaryBelow?: boolean
   /** The submit button's words. The sign-in page says "Continue"; the dialog keeps "Sign in". */
   submitLabel?: string
 }
@@ -23,7 +25,7 @@ interface SignInFormProps {
  * password. Password is not a registry type — no model stores one — so it
  * gets the field chrome without becoming a field component.
  */
-export function SignInForm({ fixedUsername, onSubmit, secondaryAction, submitLabel = 'Sign in' }: SignInFormProps) {
+export function SignInForm({ fixedUsername, onSubmit, secondaryAction, secondaryBelow = false, submitLabel = 'Sign in' }: SignInFormProps) {
   const [username, setUsername] = useState(fixedUsername ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -110,11 +112,12 @@ export function SignInForm({ fixedUsername, onSubmit, secondaryAction, submitLab
           </div>
         </FieldShell>
       </div>
-      <div className="sign-in-form__actions">
-        {secondaryAction}
+      <div className={secondaryBelow ? 'sign-in-form__actions sign-in-form__actions--stacked' : 'sign-in-form__actions'}>
+        {!secondaryBelow && secondaryAction}
         <Button type="submit" disabled={submitting} className="sign-in-form__submit h-[var(--control-height)]">
           {submitting ? 'Signing in…' : submitLabel}
         </Button>
+        {secondaryBelow && secondaryAction}
       </div>
     </form>
   )

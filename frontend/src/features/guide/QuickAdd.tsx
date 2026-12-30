@@ -173,6 +173,8 @@ function FillDown({ step, schema, onAdded, onLive, onNext }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const rows = step.each!.rows
+  // A place taken back off the list while counting: count somewhere that is still there.
+  if (place != null && !places.some((p) => p.id === place)) setPlace(places[0]?.id ?? null)
   const at = (row: number, where = place) => `${where ?? ''}:${row}`
 
   useEffect(
@@ -187,6 +189,8 @@ function FillDown({ step, schema, onAdded, onLive, onNext }: Props) {
     for (const [key, value] of Object.entries(typed)) {
       if (empty(value) || key in saved) continue
       const [where, row] = key.split(':')
+      // What was taken back off the list since it was typed is not counted.
+      if (!rows.some((r) => r.id === Number(row)) || (where && !places.some((p) => p.id === Number(where)))) continue
       try {
         const record = await apiSend<RecordEnvelope>('POST', `/data/${step.app_label}/${step.model}/`, {
           ...step.preset,

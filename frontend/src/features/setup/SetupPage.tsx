@@ -9,6 +9,7 @@ import { fetchGuide, type Guide, type GuideStep } from '@/features/guide/guide'
 import { QuickAdd, type Live } from '@/features/guide/QuickAdd'
 import type { RecordEnvelope } from '@/types/record'
 import { ExampleBill } from './ExampleBill'
+import { SetupPreview } from './SetupPreview'
 import { exampleBill } from './bill'
 import type { PackOption, Workspace } from './workspace'
 import './setup.css'
@@ -27,8 +28,8 @@ function reducedMotion() {
 
 /**
  * Setting the company up: one question at a time on the left, and on the right
- * an example of the bill it all leads to, filling in with their own names and
- * prices as they answer. Then the real setup runs, each thing it did ticks off, and the same page goes on to ask what only the owner knows
+ * the page that answer is making (a price list, the shelves, the team), where
+ * each row can be fixed or taken back, ending on an example of the first bill. Then the real setup runs, each thing it did ticks off, and the same page goes on to ask what only the owner knows
  * (their branches, what they sell, who works there), each answer a real record
  * the moment it is added. Every one of those can be skipped: the home page
  * carries on from wherever they stopped.
@@ -55,6 +56,8 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   // What they have added in each list, newest first, and what is in the form now: the example bill reads both.
   const [records, setRecords] = useState<Record<string, RecordEnvelope[]>>({})
   const [lives, setLives] = useState<Record<string, Live>>({})
+  // The step whose page is being looked at, when it isn't the one being asked.
+  const [looking, setLooking] = useState<string | null>(null)
   const noteLive = useCallback((live: Live) => setLives((all) => ({ ...all, [live.route]: live })), [])
   const firstField = useRef<HTMLElement | null>(null)
   const pack = workspace.packs.find((option) => option.key === packKey) ?? null
@@ -195,6 +198,7 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
   async function nextAsk() {
     // Read again first: the shelves to count are the products just added.
     await readGuide()
+    setLooking(null)
     if (filling < asks.length - 1) setFilling(filling + 1)
     else setPhase('ready')
   }
@@ -211,6 +215,21 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
           ),
         },
     )
+  }
+
+  /** A fix made on a preview. The server's own names and counts are read again. */
+  function noteChanged(step: GuideStep, record: RecordEnvelope) {
+    setRecords((all) => ({ ...all, [step.route]: (all[step.route] ?? []).map((r) => (r.id === record.id ? record : r)) }))
+    void readGuide()
+  }
+
+  function noteRemoved(step: GuideStep, record: RecordEnvelope, restored?: boolean) {
+    setRecords((all) => {
+      const others = (all[step.route] ?? []).filter((r) => r.id !== record.id)
+      // Newest first, so an undone one goes back where it was.
+      return { ...all, [step.route]: restored ? [...others, record].sort((a, b) => b.id - a.id) : others }
+    })
+    void readGuide()
   }
 
   useEffect(() => {
@@ -257,6 +276,13 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
         : asking?.bill?.part === 'shelf' && example.shelf
           ? `Sell this, and ${example.shelf.place ?? 'the shelf'} drops from ${example.shelf.from} to ${example.shelf.to} by itself`
           : null
+
+  // The pages being made: one tab a step, and the bill they all lead to.
+  const BILL = 'bill'
+  const open = phase === 'filling' || phase === 'ready'
+  const current = asking?.route ?? BILL
+  const shown = looking ?? current
+  const page = asks.find((step) => step.route === shown)
 
   return (
     <main className="setup">
@@ -522,15 +548,6 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
         <div className="setup__form">
           <div className="setup__question">
             <h1 className="setup__title">{built.length ? `${company}, built by you` : `Welcome to your Clicker, ${company}`}</h1>
-            {built.length > 0 && (
-              <p className="setup__tally">
-                {built.map((step) => (
-                  <span key={step.route}>
-                    <strong>{step.count}</strong> {step.count === 1 ? step.noun : step.nouns.toLowerCase()}
-                  </span>
-                ))}
-              </p>
-            )}
             <p className="setup__lead">
               It speaks your language now.
               {pack.steps[0]
@@ -549,8 +566,50 @@ export function SetupPage({ workspace, onDone }: { workspace: Workspace; onDone:
       )}
       </div>
 
-      <div className={cn('setup__stage', phase === 'ready' && 'setup__stage--ready')}>
-        <ExampleBill company={name.trim()} bill={example} note={note} />
+      <div className={cn('setup__stage', open && 'setup__stage--open')}>
+        {open && asks.length > 0 && (
+          <nav className="setup__tabs" aria-label="What you’re making">
+            {[...asks.map((step) => ({ key: step.route, label: step.tab, count: step.each ? 0 : step.count })), { key: BILL, label: 'Bill', count: 0 }].map(
+              (tab, i) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className="setup__tab"
+                  aria-current={shown === tab.key ? 'page' : undefined}
+                  // A page not reached yet has nothing on it.
+                  disabled={phase === 'filling' && i > filling}
+                  onClick={() => setLooking(tab.key === current ? null : tab.key)}
+                >
+                  {tab.label}
+                  {tab.count > 0 && <em>{tab.count}</em>}
+                </button>
+              ),
+            )}
+          </nav>
+        )}
+        <div className="setup__page" key={shown}>
+          {page ? (
+            <SetupPreview
+              company={company}
+              step={page}
+              live={lives[page.route]}
+              records={records[page.route] ?? []}
+              typing={page === asking}
+              onChanged={noteChanged}
+              onRemoved={noteRemoved}
+            />
+          ) : (
+            <ExampleBill company={name.trim()} bill={example} note={note} />
+          )}
+          {page && note && page === asking && (
+            <p className="bill__note">
+              <span>
+                <Check aria-hidden />
+                {note}
+              </span>
+            </p>
+          )}
+        </div>
       </div>
     </main>
   )

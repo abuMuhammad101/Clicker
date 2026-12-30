@@ -56,12 +56,12 @@ class GuideTests(TestCase):
     def test_a_warehouse_that_rents_space_gets_recurring_steps_and_can_add_stock(self):
         self.set_up(pack='recurring', noun='account')
         steps = self.steps()
-        self.assertEqual(steps['water.connection']['title'], 'Open your first account')
-        self.assertIn('water.tariff', steps)
+        self.assertEqual(steps['recurring.subscription']['title'], 'Open your first account')
+        self.assertIn('recurring.plan', steps)
         self.assertNotIn('stock.stockmove', steps)
         self.assertEqual(self.client_.patch('/api/workspace/', {'also': ['trading']}, format='json').status_code, 200)
         self.assertIn('stock.stockmove', self.steps())
-        self.assertIn('water.connection', self.steps())
+        self.assertIn('recurring.subscription', self.steps())
 
     def test_every_answer_goes_on_the_example_bill_as_a_field_that_was_asked_for(self):
         for pack in PACKS.values():
@@ -76,6 +76,20 @@ class GuideTests(TestCase):
         steps = self.steps()
         self.assertEqual(steps['catalog.product']['bill']['price'], 'sales_price')
         self.assertIsNone(steps['billing.bill']['bill'])
+
+    def test_what_was_taken_back_off_a_step_no_longer_counts(self):
+        self.set_up(pack='trading')
+        branch = Branch.objects.create(name='Saddar')
+        product = Product.objects.create(name='Pine nuts', unit='kg')
+        for record, url in ((branch, 'core/branch'), (product, 'catalog/product')):
+            response = self.client_.patch(f'/api/data/{url}/{record.pk}/', {'active': False}, format='json')
+            self.assertEqual(response.status_code, 200, response.content)
+        steps = self.steps()
+        self.assertFalse(steps['core.branch']['done'])
+        self.assertEqual(steps['catalog.product']['named'], [])
+        self.assertEqual(steps['stock.stockmove']['each']['rows'], [])
+        self.assertEqual(steps['stock.stockmove']['per']['rows'], [])
+        self.assertEqual(steps['core.contact']['tab'], 'Customers')
 
     def test_only_someone_who_may_set_the_company_up_is_guided(self):
         self.set_up(pack='trading')

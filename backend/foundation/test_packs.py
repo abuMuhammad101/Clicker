@@ -39,7 +39,7 @@ class PackSetupTests(TestCase):
         body = self.manager_client.get('/api/workspace/').json()
         self.assertTrue(body['needs_setup'])
         self.assertTrue(body['can_set_up'])
-        self.assertEqual([p['key'] for p in body['packs']], ['jobs', 'recurring', 'general', 'trading', 'spend'])
+        self.assertEqual([p['key'] for p in body['packs']], ['jobs', 'recurring', 'general', 'trading', 'spaces', 'spend'])
         self.assertNotIn('journey', body['packs'][0])
 
     def test_the_preview_names_only_the_packs_own_lists_home_first(self):
@@ -48,7 +48,7 @@ class PackSetupTests(TestCase):
         self.assertEqual(models[0], 'clearance.job')
         self.assertTrue(all(model.startswith('clearance.') for model in models))
         self.assertIn('Owner', jobs['roles'])
-        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][4])
+        self.assertNotIn('parts', self.manager_client.get('/api/workspace/').json()['packs'][5])
 
     def test_choosing_a_pack_sets_the_company_up_and_audits_it(self):
         response = self.choose(name='Harbour Gate', pack='jobs')
@@ -282,26 +282,14 @@ class AnyBusinessTests(TestCase):
         self.assertEqual(self.schema('clearance/job').status_code, 404)
         self.assertTrue(self.manager.groups.filter(name='Owner').exists())
 
-    def test_recurring_billing_reads_plain_for_a_business_that_is_not_a_utility(self):
+    def test_recurring_billing_has_no_utility_in_it(self):
         self.setup(pack='recurring', noun='student')
-        schema = self.schema('water/connection').json()
+        schema = self.schema('recurring/subscription').json()
         self.assertEqual(schema['verbose_name'], 'student')
-        for name in ('district', 'size_mm', 'billing_basis', 'meter_number'):
-            self.assertNotIn(name, schema['fields'])
-        self.assertEqual(schema['fields']['consumer']['label'], 'Customer')
-        self.assertEqual(schema['fields']['tariff']['label'], 'Plan')
+        self.assertEqual(self.schema('water/connection').status_code, 404)
         words_read = ' '.join(_read_by_a_person([schema['fields'], schema['groups'], schema['list']])).lower()
-        for utility in ('gallon', 'meter', 'district', 'sewerage', 'consumer', 'connection'):
+        for utility in ('gallon', 'district', 'sewerage', 'consumer', 'connection'):
             self.assertNotIn(utility, words_read)
-        views = [v['label'] for v in self.client_.get('/api/views/water/connection/').json()['views']]
-        self.assertNotIn('By district', views)
-        self.assertNotIn('Billed on averages', views)
-
-    def test_a_hidden_field_cannot_be_written(self):
-        self.setup(pack='recurring', noun='member')
-        response = self.client_.post('/api/data/water/connection/', {'district': 'east'}, format='json')
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('district', response.json())
 
     def test_a_gym_can_bill_its_members_with_its_own_numbers(self):
         self.setup(pack='recurring', noun='member')
@@ -312,31 +300,26 @@ class AnyBusinessTests(TestCase):
             return response.json()
 
         person = make('core/contact', name='Sana', type='person', is_customer=True)
-        plan = make('water/tariff', name='Monthly membership', rate_per_kgal='3000', effective_from='2026-01-01')
-        make('water/connection', number='M-001', consumer=person['id'], tariff=plan['id'], assessed_monthly_kgal='1')
-        run = make('water/billingrun', period='2026-12-01')
-        response = self.client_.post(f'/api/data/water/billingrun/{run["id"]}/transitions/generate/', {}, format='json')
+        plan = make('recurring/plan', name='Monthly membership', price='3000')
+        make('recurring/subscription', customer=person['id'], plan=plan['id'], first_bill_on='2026-12-01')
+        run = make('recurring/run', issue_date='2026-12-01')
+        response = self.client_.post(f'/api/data/recurring/run/{run["id"]}/transitions/generate/', {}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
 
         from billing.models import BillLine
 
-        self.assertEqual([line.description for line in BillLine.objects.all()], ['Monthly membership, December 2026'])
-
-    def test_a_utility_that_keeps_its_own_word_keeps_its_fields(self):
-        self.setup(pack='recurring', noun='connection')
-        schema = self.schema('water/connection').json()
-        self.assertIn('meter_number', schema['fields'])
-        self.assertIn('district', schema['fields'])
+        self.assertEqual(
+            [line.description for line in BillLine.objects.all()], ['Monthly membership, from 01 Dec 2026']
+        )
 
     def test_two_packs_run_side_by_side(self):
         response = self.setup(pack='jobs', also=['recurring'])
         self.assertEqual(response.status_code, 201, response.content)
-        self.assertTrue({'clearance', 'water'} <= self.listed_apps())
+        self.assertTrue({'clearance', 'recurring'} <= self.listed_apps())
         self.assertEqual(response.json()['pack_label'], 'Jobs and projects + Recurring billing and collections')
         roles = set(Group.objects.values_list('name', flat=True))
         self.assertTrue({'Owner', 'Coordinator', 'Cashier'} <= roles)
-        self.assertEqual(self.schema('water/connection').json()['verbose_name'], 'account')
-        self.assertNotIn('meter_number', self.schema('water/connection').json()['fields'])
+        self.assertEqual(self.schema('recurring/subscription').json()['verbose_name'], 'account')
 
     def test_jobs_added_to_billing_arrives_in_plain_words(self):
         self.setup(pack='recurring', noun='member', also=['jobs'])
@@ -344,19 +327,18 @@ class AnyBusinessTests(TestCase):
         schema = self.schema('clearance/job').json()
         self.assertNotIn('bl_number', schema['fields'])
         self.assertEqual(schema['fields']['goods']['label'], 'Description')
-        self.assertEqual(self.schema('water/connection').json()['verbose_name'], 'member')
+        self.assertEqual(self.schema('recurring/subscription').json()['verbose_name'], 'member')
         self.assertTrue(self.manager.groups.filter(name='Manager').exists())
 
     def test_a_pack_can_be_added_later_and_the_first_packs_words_stay(self):
         self.setup(pack='jobs', noun='project')
-        self.assertEqual(self.schema('water/connection').status_code, 404)
+        self.assertEqual(self.schema('recurring/subscription').status_code, 404)
         response = self.client_.patch('/api/workspace/', {'also': ['recurring']}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(self.schema('water/connection').status_code, 200)
+        self.assertEqual(self.schema('recurring/subscription').status_code, 200)
         self.assertEqual(self.schema('clearance/job').json()['verbose_name'], 'project')
         self.assertEqual(self.schema('clearance/container').status_code, 200)
         self.client_.patch('/api/workspace/', {'noun': 'case'}, format='json')
-        self.assertNotIn('meter_number', self.schema('water/connection').json()['fields'])
         self.assertEqual(self.schema('clearance/job').json()['verbose_name'], 'case')
 
     def test_only_ready_packs_can_be_added(self):

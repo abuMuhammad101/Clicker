@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, Check, ChevronsUpDown, X } from 'lucide-react'
+import { ArrowUpRight, ChevronsUpDown, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -131,7 +131,7 @@ export function ManyToOneField({
             <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+        <PopoverContent className="w-auto min-w-(--radix-popover-trigger-width) max-w-[min(360px,calc(100vw-2*var(--space-6)))] p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput placeholder="Search…" value={query} onValueChange={setQuery} />
             <CommandList>
@@ -169,15 +169,13 @@ export function ManyToOneField({
                       <CommandItem
                         key={option.value}
                         value={String(option.value)}
+                        data-checked={value === option.value}
                         onSelect={() => {
                           onChange?.(option.value)
                           setPicked(option)
                           setOpenState(false)
                         }}
                       >
-                        <Check
-                          className={cn('size-4', value === option.value ? 'opacity-100' : 'opacity-0')}
-                        />
                         {option.label}
                       </CommandItem>
                     ))}
