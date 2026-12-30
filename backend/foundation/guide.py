@@ -18,6 +18,7 @@ model says how it introduces itself, once, in its Schema:
         # Where it goes on the example bill setup fills in: 'from', 'for', 'by', 'line' or 'shelf'.
         # A line names its price and the unit it is sold in; any part may name one 'detail' field.
         'bill': {'part': 'line', 'price': 'sales_price', 'unit': 'unit'},
+        'tab': 'Customers',                    # optional: the preview's name during setup
         'others': 'user',                      # a link to a user: your own record doesn't count
     }
 
@@ -61,6 +62,12 @@ def _capital(text):
     return text[:1].upper() + text[1:]
 
 
+def _in_use(model):
+    """Archived records don't count: taking one back off a step takes it out of the guide."""
+    field = getattr(model.Schema, 'archive_field', None)
+    return {field: True} if field else {}
+
+
 def _rows(user, model, spec):
     """One row for every record the step is filled in against (each product, to count it)."""
     from data.access import scoped_queryset
@@ -70,7 +77,8 @@ def _rows(user, model, spec):
     if not can(user, target, 'view'):
         return []
     hint = spec.get('hint')
-    records = scoped_queryset(user, target, 'view').filter(**spec.get('where', {})).order_by('pk')[:EACH_SHOWN]
+    everything = scoped_queryset(user, target, 'view').filter(**_in_use(target))
+    records = everything.filter(**spec.get('where', {})).order_by('pk')[:EACH_SHOWN]
     return [
         {
             'id': record.pk,
@@ -95,7 +103,7 @@ def steps_for(user, company):
         def say(key):
             return str(spec[key]).format(**names) if spec.get(key) else ''
 
-        everything = scoped_queryset(user, model, 'view')
+        everything = scoped_queryset(user, model, 'view').filter(**_in_use(model))
         if spec.get('others'):
             everything = everything.exclude(**{spec['others']: user})
         counted = everything.filter(**spec.get('filter', {}))
@@ -119,6 +127,8 @@ def steps_for(user, company):
             'quick': list(spec.get('quick', ())),
             'preset': spec.get('preset', {}),
             'bill': spec.get('bill'),
+            # What its preview is called, where the list's own plural isn't how anyone would say it.
+            'tab': say('tab') or _capital(names['many']),
         }
         if spec.get('each'):
             step['each'] = {'field': spec['each']['field'], 'rows': _rows(user, model, spec['each'])}
