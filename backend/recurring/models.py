@@ -47,6 +47,13 @@ class Plan(ClickerModel):
     basis = models.CharField(max_length=12, choices=BASIS_CHOICES, default='flat', verbose_name='how the amount is worked out')
     price = models.DecimalField(max_digits=14, decimal_places=2, validators=NOT_NEGATIVE)
     unit = models.CharField(max_length=24, blank=True, help_text='What one unit is: seat, pallet, hour, kWh.')
+    tax_rate = models.ForeignKey(
+        'core.TaxRate', on_delete=models.PROTECT, related_name='+', null=True, blank=True,
+        verbose_name='sales tax', help_text='Added to every invoice made from this.',
+    )
+    tax_code = models.CharField(
+        'code', max_length=32, blank=True, default='', db_default='', help_text='CPC code for a service, HS code for goods.'
+    )
     active = models.BooleanField(default=True)
 
     class Meta:
@@ -358,6 +365,7 @@ class Run(ClickerModel):
                 actions.create(
                     ctx, BillLine, bill=bill, description=f'{plan.name}, from {period:%d %b %Y}{detail}',
                     quantity=quantity, unit_price=plan.price,
+                    tax_rate=plan.tax_rate, tax_code=plan.tax_code,
                 )
                 actions.create(
                     ctx, RunItem, run=self, subscription=subscription, period=period, quantity=quantity,

@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, House, PanelLeftClose, PanelLeftOpen, Search, SquareTerminal } from 'lucide-react'
-import { COMMAND_SHORTCUT, openCommandBar } from './commandBar'
+import { COMMAND_SHORTCUT, openCommandBar } from './commandBarEvents'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BrandMark } from '@/components/BrandMark'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'

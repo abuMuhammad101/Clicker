@@ -197,6 +197,8 @@ INSTALLED_APPS = [
     'core',
     'catalog',
     'billing',
+    'finance',
+    'ledger',
     'water',
     'clearance',
     'stock',
@@ -328,6 +330,12 @@ CLICKER_CURRENCY = {'code': 'PKR', 'symbol': 'Rs', 'decimal_places': 2, 'groupin
 # Reductions (credit notes, write-offs, discounts; S-3) need one Manager's
 # approval, never the requester's own. Above this amount (Rs 1 crore) a second,
 # different Manager must approve too; None would mean no such threshold.
+# Financial documents are numbered by financial year. Pakistan's runs July to June.
+# FBR digital invoicing for goods (billing.fbr). Off until the business's own PRAL token is set.
+CLICKER_FBR_TOKEN = env('CLICKER_FBR_TOKEN', default='')
+CLICKER_FBR_SANDBOX = env.bool('CLICKER_FBR_SANDBOX', default=True)
+CLICKER_FBR_SCENARIO = env('CLICKER_FBR_SCENARIO', default='SN001')
+CLICKER_FINANCIAL_YEAR_START_MONTH = env.int('CLICKER_FINANCIAL_YEAR_START_MONTH', default=7)
 CLICKER_REDUCTION_SECOND_APPROVER_THRESHOLD = Decimal('10000000.00')
 
 USE_I18N = True

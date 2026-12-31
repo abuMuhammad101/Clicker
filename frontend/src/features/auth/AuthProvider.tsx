@@ -53,14 +53,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   )
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string, code?: string) => {
     // A token issued for the old session is no good after it ended; a fresh
     // one is cheap and makes the login POST independent of what came before.
     await fetchCsrfToken()
-    const { user, organisation, csrf_token } = await apiSend<SessionResponse>('POST', '/auth/login/', {
+    const response = await apiSend<SessionResponse & { two_step_required?: boolean }>('POST', '/auth/login/', {
       username,
       password,
+      ...(code ? { code } : {}),
     })
+    // The password was right and the account has a second step: the form asks for the code.
+    if (response.two_step_required) throw new ApiError(428, 'Enter the code from your authenticator app.')
+    const { user, organisation, csrf_token } = response
     setOrganisation(organisation)
     setCsrfToken(csrf_token)
     setState({ status: 'authenticated', user, expired: false })

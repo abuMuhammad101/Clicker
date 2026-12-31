@@ -2411,3 +2411,89 @@ Later the same day: the business owner (a top role or superuser) may cancel a bi
 - Saved views: "⋯" beside your own open view, and the bin in "All views" is always visible. Both ask first. A module's built-in views can't be deleted.
 - Checked: `tsc -b`, 89 frontend tests, build, and screenshots on a local Postgres. Not deployed.
 - **Next single action:** Hassan's look, then merge into `redesign/mercury`; it reaches the live site only with the next release into `deploy/one-link`.
+
+## 2026-12-31 | cloud container | Stage 1: tax-ready invoices and controls
+
+Hassan asked for an accounting and banking plan to enterprise compliance, then chose to start stage 1 now. This replaces the 24 December decision to leave tax until there is a real user.
+
+- `core.Business` (address, tax numbers, bank account) and `core.TaxRate`; both asked for or listed under Setup. Nothing is pre-filled.
+- Tax is added on top of the price, per line, to the paisa. A line keeps the rate it was charged.
+- The print says "Sales tax invoice" only for taxed services carrying the eight items of Sindh rule 29, and posting is refused while one is missing. Taxed goods still print "This is not a sales tax invoice": they need FBR digital invoicing (stage 4).
+- A contact's tax ID now shows for people too (CNIC). Salespeople can read and first-set it; cashiers can read it.
+- Invoices, payments and credits are numbered by financial year (July to June): `BILL-2627-00001`.
+- Database triggers refuse to rewrite or remove posted invoices, their lines, payments, allocations and decided credits.
+- Two-step sign-in, per person, in the account menu. `manage.py reset_two_step <username>` for someone locked out. The admin site refuses a password-only session once it is on.
+- `backend/backup.sh` and `docs/BACKUP.md`; a restore was tried on a local database only.
+
+**Not done.** Recurring and job invoices don't fill tax in by themselves (set it on the draft lines). A credit note doesn't split out its tax. No adviser has checked any of this.
+
+**Next single action.** Hassan looks at the printed invoice, then has a tax adviser check it.
+
+## 2026-12-31 | cloud container | The three tax gaps, from FBR and SRB publications
+
+Sources: Sindh Sales Tax on Services Rules 2011 (rules 23 and 29), PRAL's DI API technical specification v1.12, Sales Tax Rules 2006 Chapter XIV.
+
+- A plan carries its own sales tax rate and code; Business details carry the rate and code for invoices drafted from a job (on the fee only, never on costs passed through). Nothing is pre-filled.
+- An approved credit takes back its share of the tax if noted within 180 days of the invoice; a write-off keeps the tax. It prints as a credit note with rule 23's particulars and a signature line.
+- `billing/fbr.py`: posting a goods invoice reports it to FBR when `CLICKER_FBR_TOKEN` is set. A failure leaves it posted, marked offline, with a "Send to FBR" button. An accepted one carries FBR's number and a QR code, and can't be cancelled.
+- Fixed from stage 1: a product's HS or service code was not copied onto the invoice line (a `db_default` with no `default` reads as filled until saved).
+
+**Not done.** Never tried against FBR (needs a registered business's token). Check `UNITS` and the sale types against FBR's reference lists in the sandbox. Not printed: the FBR logo (needs the official image) and a software registration number (issued through FBR licensing). No debit notes. Debit or credit notes are not sent to FBR. Nothing resends on its own after 24 hours. No adviser has checked any of it.
+
+**Next single action.** Hassan's relative answers the six questions.
+
+## 2026-12-31 | cloud container | Stage 2: money going out and the bank
+
+Hassan said to start stage 2. New app `finance`, menu section Money, no frontend changes.
+
+- Supplier bills, supplier payments and expenses: recorded, then approved by another person (the owner may approve their own). Cancelling an approved one takes a second person too. Approved documents are locked by database triggers.
+- Bank and cash accounts (opening balance and date; balance worked out), transfers, spending types. Nothing pre-filled.
+- Tax withheld: on supplier payments (with challan number) and on customer payments (with certificate number), so a short payment settles the invoice.
+- Statement lines, imported with the existing CSV import. "Match and check" matches a line only when exactly one entry has that amount within five days. A reconciliation finishes only at zero difference with every line matched, and then those lines and entries are final.
+
+**Not done.** No printable supplier statement. A supplier bill is one amount, not item lines, and does not add goods to stock. No advances to suppliers or refunds. No withholding rates are worked out; the amount is typed. No adviser or accountant has checked it.
+
+**Next single action.** Hassan records a real month and reconciles it.
+
+## 2026-12-31 | cloud container | Stage 3: ledger and statements
+
+Hassan said to go for stage 3. New app `ledger`, menu section Accounting.
+
+- A starting chart of accounts (editable). Bank accounts and spending types get their own account as they are used.
+- Posted invoices, payments, credits, supplier bills and payments, expenses, transfers, opening balances and job costs each write a balanced journal entry. Documents posted earlier are entered after migrate.
+- Journals by hand, approved by a second person; reversed, never edited. Database triggers lock posted entries and refuse an unbalanced one.
+- Profit and loss, balance sheet, trial balance, tax summary, customer and supplier statements, printed from the journal. Only Owner, Accounts and Auditor can read the books.
+- Only frontend change: a printed page with no addressee leaves out "To".
+
+**Not done.** Stock is not valued (no weighted average cost, no cost of sales): purchases show as expense when recorded, because supplier bills have no item lines. No year-end closing entry: the balance sheet works out earlier years' profit itself, and Closed months locks them. One starting chart for every industry. Job costs paid sit in an "account not recorded" line until entered by hand. Customer advances show as a negative amount owed. No accountant has checked any of it.
+
+**Next single action.** An accountant looks at one month's trial balance and statements.
+
+## 2026-12-31 | cloud container | Stock value and cost of goods sold
+
+Hassan asked why the stock gap was not being fixed today.
+
+- Supplier bills have item lines. Approving one puts the goods on the branch's shelf at what was paid; cancelling takes them off.
+- Every stock move carries the money it adds or takes (`stock.valuation`, moving weighted average). Stock value is the sum of the moves, shown on the product and matched by account 1350 Stock on hand.
+- Posting an invoice moves the cost of the goods to 5000 Cost of goods sold; cancelling puts it back. Damage goes to 6800.
+- Stock typed in by hand is valued at its "cost each", or the product's cost. Older moves are valued after migrate and past invoices get their cost entry.
+- Only where stock runs (shop/stock, spaces, or no pack). Customers' own goods are worth nothing to the books.
+
+**Not done.** Goods sold before their purchase is entered are costed at the last price paid; the difference clears when the stock next runs out. Freight and duty are not spread over item cost. Goods typed in by hand and also billed by a supplier would count twice. No accountant has checked it.
+
+**Next single action.** An accountant looks at one month's trial balance and statements.
+
+## 2026-12-31 | cloud container | Home dashboard
+
+The home page becomes a dashboard (`shell/HomeDashboard.tsx`, one file with its styles), built from five reference screens Hassan picked (Midday, Rox, ClickUp, Cloudflare, Etsy). Nothing in it names a module, model or pack.
+
+- **Greeting** (Instrument Serif, the one loud thing), today's date in the organisation's time zone, and one sentence that says whether anything needs you: "Nothing needs you right now." or "13 steps are waiting for you. The biggest: gate out 6 jobs."
+- **Ask**: a field that hands a sentence to Command (the same hand-off as Ctrl K's ask), with "Find anything" opening the command bar. Hidden while viewing as a role.
+- **New …** buttons from the registry's `can_create`: the pack's home list first, then the lists used most recently, at most four.
+- **Figures**: at most four, two from any one list, from each list's own `Schema.summaries` through the aggregate endpoint, drawn with `SummaryStrip`; each opens its list with the summary's filter. A figure without its own tile wears its list's icon.
+- **Waiting for you**: `/waiting/` (unchanged), verb first ("Approve 3 adjustments"), the first record by name and "and N more"; the biggest pile carries the accent. Calm when empty: a check and one line, no box.
+- **Pick up where you left off**: `/recents/`, eight rows.
+- Each part fails on its own with a quiet "Try again"; only when both `/waiting/` and `/recents/` fail does the page show the error panel. Coming back home shows the last answer at once and refreshes behind it.
+- `RecentsPage.tsx` and `WaitingForYou.tsx` are no longer used (left in place).
+- Checked: `tsc -b`, lint (no new warnings beyond the test export), 100 frontend tests (7 new), build. Not run against a database and not screenshotted in a browser: a static preview with sample data was drawn from the component and the built CSS instead.
+- **Next single action:** Hassan looks at the home page on a running copy and says what to change.

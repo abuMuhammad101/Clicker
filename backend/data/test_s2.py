@@ -228,7 +228,7 @@ class RelatedListTests(Base):
         self.assertEqual(by_label['Products supplied'], ('supplier', True))
         self.assertEqual(
             [rl['label'] for rl in lists],
-            ['Invoices', 'Payments', 'Credits & write-offs', 'Overdue follow-ups', 'Connections', 'People', 'Products supplied'],
+            ['Invoices', 'Payments', 'Credits & write-offs', 'Overdue follow-ups', 'Connections', 'People', 'Bills from them', 'Products supplied'],
         )
 
     def test_a_clerk_sees_people_but_not_products_supplied(self):

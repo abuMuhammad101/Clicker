@@ -35,7 +35,7 @@ PACKS = {
         'journey': 'clearance',
         'home': 'clearance.job',
         # What its owner is walked through (see foundation.guide); each model says its own part.
-        'guide': ['core.branch', 'core.staff', 'core.contact', 'clearance.job', 'billing.bill'],
+        'guide': ['core.branch', 'core.business', 'core.staff', 'core.contact', 'clearance.job', 'billing.bill'],
         'icon': 'briefcase',
         'available': True,
         # What the company calls one piece of work: renames the home model everywhere.
@@ -106,7 +106,7 @@ PACKS = {
         'fits': ['Rentals and storage', 'Schools and academies', 'Gyms and clubs', 'Internet and cable'],
         'journey': 'recurring',
         'home': 'recurring.subscription',
-        'guide': ['core.branch', 'recurring.plan', 'core.staff', 'core.contact', 'recurring.subscription', 'billing.bill'],
+        'guide': ['core.branch', 'core.business', 'recurring.plan', 'core.staff', 'core.contact', 'recurring.subscription', 'billing.bill'],
         'icon': 'repeat',
         'available': True,
         'nouns': [
@@ -124,7 +124,7 @@ PACKS = {
         'fits': ['Shops', 'Consultants and freelancers', 'Any other business'],
         'journey': 'general',
         'home': 'core.contact',
-        'guide': ['core.branch', 'catalog.product', 'core.staff', 'core.contact', 'billing.bill'],
+        'guide': ['core.branch', 'core.business', 'catalog.product', 'core.staff', 'core.contact', 'billing.bill'],
         'icon': 'building-2',
         'available': True,
         # The lists the setup page draws: the core has no app of its own to read them from.
@@ -136,7 +136,7 @@ PACKS = {
         'fits': ['Shops and wholesalers', 'Food and dry goods', 'Distributors'],
         'journey': 'trading',
         'home': 'catalog.product',
-        'guide': ['core.branch', 'catalog.product', 'stock.stockmove', 'core.staff', 'core.contact', 'billing.bill'],
+        'guide': ['core.branch', 'core.business', 'catalog.product', 'stock.stockmove', 'core.staff', 'core.contact', 'billing.bill'],
         'icon': 'store',
         'available': True,
         'preview': ['core.branch', 'catalog.product', 'billing.bill', 'billing.payment', 'core.contact'],
@@ -148,7 +148,7 @@ PACKS = {
         'fits': ['Warehouses and storage', 'Hostels and co-working', 'Parking and lockers'],
         'journey': 'spaces',
         'home': 'spaces.space',
-        'guide': ['core.branch', 'spaces.space', 'core.contact', 'spaces.booking', 'billing.bill'],
+        'guide': ['core.branch', 'core.business', 'spaces.space', 'core.contact', 'spaces.booking', 'billing.bill'],
         'icon': 'warehouse',
         'available': True,
         'nouns': [['space', 'spaces'], ['bay', 'bays'], ['room', 'rooms'], ['locker', 'lockers'], ['desk', 'desks'], ['slot', 'slots']],

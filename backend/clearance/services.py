@@ -7,6 +7,7 @@ produce a second bill.
 from decimal import Decimal
 
 from billing.models import Bill, BillLine
+from core.models import Business
 from foundation import actions, computed
 from foundation.money import format_money, money_token, quantize
 
@@ -16,11 +17,14 @@ def invoice_plan(job):
     approved = list(job.disbursements.filter(billable=True, state='approved').order_by('paid_on', 'id'))
     pending = list(job.disbursements.filter(billable=True, state='recorded').order_by('paid_on', 'id'))
     fee = job.service_fee or Decimal('0.00')
+    business = Business.objects.first()
+    rate = business.service_tax_rate if business else None
+    tax = quantize(fee * rate.percent / 100) if rate else Decimal('0.00')
     return {
         'fee': fee,
         'lines': approved,
         'pending': pending,
-        'total': quantize(fee + sum((d.amount for d in approved), Decimal('0.00'))),
+        'total': quantize(fee + tax + sum((d.amount for d in approved), Decimal('0.00'))),
         'pending_total': quantize(sum((d.amount for d in pending), Decimal('0.00'))),
     }
 
@@ -44,10 +48,13 @@ def draft_invoice(ctx, job):
         waiting = '; '.join(f'{_describe(d)} {format_money(d.amount)}' for d in plan['pending'])
         notes += f'\nNot yet billed (awaiting approval): {waiting}.'
     bill = actions.create(ctx, Bill, customer=locked.client, issue_date=computed.today(), notes=notes, summary=why)
+    business = Business.objects.first()
     if plan['fee'] > 0:
         actions.create(
             ctx, BillLine, bill=bill, description=f'Clearing services · {locked.number}', quantity=1,
             unit_price=plan['fee'], pass_through=False, summary=why, run_hooks=False,
+            tax_rate=business.service_tax_rate if business else None,
+            tax_code=business.service_tax_code if business else '',
         )
     for disbursement in plan['lines']:
         actions.create(
@@ -57,7 +64,7 @@ def draft_invoice(ctx, job):
         )
         actions.change(ctx, disbursement, state='billed', summary=f'Billed on the draft invoice from {locked.number}')
     count = len(plan['lines']) + (1 if plan['fee'] > 0 else 0)
-    bill.recalculate(ctx, summary=f'Total worked out from the {count} lines: {money_token(plan["total"])}')
+    bill.recalculate(ctx)
     actions.change(ctx, locked, invoice=bill, summary=why)
     return bill
 
