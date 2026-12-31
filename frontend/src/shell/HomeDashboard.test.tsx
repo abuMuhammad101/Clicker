@@ -21,7 +21,7 @@ vi.mock('@/records', async () => {
 vi.mock('@/features/command/session', () => ({ say: vi.fn(), setPanelOpen: vi.fn(), startNew: vi.fn() }))
 vi.mock('@/features/command/CommandPanel', () => ({ contextOf: () => null }))
 vi.mock('@/features/setup/workspace', () => ({ useWorkspace: () => null }))
-vi.mock('./commandBar', () => ({ COMMAND_SHORTCUT: 'Ctrl K', openCommandBar: vi.fn() }))
+vi.mock('./commandBarEvents', () => ({ COMMAND_SHORTCUT: 'Ctrl K', openCommandBar: vi.fn() }))
 
 const { homeDashboardInternals: home } = await import('./HomeDashboard')
 

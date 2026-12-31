@@ -58,7 +58,7 @@ import { organisation } from '@/lib/organisation'
 import { navigate } from '@/lib/router'
 import { viewingAs } from '@/lib/viewAs'
 import { listPath, recordPath, RecordRef } from '@/records'
-import { COMMAND_SHORTCUT, openCommandBar } from './commandBar'
+import { COMMAND_SHORTCUT, openCommandBar } from './commandBarEvents'
 import type { RegistryApp, RegistryModel } from './useRegistry'
 import { fetchWaiting, type WaitingGroup } from './waiting'
 
