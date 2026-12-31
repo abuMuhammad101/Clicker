@@ -2482,3 +2482,18 @@ Hassan asked why the stock gap was not being fixed today.
 **Not done.** Goods sold before their purchase is entered are costed at the last price paid; the difference clears when the stock next runs out. Freight and duty are not spread over item cost. Goods typed in by hand and also billed by a supplier would count twice. No accountant has checked it.
 
 **Next single action.** An accountant looks at one month's trial balance and statements.
+
+## 2026-12-31 | cloud container | Home dashboard
+
+The home page becomes a dashboard (`shell/HomeDashboard.tsx`, one file with its styles), built from five reference screens Hassan picked (Midday, Rox, ClickUp, Cloudflare, Etsy). Nothing in it names a module, model or pack.
+
+- **Greeting** (Instrument Serif, the one loud thing), today's date in the organisation's time zone, and one sentence that says whether anything needs you: "Nothing needs you right now." or "13 steps are waiting for you. The biggest: gate out 6 jobs."
+- **Ask**: a field that hands a sentence to Command (the same hand-off as Ctrl K's ask), with "Find anything" opening the command bar. Hidden while viewing as a role.
+- **New …** buttons from the registry's `can_create`: the pack's home list first, then the lists used most recently, at most four.
+- **Figures**: at most four, two from any one list, from each list's own `Schema.summaries` through the aggregate endpoint, drawn with `SummaryStrip`; each opens its list with the summary's filter. A figure without its own tile wears its list's icon.
+- **Waiting for you**: `/waiting/` (unchanged), verb first ("Approve 3 adjustments"), the first record by name and "and N more"; the biggest pile carries the accent. Calm when empty: a check and one line, no box.
+- **Pick up where you left off**: `/recents/`, eight rows.
+- Each part fails on its own with a quiet "Try again"; only when both `/waiting/` and `/recents/` fail does the page show the error panel. Coming back home shows the last answer at once and refreshes behind it.
+- `RecentsPage.tsx` and `WaitingForYou.tsx` are no longer used (left in place).
+- Checked: `tsc -b`, lint (no new warnings beyond the test export), 100 frontend tests (7 new), build. Not run against a database and not screenshotted in a browser: a static preview with sample data was drawn from the component and the built CSS instead.
+- **Next single action:** Hassan looks at the home page on a running copy and says what to change.

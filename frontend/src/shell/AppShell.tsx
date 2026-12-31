@@ -30,7 +30,7 @@ import { Link } from '@/lib/Link'
 import { toast } from '@/lib/toast'
 import { PHONE, useMediaQuery } from '@/lib/useMediaQuery'
 import { useOnline } from '@/lib/useOnline'
-import { RecentsPage } from './RecentsPage'
+import { HomeDashboard } from './HomeDashboard'
 import { Sidebar } from './Sidebar'
 import { ModelIcon } from './ModelIcon'
 import { TopBar, type Crumb, type Stepper } from './TopBar'
@@ -275,7 +275,7 @@ function Page({
   // Which record page is being edited (by its key), so moving to another record reads it, not edits it.
   const [editing, setEditing] = useState<string | null>(null)
 
-  if (pathname === '/') return <RecentsPage user={user} apps={apps} guide={guide} onLabelChange={onLabelChange} />
+  if (pathname === '/') return <HomeDashboard user={user} apps={apps} guide={guide} onLabelChange={onLabelChange} />
   const talk = parseCommandPath(pathname)
   if (talk !== undefined && !viewingAs()) return <CommandPage id={talk} onLabelChange={onLabelChange} />
   if (pathname === '/dev/gallery') return <FieldGallery />
