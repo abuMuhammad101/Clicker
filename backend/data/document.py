@@ -10,6 +10,7 @@ its Schema, and the page that prints it knows nothing about which model it is:
         'to_fields': ['street', 'city'],      # that record's own fields, under its name
         'facts': ['number', 'issue_date'],
         'lines': 'lines',                     # a relation in related_lists
+        # A report leaves out `to` and `lines`; its `extras` method returns `columns` and `rows`.
         'line_columns': ['description', 'amount'],
         'totals': [{'field': 'amount_total', 'label': 'Total'}, …],
         'final': ['posted'],                  # states in which it is the real thing
@@ -76,6 +77,15 @@ def _sender(user, record, declared):
     ]
 
 
+def _from_lines(user, record, declared, extras):
+    """The branch's lines, then the business's. A branch with no street of its own adds nothing to the latter."""
+    own = extras.get('from_lines', [])
+    place = _sender(user, record, declared)
+    if own and place and not getattr(getattr(record, declared['from_record']), 'address', ''):
+        place = []
+    return place + own
+
+
 class ModelDocumentView(APIView):
     def get(self, request, app_label, model_name, pk):
         user = request.user
@@ -87,32 +97,50 @@ class ModelDocumentView(APIView):
             raise Http404('Not found.')
         fields = schema['fields']
 
+        extras = getattr(record, declared['extras'])() if declared.get('extras') else {}
+        if not declared.get('lines'):
+            # A report has no addressee and no line model: its `extras` bring the table.
+            to = _addressee(user, record, declared) if declared.get('to') else {'name': '', 'lines': []}
+            return _respond(record, model, declared, fields, extras, [], [], to)
         relation = model._meta.get_field(declared['lines'])
         line_model = relation.related_model
         if not is_exposed(line_model):
             raise Http404('Not found.')
         line_schema = build_schema(line_model, user)
         rows = scoped_queryset(user, line_model, 'view').filter(**{relation.field.name: record.pk})
-        rows = rows.order_by(*views._ordering(line_model, line_schema, None))
+        rows = list(rows.order_by(*views._ordering(line_model, line_schema, None)))
+        columns = list(declared['line_columns'])
+        if declared.get('taxed_when') and getattr(record, declared['taxed_when']):
+            columns += [n for n in declared['tax_columns'] if n in line_schema['fields'] and any(getattr(r, n, None) for r in rows)]
+            # The line totals need their annotations; fetch them with the computed columns applied.
 
+        return _respond(record, model, declared, fields, extras, columns, rows, _addressee(user, record, declared),
+                        line_schema, _from_lines(user, record, declared, extras))
+
+
+def _respond(record, model, declared, fields, extras, columns, rows, to, line_schema=None, from_lines=None):
         state = workflow.state_of(record) if workflow.declaration(model) else None
         return Response({
-            'title': declared['title'],
+            'title': extras.get('title') or declared['title'],
             'from': Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('name', flat=True).first() or '',
-            'from_lines': _sender(user, record, declared),
-            'to': _addressee(user, record, declared),
-            'facts': [_value(record, name, fields[name]) for name in declared['facts']],
-            'columns': [
+            'from_lines': from_lines if from_lines is not None else extras.get('from_lines', []),
+            'pay_to': extras.get('pay_to', []),
+            'to': extras.get('to') or to,
+            'facts': [_value(record, name, fields[name]) for name in declared['facts']] + extras.get('facts', []),
+            'columns': extras.get('columns') or [
                 {'name': name, 'label': line_schema['fields'][name]['label'], 'type': line_schema['fields'][name]['type']}
-                for name in declared['line_columns']
+                for name in columns
             ],
-            'rows': [{name: json_safe(getattr(row, name, None)) for name in declared['line_columns']} for row in rows],
-            'totals': [
+            'rows': extras.get('rows') or [{name: json_safe(getattr(row, name, None)) for name in columns} for row in rows],
+            'stamp': extras.get('stamp'),
+            'signature': extras.get('signature', ''),
+            'totals': extras.get('totals', []) + [
                 {**_value(record, total['field'], fields[total['field']]), 'label': total['label']}
                 for total in declared['totals']
-                if not total.get('hide_zero') or getattr(record, total['field'])
+                if (not total.get('hide_zero') or getattr(record, total['field']))
+                and (not total.get('when') or getattr(record, total['when']))
             ],
-            'note': declared.get('note', ''),
+            'note': extras.get('note', declared.get('note', '')),
             # Set while it isn't the real thing ("Draft", "Cancelled"): the page prints it large.
             'not_final': None if state is None or state in declared.get('final', ()) else workflow.state_label(model, state),
         })

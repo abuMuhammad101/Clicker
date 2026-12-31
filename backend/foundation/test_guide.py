@@ -31,7 +31,7 @@ class GuideTests(TestCase):
         steps = self.steps()
         self.assertEqual(
             list(steps),
-            ['core.branch', 'catalog.product', 'stock.stockmove', 'core.staff', 'core.contact', 'billing.bill'],
+            ['core.branch', 'core.business', 'catalog.product', 'stock.stockmove', 'core.staff', 'core.contact', 'billing.bill'],
         )
         self.assertFalse(any(step['done'] or step['count'] or step['named'] for step in steps.values()))
         self.assertEqual(steps['core.branch']['ask'], 'Where does Kernel & Co work from?')

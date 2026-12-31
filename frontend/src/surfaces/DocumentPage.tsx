@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 import { FileQuestion, Printer } from 'lucide-react'
 import { StatePanel } from '@/components/StatePanel'
 import { Button } from '@/components/ui/button'
@@ -22,12 +23,18 @@ interface PrintableDocument {
   from: string
   /** The branch it comes from, its address and phone. */
   from_lines?: string[]
+  /** Bank, account name and number: where the reader pays. */
+  pay_to?: string[]
   to: { name: string; lines: { label: string; value: string }[] }
   facts: Fact[]
   columns: { name: string; label: string; type: FieldType }[]
   rows: Record<string, string | number | null>[]
   totals: Fact[]
   note: string
+  /** A number an outside authority gave the document, printed as text and as a QR code. */
+  stamp?: { label: string; code: string } | null
+  /** Words under a line to be signed on the paper. */
+  signature?: string
   not_final: string | null
 }
 
@@ -101,7 +108,7 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
           )}
         </header>
         <section className="document-meta">
-          <div>
+          {sheet.to.name && <div>
             <h2 className="document-label">To</h2>
             <p className="document-meta__name">{sheet.to.name}</p>
             {sheet.to.lines.map((line) => (
@@ -109,7 +116,7 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
                 {line.value}
               </p>
             ))}
-          </div>
+          </div>}
           <dl className="document-facts">
             {sheet.facts.map((fact) => (
               <div key={fact.label}>
@@ -119,7 +126,7 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
             ))}
           </dl>
         </section>
-        <table className="document-lines">
+        {sheet.columns.length > 0 && <table className="document-lines">
           <thead>
             <tr>
               {sheet.columns.map((column) => (
@@ -140,7 +147,7 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>}
         <dl className="document-totals">
           {sheet.totals.map((total) => (
             <div key={total.label}>
@@ -149,9 +156,40 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
             </div>
           ))}
         </dl>
+        {Boolean(sheet.pay_to?.length) && (
+          <section className="document-pay">
+            <h2 className="document-label">Pay to</h2>
+            {sheet.pay_to!.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </section>
+        )}
         {sheet.note && <p className="document-note">{sheet.note}</p>}
+        {sheet.stamp && <Stamp {...sheet.stamp} />}
+        {sheet.signature && <p className="document-signature">{sheet.signature}</p>}
       </article>
     </div>
+  )
+}
+
+/** One inch square, version 2 (25×25) where the number fits, which is what FBR asks of an invoice's code. */
+function Stamp({ label, code }: { label: string; code: string }) {
+  const [image, setImage] = useState('')
+  useEffect(() => {
+    const options = { margin: 0, width: 192, errorCorrectionLevel: 'L' as const }
+    QRCode.toDataURL(code, { ...options, version: 2 })
+      .catch(() => QRCode.toDataURL(code, options))
+      .then(setImage)
+      .catch(() => setImage(''))
+  }, [code])
+  return (
+    <section className="document-stamp">
+      {image && <img src={image} alt={`QR code of ${label} ${code}`} />}
+      <div>
+        <h2 className="document-label">{label}</h2>
+        <p className="document-stamp__code">{code}</p>
+      </div>
+    </section>
   )
 }
 

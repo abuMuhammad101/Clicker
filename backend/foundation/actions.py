@@ -249,6 +249,7 @@ def perform_transition(ctx, obj, name, *, summary='', reason=''):
             after=snapshot(obj, fields),
             summary=summary,
         )
+        workflow.transitioned.send(sender=model, ctx=ctx, obj=obj, name=name)
     return obj
 
 

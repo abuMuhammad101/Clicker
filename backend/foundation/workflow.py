@@ -80,6 +80,7 @@ And for how it reads on screen, all optional:
 """
 from . import words
 from django.core.exceptions import ImproperlyConfigured
+from django.dispatch import Signal
 
 TONES = ('positive', 'warning', 'danger', 'critical', 'info', 'neutral')
 
@@ -513,3 +514,8 @@ def ensure_transition_permissions(models):
                     codename=f'override_{transition_codename(model, name)}',
                     defaults={'name': f'Can {spec["label"].lower()} {model._meta.verbose_name} as an exception'},
                 )
+
+
+# Sent inside a transition's transaction, after it has run and been audited, so
+# that what follows from it (the ledger's entries) commits with it or not at all.
+transitioned = Signal()

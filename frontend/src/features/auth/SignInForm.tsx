@@ -10,7 +10,7 @@ import './auth.css'
 interface SignInFormProps {
   /** Re-authenticating an expired session: the account is fixed. */
   fixedUsername?: string
-  onSubmit: (username: string, password: string) => Promise<void>
+  onSubmit: (username: string, password: string, code?: string) => Promise<void>
   /** Rendered beside the submit button, e.g. "Sign in as someone else". */
   secondaryAction?: ReactNode
   /** Put the secondary action under the submit button instead of beside it (the sign-in page). */
@@ -31,6 +31,8 @@ export function SignInForm({ fixedUsername, onSubmit, secondaryAction, secondary
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [reveal, setReveal] = useState(false)
+  // Asked for only once the server says this account has a second step.
+  const [code, setCode] = useState<string | null>(null)
   const passwordId = useId()
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -51,9 +53,15 @@ export function SignInForm({ fixedUsername, onSubmit, secondaryAction, secondary
     setSubmitting(true)
     setError(null)
     try {
-      await onSubmit(username.trim(), password)
+      await onSubmit(username.trim(), password, code?.trim() || undefined)
     } catch (caught) {
-      setPassword('')
+      if (caught instanceof ApiError && caught.status === 428) {
+        setCode('')
+        return
+      }
+      // A wrong code leaves the password in place, so only the code is retyped.
+      if (code === null) setPassword('')
+      else setCode('')
       setError(
         // 400: wrong credentials. 429: too many failed attempts, locked for a while.
         caught instanceof ApiError && (caught.status === 400 || caught.status === 429)
@@ -111,6 +119,18 @@ export function SignInForm({ fixedUsername, onSubmit, secondaryAction, secondary
             </button>
           </div>
         </FieldShell>
+        {code !== null && (
+          <FieldShell label="Code from your authenticator app" htmlFor={`${passwordId}-code`}>
+            <Input
+              id={`${passwordId}-code`}
+              name="code"
+              autoFocus
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </FieldShell>
+        )}
       </div>
       <div className={secondaryBelow ? 'sign-in-form__actions sign-in-form__actions--stacked' : 'sign-in-form__actions'}>
         {!secondaryBelow && secondaryAction}

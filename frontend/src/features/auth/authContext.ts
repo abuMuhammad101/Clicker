@@ -20,7 +20,7 @@ export type AuthState =
 export interface AuthContextValue {
   state: AuthState
   /** Resolves on success; rejects with ApiError (400 = wrong credentials). */
-  login: (username: string, password: string) => Promise<void>
+  login: (username: string, password: string, code?: string) => Promise<void>
   /** Ends the session server-side, then navigates to `then`. */
   logout: (then: string) => Promise<void>
   retry: () => void
