@@ -423,3 +423,28 @@
   margin: 0;
   color: var(--text-secondary);
 }
+
+.two-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.two-step__qr {
+  align-self: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.two-step__key {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.two-step__codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  font-family: var(--font-mono);
+}

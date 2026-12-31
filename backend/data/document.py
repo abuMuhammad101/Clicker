@@ -76,6 +76,15 @@ def _sender(user, record, declared):
     ]
 
 
+def _from_lines(user, record, declared, extras):
+    """The branch's lines, then the business's. A branch with no street of its own adds nothing to the latter."""
+    own = extras.get('from_lines', [])
+    place = _sender(user, record, declared)
+    if own and place and not getattr(getattr(record, declared['from_record']), 'address', ''):
+        place = []
+    return place + own
+
+
 class ModelDocumentView(APIView):
     def get(self, request, app_label, model_name, pk):
         user = request.user
@@ -104,7 +113,7 @@ class ModelDocumentView(APIView):
         return Response({
             'title': extras.get('title') or declared['title'],
             'from': Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('name', flat=True).first() or '',
-            'from_lines': _sender(user, record, declared) + extras.get('from_lines', []),
+            'from_lines': _from_lines(user, record, declared, extras),
             'pay_to': extras.get('pay_to', []),
             'to': _addressee(user, record, declared),
             'facts': [_value(record, name, fields[name]) for name in declared['facts']],

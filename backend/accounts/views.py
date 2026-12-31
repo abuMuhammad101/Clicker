@@ -14,6 +14,7 @@ login, which is why login and me return a fresh one.
 from axes.handlers.proxy import AxesProxyHandler
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.signals import user_login_failed
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
@@ -24,6 +25,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from foundation.middleware import mark_session_start
+
+from . import two_step
 
 # One message for every failure. Saying which half was wrong tells an
 # attacker which usernames exist.
@@ -103,8 +106,21 @@ class LoginView(APIView):
         if user is None:
             return Response({'detail': INVALID_CREDENTIALS}, status=status.HTTP_400_BAD_REQUEST)
 
+        passed_second_step = False
+        if two_step.enabled_for(user):
+            code = request.data.get('code')
+            if not isinstance(code, str) or not code.strip():
+                return Response({'two_step_required': True})
+            if not two_step.accept(user, code):
+                # A wrong code counts towards the lock, like a wrong password.
+                user_login_failed.send(sender=__name__, credentials=credentials, request=django_request)
+                django_request.axes_locked_out = False
+                return Response({'detail': two_step.WRONG_CODE}, status=status.HTTP_400_BAD_REQUEST)
+            passed_second_step = True
+
         login(request, user)
         mark_session_start(request)
+        request.session[two_step.SESSION_KEY] = passed_second_step
         return Response({'user': _user_payload(user), 'organisation': _organisation(), 'csrf_token': get_token(request)})
 
 

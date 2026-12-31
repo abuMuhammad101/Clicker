@@ -242,7 +242,7 @@ class Bill(ClickerModel):
             },
         ]
         related_lists = [
-            {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'tax_rate', 'tax', 'pass_through']},
+            {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_price', 'tax_rate', 'amount', 'pass_through']},
             {'relation': 'allocations', 'label': 'Payments applied', 'columns': ['payment', 'amount', 'reversed']},
             {'relation': 'adjustments', 'label': 'Credits & write-offs', 'columns': ['number', 'kind', 'amount', 'state']},
         ]
@@ -547,7 +547,9 @@ class BillLine(ClickerModel):
     )
     # The rate as it was charged, so a printed invoice never changes.
     tax_percent = models.DecimalField('rate %', max_digits=5, decimal_places=2, default=0, db_default=0, editable=False)
-    tax_code = models.CharField('service or goods code', max_length=32, blank=True, db_default='')
+    tax_code = models.CharField(
+        'code', max_length=32, blank=True, db_default='', help_text='CPC code for a service, HS code for goods.'
+    )
     pass_through = models.BooleanField(
         default=False,
         help_text='Money paid to someone else on the customer’s behalf and billed back at cost: the agency’s own charge is not this.',
@@ -572,7 +574,7 @@ class BillLine(ClickerModel):
         field_types = {'unit_price': 'currency'}
         read_only_fields = ['tax_percent']
         on_save = 'on_save'
-        list_display = ['product', 'description', 'quantity', 'unit_price', 'amount', 'tax_rate', 'tax', 'pass_through']
+        list_display = ['product', 'description', 'quantity', 'unit_price', 'tax_rate', 'amount', 'pass_through']
         list_sort = [{'field': 'id', 'direction': 'asc'}]
         computed = {
             'amount': {

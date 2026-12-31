@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronUp, Eye, LogOut, Menu, SquareTerminal } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Eye, LogOut, ShieldCheck, Menu, SquareTerminal } from 'lucide-react'
 import { SaveBar } from '@/components/SaveBar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useAuth, type User } from '@/features/auth/authContext'
 import type { FormState } from '@/features/form-renderer/FormRenderer'
 import { parseCommandPath } from '@/features/command/CommandPage'
 import { session, setPanelOpen, useSession } from '@/features/command/session'
+import { TwoStepDialog } from '@/features/auth/TwoStepDialog'
 import { ViewAsDialog } from '@/features/view-as/ViewAsDialog'
 import { Link } from '@/lib/Link'
 import { useLocation } from '@/lib/router'
@@ -140,10 +141,12 @@ function UserMenu({ user }: { user: User }) {
   const { logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [viewAs, setViewAs] = useState(false)
+  const [twoStep, setTwoStep] = useState(false)
 
   return (
     <>
     <ViewAsDialog open={viewAs} onOpenChange={setViewAs} />
+    <TwoStepDialog open={twoStep} onOpenChange={setTwoStep} />
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className="user-menu__trigger" aria-label="Account menu">
@@ -172,6 +175,19 @@ function UserMenu({ user }: { user: User }) {
           >
             <Eye className="size-4" aria-hidden />
             View as role…
+          </button>
+        )}
+        {!viewingAs() && (
+          <button
+            type="button"
+            className="user-menu__item"
+            onClick={() => {
+              setOpen(false)
+              setTwoStep(true)
+            }}
+          >
+            <ShieldCheck className="size-4" aria-hidden />
+            Two-step sign-in…
           </button>
         )}
         <button type="button" className="user-menu__item" onClick={() => void logout('/login')}>

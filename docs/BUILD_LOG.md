@@ -2411,3 +2411,20 @@ Later the same day: the business owner (a top role or superuser) may cancel a bi
 - Saved views: "⋯" beside your own open view, and the bin in "All views" is always visible. Both ask first. A module's built-in views can't be deleted.
 - Checked: `tsc -b`, 89 frontend tests, build, and screenshots on a local Postgres. Not deployed.
 - **Next single action:** Hassan's look, then merge into `redesign/mercury`; it reaches the live site only with the next release into `deploy/one-link`.
+
+## 2026-12-31 | cloud container | Stage 1: tax-ready invoices and controls
+
+Hassan asked for an accounting and banking plan to enterprise compliance, then chose to start stage 1 now. This replaces the 24 December decision to leave tax until there is a real user.
+
+- `core.Business` (address, tax numbers, bank account) and `core.TaxRate`; both asked for or listed under Setup. Nothing is pre-filled.
+- Tax is added on top of the price, per line, to the paisa. A line keeps the rate it was charged.
+- The print says "Sales tax invoice" only for taxed services carrying the eight items of Sindh rule 29, and posting is refused while one is missing. Taxed goods still print "This is not a sales tax invoice": they need FBR digital invoicing (stage 4).
+- A contact's tax ID now shows for people too (CNIC). Salespeople can read and first-set it; cashiers can read it.
+- Invoices, payments and credits are numbered by financial year (July to June): `BILL-2627-00001`.
+- Database triggers refuse to rewrite or remove posted invoices, their lines, payments, allocations and decided credits.
+- Two-step sign-in, per person, in the account menu. `manage.py reset_two_step <username>` for someone locked out. The admin site refuses a password-only session once it is on.
+- `backend/backup.sh` and `docs/BACKUP.md`; a restore was tried on a local database only.
+
+**Not done.** Recurring and job invoices don't fill tax in by themselves (set it on the draft lines). A credit note doesn't split out its tax. No adviser has checked any of this.
+
+**Next single action.** Hassan looks at the printed invoice, then has a tax adviser check it.

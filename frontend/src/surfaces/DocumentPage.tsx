@@ -22,6 +22,8 @@ interface PrintableDocument {
   from: string
   /** The branch it comes from, its address and phone. */
   from_lines?: string[]
+  /** Bank, account name and number: where the reader pays. */
+  pay_to?: string[]
   to: { name: string; lines: { label: string; value: string }[] }
   facts: Fact[]
   columns: { name: string; label: string; type: FieldType }[]
@@ -149,6 +151,14 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
             </div>
           ))}
         </dl>
+        {Boolean(sheet.pay_to?.length) && (
+          <section className="document-pay">
+            <h2 className="document-label">Pay to</h2>
+            {sheet.pay_to!.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </section>
+        )}
         {sheet.note && <p className="document-note">{sheet.note}</p>}
       </article>
     </div>
