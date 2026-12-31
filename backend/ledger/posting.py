@@ -85,6 +85,10 @@ def _bill(ctx, bill):
         lines.append((account(ctx, 'sales_tax'), -tax, None))
     if passed:
         lines.append((account(ctx, 'customer_costs'), -passed, None))
+    # What the goods on it cost, taken out of stock at the average (see stock.valuation).
+    cost = -sum((move.value or NOTHING for move in bill.stock_moves.all()), NOTHING)
+    if cost:
+        lines += [(account(ctx, 'cogs'), cost, None), (account(ctx, 'inventory'), -cost, None)]
     return bill.issue_date, lines
 
 
@@ -119,10 +123,12 @@ def _adjustment(ctx, adjustment):
 def _supplier_bill(ctx, bill):
     if bill.state != 'posted':
         return bill.bill_date, []
-    lines = [
-        (spending(ctx, bill.expense_type), bill.amount, None),
-        (account(ctx, 'payable'), -bill.amount_total, bill.supplier),
-    ]
+    goods = sum((move.value for move in bill.stock_moves.all()), NOTHING)
+    lines = [(account(ctx, 'payable'), -bill.amount_total, bill.supplier)]
+    if goods:
+        lines.append((account(ctx, 'inventory'), goods, None))
+    if bill.amount - goods:
+        lines.append((spending(ctx, bill.expense_type), bill.amount - goods, None))
     if bill.sales_tax:
         lines.append((account(ctx, 'input_tax'), bill.sales_tax, None))
     return bill.bill_date, lines
@@ -171,6 +177,14 @@ def _disbursement(ctx, cost):
     ]
 
 
+def _stock_move(ctx, move):
+    """A move typed by hand. One made by an invoice or a supplier bill is in that document's entry."""
+    if move.bill_id or move.supplier_bill_id or not move.value:
+        return move.date, []
+    other = {'damaged': 'stock_loss', 'sold': 'cogs', 'returned': 'cogs', 'received': 'opening'}.get(move.kind, 'stock_loss')
+    return move.date, [(account(ctx, 'inventory'), move.value, None), (account(ctx, other), -move.value, None)]
+
+
 def _money_account(ctx, held):
     if not held.opening_balance:
         return held.opening_date, []
@@ -190,6 +204,7 @@ SOURCES = {
     'finance.transfer': _transfer,
     'clearance.disbursement': _disbursement,
     'finance.moneyaccount': _money_account,
+    'stock.stockmove': _stock_move,
 }
 
 
@@ -235,10 +250,30 @@ def on_money_account(sender, instance, raw=False, **kwargs):
     sync(actions.Context(instance.updated_by or actions.system_user()), instance)
 
 
+def on_stock_move(sender, ctx, move, **kwargs):
+    if not (move.bill_id or move.supplier_bill_id) and move.value:
+        sync(ctx, move)
+
+
+def _value_stock():
+    """Stock moved before it had a value: value it, and put its cost on the invoices that sold it."""
+    from stock import valuation
+
+    moves = valuation.value_history()
+    if not moves:
+        return 0
+    ctx = actions.system_context()
+    bills = {move.bill_id for move in moves if move.bill_id}
+    written = sum(bool(sync(ctx, bill)) for bill in _model('billing.bill').objects.filter(pk__in=bills))
+    return written + sum(bool(sync(ctx, move)) for move in moves if not move.bill_id)
+
+
 def backfill():
     """Entries for everything already posted. Returns how many were written."""
-    ctx, written = None, 0
+    ctx, written = None, _value_stock()
     for label in SOURCES:
+        if label == 'stock.stockmove':
+            continue
         model = _model(label)
         states = {'billing.adjustment': ['approved'], 'clearance.disbursement': ['approved', 'billed']}.get(label, ['posted'])
         rows = model.objects.all() if label == 'finance.moneyaccount' else model.objects.filter(state__in=states)

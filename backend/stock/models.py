@@ -18,6 +18,8 @@ from core.models import Branch, Contact
 from foundation import actions
 from foundation.models import ClickerModel
 
+from . import valuation
+
 SALESPERSON = 'Salesperson'
 
 
@@ -72,6 +74,7 @@ class StockMove(ClickerModel):
     KIND_DAMAGED = 'damaged'
     KIND_SOLD = 'sold'
     KIND_RELEASED = 'released'
+    KIND_SENT_BACK = 'sent_back'
     KIND_CHOICES = [
         (KIND_RECEIVED, 'Came in'),
         (KIND_RETURNED, 'Returned by a customer'),
@@ -79,9 +82,11 @@ class StockMove(ClickerModel):
         (KIND_DAMAGED, 'Damaged or thrown away'),
         (KIND_SOLD, 'Sold'),
         (KIND_RELEASED, 'Given back to its owner'),
+        (KIND_SENT_BACK, 'Sent back to the supplier'),
     ]
     # Which way each kind moves the branch it is recorded against.
-    SIGN = {KIND_RECEIVED: 1, KIND_RETURNED: 1, KIND_TRANSFER: -1, KIND_DAMAGED: -1, KIND_SOLD: -1, KIND_RELEASED: -1}
+    SIGN = {KIND_RECEIVED: 1, KIND_RETURNED: 1, KIND_TRANSFER: -1, KIND_DAMAGED: -1, KIND_SOLD: -1, KIND_RELEASED: -1,
+            KIND_SENT_BACK: -1}
 
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name='stock_moves')
     kind = models.CharField(
@@ -101,12 +106,23 @@ class StockMove(ClickerModel):
         Contact, on_delete=models.PROTECT, related_name='goods_moves', null=True, blank=True,
         verbose_name='whose goods', help_text='Leave blank for your own stock.',
     )
+    unit_cost = models.DecimalField(
+        'cost each', max_digits=12, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0'))],
+        help_text='For stock you already had. Goods on a supplier bill come in with the bill. Blank uses the product’s cost.',
+    )
+    # What this adds to (or takes from) the value of stock: see stock.valuation.
+    value = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, editable=False)
     date = models.DateField(default=timezone.localdate)
     note = models.CharField(max_length=255, blank=True)
     # What caused it, when a person didn't type it: how a cancelled bill finds its own goods.
     bill = models.ForeignKey(
         'billing.Bill', on_delete=models.PROTECT, related_name='stock_moves', null=True, blank=True, editable=False,
         verbose_name='invoice',
+    )
+    supplier_bill = models.ForeignKey(
+        'finance.SupplierBill', on_delete=models.PROTECT, related_name='stock_moves', null=True, blank=True,
+        editable=False,
     )
 
     class Meta:
@@ -119,14 +135,17 @@ class StockMove(ClickerModel):
         icon = 'arrow-left-right'
         # A record of what happened: corrected by another entry, never changed.
         append_only = True
-        read_only_fields = ['bill']
+        read_only_fields = ['bill', 'supplier_bill', 'value']
+        field_types = {'unit_cost': 'currency', 'value': 'currency'}
         field_requires = {'owner': 'spaces.space'}
         display_field = 'label'
         on_save = 'on_save'
         list_display = ['date', 'product', 'kind', 'quantity', 'owner', 'branch', 'bill', 'note']
         list_sort = [{'field': 'date', 'direction': 'desc'}]
-        groups = [{'label': 'Stock', 'fields': ['product', 'kind', 'quantity', 'owner', 'branch', 'to_branch', 'date', 'note', 'bill']}]
-        visible_when = {'to_branch': {'field': 'kind', 'equals': 'transfer'}}
+        groups = [{'label': 'Stock', 'fields': ['product', 'kind', 'quantity', 'unit_cost', 'value', 'owner', 'branch', 'to_branch', 'date', 'note', 'bill', 'supplier_bill']}]
+        visible_when = {
+            'to_branch': {'field': 'kind', 'equals': 'transfer'}, 'unit_cost': {'field': 'kind', 'equals': 'received'},
+        }
         default_grants = {SALESPERSON: ['view_stockmove'], 'Accounts': ['view_stockmove']}
         guide = {
             'order': 30,
@@ -170,3 +189,5 @@ class StockMove(ClickerModel):
             self.branch = services.only_branch()
             self.save(update_fields=['branch'])
         services.apply(ctx, self)
+        valuation.settle(self)
+        valuation.valued.send(sender=type(self), ctx=ctx, move=self)

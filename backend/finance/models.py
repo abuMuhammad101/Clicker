@@ -22,6 +22,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Case, CharField, F, Q, Sum, Value, When
+from django.db.models.functions import Round
 from django.utils import timezone
 
 from billing.expressions import MONEY, ZERO
@@ -30,7 +31,8 @@ from core.models import Contact
 from foundation import actions, computed
 from foundation.computed import over
 from foundation.models import ClickerModel
-from foundation.money import format_money
+from foundation.money import format_money, quantize
+from stock import services as stock
 
 from .expressions import moved
 
@@ -232,13 +234,17 @@ class SupplierBill(MoneyDocument):
     supplier = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name='supplier_bills')
     supplier_reference = models.CharField('their invoice number', max_length=64)
     expense_type = models.ForeignKey(
-        ExpenseType, on_delete=models.PROTECT, related_name='supplier_bills', verbose_name='spending type'
+        ExpenseType, on_delete=models.PROTECT, related_name='supplier_bills', verbose_name='spending type',
+        null=True, blank=True, help_text='For anything that doesn’t go on your shelves.',
     )
     branch = models.ForeignKey('core.Branch', on_delete=models.PROTECT, related_name='+', null=True, blank=True)
     bill_date = models.DateField(default=timezone.localdate)
     due_date = models.DateField(null=True, blank=True, help_text='Leave blank if it is due on receipt.')
-    amount = _money(validators=POSITIVE, verbose_name='value before sales tax')
-    sales_tax = _money(default=0, validators=NOT_NEGATIVE, help_text='As shown on their invoice.')
+    amount = _money(
+        default=0, blank=True, validators=NOT_NEGATIVE, verbose_name='value before sales tax',
+        help_text='Added up from the items, when the bill has any.',
+    )
+    sales_tax = _money(default=0, blank=True, validators=NOT_NEGATIVE, help_text='As shown on their invoice.')
     amount_total = _money(default=0, editable=False, verbose_name='total')
     amount_paid = _money(default=0, editable=False)
     amount_withheld = _money(default=0, editable=False, verbose_name='tax withheld')
@@ -274,6 +280,7 @@ class SupplierBill(MoneyDocument):
             {'label': 'Amounts', 'fields': ['amount', 'sales_tax', 'amount_total', 'amount_paid', 'amount_withheld', 'balance', 'payment_status', 'submitted_by', 'approved_by']},
         ]
         related_lists = [
+            {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_cost', 'amount']},
             {'relation': 'payments', 'label': 'Payments', 'columns': ['number', 'payment_date', 'tax_withheld', 'state', 'amount']},
         ]
         computed = {
@@ -306,11 +313,15 @@ class SupplierBill(MoneyDocument):
             {'key': 'to_pay', 'label': 'To pay', 'filters': ['state:in:posted', 'balance:gte:0.01'], 'ordering': 'due_date'},
             {'key': 'waiting', 'label': 'Waiting for approval', 'filters': ['state:in:waiting']},
         ]
-        workflow = _approval('It keeps its number and stays visible.')
+        workflow = _approval('Anything it put on the shelves comes off again.', approve_run='receive', cancel_run='send_goods_back')
         default_grants = _grants('supplierbill', cashier=('view',))
 
     def save(self, *args, **kwargs):
         if self.state in ('draft', 'waiting'):
+            # With items on it, the value is theirs, whatever was typed.
+            lines = list(self.lines.all()) if self.pk else []
+            if lines:
+                self.amount = sum((line.amount_value for line in lines), NOTHING)
             self.amount_total = (self.amount or NOTHING) + (self.sales_tax or NOTHING)
         super().save(*args, **kwargs)
 
@@ -322,10 +333,99 @@ class SupplierBill(MoneyDocument):
     def balance_value(self):
         return self.amount_total - self.amount_paid - self.amount_withheld
 
+    def recalculate(self, ctx):
+        """The value, from the items. Only while the bill is open to edit."""
+        total = sum((line.amount_value for line in self.lines.all()), NOTHING)
+        actions.change(ctx, self, amount=total, amount_total=total + self.sales_tax)
+
+    def _incomplete(self):
+        if self.amount <= 0:
+            return 'Add the items, or give the value before sales tax.'
+        stocked = sum((l.amount_value for l in self.lines.select_related('product') if stock.is_stocked(l.product)), NOTHING)
+        if self.amount > stocked and self.expense_type_id is None:
+            if stock.running():
+                return 'Choose a spending type for what doesn’t go on your shelves.'
+            return 'Choose a spending type.'
+        return None
+
+    def check_submit(self, user):
+        return super().check_submit(user) or self._incomplete()
+
+    def check_approve(self, user):
+        return super().check_approve(user) or self._incomplete()
+
+    def receive(self, ctx):
+        stock.receive(ctx, self)
+
+    def send_goods_back(self, ctx):
+        stock.unreceive(ctx, self)
+
     def check_cancel(self, user):
         if self.state == 'posted' and self.payments.exclude(state='cancelled').exists():
             return 'Cancel its payments first.'
         return super().check_cancel(user)
+
+
+class SupplierBillLine(ClickerModel):
+    """One thing bought. A product that is goods goes on the shelf when the bill is approved."""
+
+    bill = models.ForeignKey(SupplierBill, on_delete=models.PROTECT, related_name='lines', verbose_name='supplier bill')
+    product = models.ForeignKey('catalog.Product', on_delete=models.PROTECT, related_name='+', null=True, blank=True)
+    description = models.CharField(max_length=255, blank=True)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, default=1, validators=[MinValueValidator(Decimal('0.001'))])
+    unit_cost = models.DecimalField(
+        'cost each', max_digits=12, decimal_places=2, validators=NOT_NEGATIVE, help_text='Before sales tax.'
+    )
+
+    class Meta:
+        ordering = ['bill_id', 'id']
+        verbose_name = 'supplier bill item'
+
+    class Schema:
+        icon = 'package'
+        nav = False
+        display_field = 'label'
+        archive_field = None
+        domains = {'product': {'active': True}}
+        field_types = {'unit_cost': 'currency'}
+        on_save = 'on_save'
+        list_display = ['product', 'description', 'quantity', 'unit_cost', 'amount']
+        computed = {
+            'amount': {
+                'label': 'Amount',
+                'type': 'currency',
+                'description': 'Quantity × cost each',
+                'expression': over('quantity', 'unit_cost')(
+                    lambda context: Round(F('quantity') * F('unit_cost'), 2, output_field=MONEY)
+                ),
+            },
+        }
+        default_grants = {
+            ACCOUNTS: ['view_supplierbillline', 'add_supplierbillline', 'change_supplierbillline'],
+            CASHIER: ['view_supplierbillline'],
+        }
+
+    @property
+    def amount_value(self):
+        return quantize(self.quantity * self.unit_cost)
+
+    @property
+    def label(self):
+        return self.description or (self.product.name if self.product_id else 'Item')
+
+    def __str__(self):
+        return self.label
+
+    def clean(self):
+        if self.bill_id and self.bill.state != 'draft':
+            raise ValidationError({'bill': 'This bill is no longer a draft, so its items can’t be changed.'})
+        if self.product_id:
+            self.description = self.description or self.product.name
+        if not self.description:
+            raise ValidationError({'description': 'Say what it is, or pick a product.'})
+
+    def on_save(self, ctx, created):
+        SupplierBill.objects.select_for_update().get(pk=self.bill_id).recalculate(ctx)
 
 
 class SupplierPayment(MoneyDocument):

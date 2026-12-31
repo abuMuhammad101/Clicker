@@ -19,9 +19,11 @@ class LedgerConfig(AppConfig):
 
     def ready(self):
         from foundation.workflow import transitioned
+        from stock import valuation
 
         from . import posting
 
+        valuation.valued.connect(posting.on_stock_move, dispatch_uid='ledger_stock')
         transitioned.connect(posting.on_transition, dispatch_uid='ledger_post')
         post_save.connect(posting.on_money_account, sender='finance.MoneyAccount', dispatch_uid='ledger_opening')
         post_migrate.connect(_post_history, sender=self, dispatch_uid='ledger_history')

@@ -61,5 +61,43 @@ def unsell(ctx, bill):
     for move in StockMove.objects.filter(kind=StockMove.KIND_SOLD, bill=bill):
         actions.create(
             ctx, StockMove, product=move.product, kind=StockMove.KIND_RETURNED, quantity=move.quantity,
-            branch=move.branch, bill=bill, note='Invoice cancelled',
+            branch=move.branch, bill=bill, note='Invoice cancelled', value=-(move.value or 0),
         )
+
+
+def is_stocked(product):
+    return running() and product is not None and product.type == 'goods'
+
+
+def receive(ctx, supplier_bill):
+    """What an approved supplier bill's goods put on the shelf, at what was paid."""
+    from .models import StockMove
+
+    lines = [line for line in supplier_bill.lines.select_related('product') if is_stocked(line.product)]
+    if not lines:
+        return
+    branch = supplier_bill.branch or only_branch()
+    if branch is None and _several_branches():
+        raise actions.Refused('Choose the branch the goods came to.')
+    for line in lines:
+        actions.create(
+            ctx, StockMove, product=line.product, kind=StockMove.KIND_RECEIVED, quantity=line.quantity,
+            branch=branch, date=supplier_bill.bill_date, supplier_bill=supplier_bill,
+            unit_cost=line.unit_cost, value=line.amount_value,
+        )
+
+
+def unreceive(ctx, supplier_bill):
+    from .models import StockMove
+
+    for move in StockMove.objects.filter(kind=StockMove.KIND_RECEIVED, supplier_bill=supplier_bill):
+        actions.create(
+            ctx, StockMove, product=move.product, kind=StockMove.KIND_SENT_BACK, quantity=move.quantity,
+            branch=move.branch, supplier_bill=supplier_bill, note='Supplier bill cancelled', value=-move.value,
+        )
+
+
+def _several_branches():
+    from core.models import Branch
+
+    return Branch.objects.filter(active=True).count() > 1

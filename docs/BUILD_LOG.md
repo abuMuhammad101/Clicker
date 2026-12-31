@@ -2468,3 +2468,17 @@ Hassan said to go for stage 3. New app `ledger`, menu section Accounting.
 **Not done.** Stock is not valued (no weighted average cost, no cost of sales): purchases show as expense when recorded, because supplier bills have no item lines. No year-end closing entry: the balance sheet works out earlier years' profit itself, and Closed months locks them. One starting chart for every industry. Job costs paid sit in an "account not recorded" line until entered by hand. Customer advances show as a negative amount owed. No accountant has checked any of it.
 
 **Next single action.** An accountant looks at one month's trial balance and statements.
+
+## 2026-12-31 | cloud container | Stock value and cost of goods sold
+
+Hassan asked why the stock gap was not being fixed today.
+
+- Supplier bills have item lines. Approving one puts the goods on the branch's shelf at what was paid; cancelling takes them off.
+- Every stock move carries the money it adds or takes (`stock.valuation`, moving weighted average). Stock value is the sum of the moves, shown on the product and matched by account 1350 Stock on hand.
+- Posting an invoice moves the cost of the goods to 5000 Cost of goods sold; cancelling puts it back. Damage goes to 6800.
+- Stock typed in by hand is valued at its "cost each", or the product's cost. Older moves are valued after migrate and past invoices get their cost entry.
+- Only where stock runs (shop/stock, spaces, or no pack). Customers' own goods are worth nothing to the books.
+
+**Not done.** Goods sold before their purchase is entered are costed at the last price paid; the difference clears when the stock next runs out. Freight and duty are not spread over item cost. Goods typed in by hand and also billed by a supplier would count twice. No accountant has checked it.
+
+**Next single action.** An accountant looks at one month's trial balance and statements.

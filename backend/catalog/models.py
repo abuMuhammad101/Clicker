@@ -81,7 +81,7 @@ class Product(ClickerModel):
 
         groups = [
             {'label': 'Identity', 'fields': ['name', 'sku', 'type', 'unit', 'description']},
-            {'label': 'Pricing', 'fields': ['sales_price', 'cost', 'margin']},
+            {'label': 'Pricing', 'fields': ['sales_price', 'cost', 'margin', 'stock_value']},
             {'label': 'Tax', 'fields': ['tax_rate', 'tax_code']},
             {'label': 'Logistics', 'fields': ['barcode', 'weight']},
             {'label': 'Classification', 'fields': ['active', 'supplier']},
@@ -125,6 +125,22 @@ class Product(ClickerModel):
                 'requires': ['stock.stocklevel'],
             },
             'margin': {'label': 'Margin', 'type': 'currency', 'expression': F('sales_price') - F('cost')},
+            'stock_value': {
+                'label': 'Stock value',
+                'type': 'currency',
+                'description': 'What the stock on hand cost, at its average',
+                'expression': over()(
+                    lambda context: Coalesce(
+                        Subquery(
+                            apps.get_model('stock.stockmove').objects.filter(product=OuterRef('pk'), owner=None)
+                            .order_by().values('product').annotate(total=Sum('value')).values('total')
+                        ),
+                        Value(Decimal('0')),
+                        output_field=models.DecimalField(max_digits=14, decimal_places=2),
+                    )
+                ),
+                'requires': ['stock.stockmove'],
+            },
         }
         list_sort = [{'field': 'name', 'direction': 'asc'}]
         search_fields = ['name', 'sku', 'barcode']
