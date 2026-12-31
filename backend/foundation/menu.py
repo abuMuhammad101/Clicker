@@ -20,6 +20,7 @@ SECTIONS = [
     ('spaces', 'Spaces'),
     ('sales', 'Sales'),
     ('money', 'Money'),
+    ('accounting', 'Accounting'),
     ('setup', 'Setup'),
 ]
 LAST = 'setup'

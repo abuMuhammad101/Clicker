@@ -23,7 +23,7 @@ class MenuTests(TestCase):
 
     def test_sections_follow_the_way_work_moves(self):
         keys = [s['key'] for s in self.menu() if s['key'] != 'workflowlab']
-        self.assertEqual(keys, ['contacts', 'products', 'jobs', 'recurring', 'spaces', 'sales', 'money', 'setup'])
+        self.assertEqual(keys, ['contacts', 'products', 'jobs', 'recurring', 'spaces', 'sales', 'money', 'accounting', 'setup'])
 
     def test_lists_follow_their_declared_order(self):
         self.assertEqual(self.lists('sales'), ['bill', 'payment', 'adjustment'])

@@ -198,6 +198,7 @@ INSTALLED_APPS = [
     'catalog',
     'billing',
     'finance',
+    'ledger',
     'water',
     'clearance',
     'stock',

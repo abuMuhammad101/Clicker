@@ -2454,3 +2454,17 @@ Hassan said to start stage 2. New app `finance`, menu section Money, no frontend
 **Not done.** No printable supplier statement. A supplier bill is one amount, not item lines, and does not add goods to stock. No advances to suppliers or refunds. No withholding rates are worked out; the amount is typed. No adviser or accountant has checked it.
 
 **Next single action.** Hassan records a real month and reconciles it.
+
+## 2026-12-31 | cloud container | Stage 3: ledger and statements
+
+Hassan said to go for stage 3. New app `ledger`, menu section Accounting.
+
+- A starting chart of accounts (editable). Bank accounts and spending types get their own account as they are used.
+- Posted invoices, payments, credits, supplier bills and payments, expenses, transfers, opening balances and job costs each write a balanced journal entry. Documents posted earlier are entered after migrate.
+- Journals by hand, approved by a second person; reversed, never edited. Database triggers lock posted entries and refuse an unbalanced one.
+- Profit and loss, balance sheet, trial balance, tax summary, customer and supplier statements, printed from the journal. Only Owner, Accounts and Auditor can read the books.
+- Only frontend change: a printed page with no addressee leaves out "To".
+
+**Not done.** Stock is not valued (no weighted average cost, no cost of sales): purchases show as expense when recorded, because supplier bills have no item lines. No year-end closing entry: the balance sheet works out earlier years' profit itself, and Closed months locks them. One starting chart for every industry. Job costs paid sit in an "account not recorded" line until entered by hand. Customer advances show as a negative amount owed. No accountant has checked any of it.
+
+**Next single action.** An accountant looks at one month's trial balance and statements.

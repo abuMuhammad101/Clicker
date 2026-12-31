@@ -10,6 +10,7 @@ its Schema, and the page that prints it knows nothing about which model it is:
         'to_fields': ['street', 'city'],      # that record's own fields, under its name
         'facts': ['number', 'issue_date'],
         'lines': 'lines',                     # a relation in related_lists
+        # A report leaves out `to` and `lines`; its `extras` method returns `columns` and `rows`.
         'line_columns': ['description', 'amount'],
         'totals': [{'field': 'amount_total', 'label': 'Total'}, …],
         'final': ['posted'],                  # states in which it is the real thing
@@ -98,7 +99,9 @@ class ModelDocumentView(APIView):
 
         extras = getattr(record, declared['extras'])() if declared.get('extras') else {}
         if not declared.get('lines'):
-            return _respond(record, model, declared, fields, extras, [], [], _addressee(user, record, declared))
+            # A report has no addressee and no line model: its `extras` bring the table.
+            to = _addressee(user, record, declared) if declared.get('to') else {'name': '', 'lines': []}
+            return _respond(record, model, declared, fields, extras, [], [], to)
         relation = model._meta.get_field(declared['lines'])
         line_model = relation.related_model
         if not is_exposed(line_model):
@@ -124,11 +127,11 @@ def _respond(record, model, declared, fields, extras, columns, rows, to, line_sc
             'pay_to': extras.get('pay_to', []),
             'to': extras.get('to') or to,
             'facts': [_value(record, name, fields[name]) for name in declared['facts']] + extras.get('facts', []),
-            'columns': [
+            'columns': extras.get('columns') or [
                 {'name': name, 'label': line_schema['fields'][name]['label'], 'type': line_schema['fields'][name]['type']}
                 for name in columns
             ],
-            'rows': [{name: json_safe(getattr(row, name, None)) for name in columns} for row in rows],
+            'rows': extras.get('rows') or [{name: json_safe(getattr(row, name, None)) for name in columns} for row in rows],
             'stamp': extras.get('stamp'),
             'signature': extras.get('signature', ''),
             'totals': extras.get('totals', []) + [

@@ -108,7 +108,7 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
           )}
         </header>
         <section className="document-meta">
-          <div>
+          {sheet.to.name && <div>
             <h2 className="document-label">To</h2>
             <p className="document-meta__name">{sheet.to.name}</p>
             {sheet.to.lines.map((line) => (
@@ -116,7 +116,7 @@ export function DocumentPage({ target }: { target: ModelRef & { id: number } }) 
                 {line.value}
               </p>
             ))}
-          </div>
+          </div>}
           <dl className="document-facts">
             {sheet.facts.map((fact) => (
               <div key={fact.label}>

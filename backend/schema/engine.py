@@ -493,10 +493,11 @@ def document_for(model, user, fields):
     declared = getattr(getattr(model, 'Schema', None), 'document', None)
     if not declared:
         return None
-    needed = [*declared['facts'], declared['to'], *(total['field'] for total in declared['totals'])]
+    needed = [*declared['facts'], *(total['field'] for total in declared['totals'])]
+    needed += [declared['to']] if declared.get('to') else []
     if any(name not in fields for name in needed):
         return None
-    if not can(user, model._meta.get_field(declared['to']).related_model, 'view'):
+    if declared.get('to') and not can(user, model._meta.get_field(declared['to']).related_model, 'view'):
         return None
     if not declared.get('lines'):
         return declared
