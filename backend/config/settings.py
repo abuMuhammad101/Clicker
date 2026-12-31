@@ -197,6 +197,7 @@ INSTALLED_APPS = [
     'core',
     'catalog',
     'billing',
+    'finance',
     'water',
     'clearance',
     'stock',

@@ -25,6 +25,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from decimal import Decimal
 
+from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
@@ -753,6 +754,17 @@ class Payment(ClickerModel):
         settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.PROTECT,
         related_name='+', verbose_name='poster',
     )
+    received_in = models.ForeignKey(
+        'finance.MoneyAccount', on_delete=models.PROTECT, related_name='customer_payments', null=True, blank=True,
+        help_text='The account the money went into.',
+    )
+    tax_withheld = models.DecimalField(
+        max_digits=14, decimal_places=2, default=0, db_default=0, validators=[MinValueValidator(Decimal('0.00'))],
+        help_text='Tax the customer kept back and paid to the government for you. It settles their invoice too.',
+    )
+    certificate_reference = models.CharField(
+        'tax certificate number', max_length=64, blank=True, default='', db_default=''
+    )
 
     class Meta:
         ordering = ['-payment_date', '-id']
@@ -777,15 +789,17 @@ class Payment(ClickerModel):
         menu = ('sales', 20)
         icon = 'banknote'
         display_field = 'label'
-        field_types = {'amount': 'currency'}
-        domains = {'customer': {'is_customer': True}}
+        field_types = {'amount': 'currency', 'tax_withheld': 'currency'}
+        domains = {'customer': {'is_customer': True}, 'received_in': {'active': True}}
         numbering = {'field': 'number', 'prefix': 'PAY', 'digits': 5, 'year': 'financial'}
+        on_save = 'on_save'
         search_fields = ['number', 'reference']
         list_display = ['customer', 'number', 'payment_date', 'method', 'reference', 'amount', 'advance', 'state']
         list_sort = [{'field': 'payment_date', 'direction': 'desc'}]
         groups = [
             {'label': 'Payment', 'fields': ['number', 'customer', 'payment_date', 'amount']},
-            {'label': 'How it was paid', 'fields': ['method', 'reference']},
+            {'label': 'How it was paid', 'fields': ['method', 'reference', 'received_in']},
+            {'label': 'Tax withheld', 'fields': ['tax_withheld', 'certificate_reference']},
             {'label': 'Where it went', 'fields': ['allocated', 'advance']},
         ]
         related_lists = [{'relation': 'allocations', 'label': 'Allocated to', 'columns': ['bill', 'amount', 'reversed']}]
@@ -814,11 +828,11 @@ class Payment(ClickerModel):
                 'type': 'currency',
                 'description': 'What is left of a posted payment after it was applied to bills: money the customer holds with us',
                 'requires': ['billing.paymentallocation'],
-                'expression': over('amount', 'state')(
+                'expression': over('amount', 'tax_withheld', 'state')(
                     lambda context: Case(
                         When(
                             state='posted',
-                            then=F('amount')
+                            then=F('amount') + F('tax_withheld')
                             - Coalesce(
                                 Subquery(
                                     PaymentAllocation.objects.filter(payment=OuterRef('pk'), reversed=False)
@@ -913,14 +927,32 @@ class Payment(ClickerModel):
     def __str__(self):
         return self.label
 
+    def on_save(self, ctx, created):
+        """With one account of the right kind, the money can only have gone there."""
+        if self.received_in_id is None:
+            accounts = list(self._accounts()[:2])
+            if len(accounts) == 1:
+                self.received_in = accounts[0]
+                self.save(update_fields=['received_in'])
+
+    def _accounts(self):
+        accounts = apps.get_model('finance.MoneyAccount').objects.filter(active=True)
+        return accounts.filter(kind='cash' if self.method == 'cash' else 'bank')
+
     def check_post(self, user):
+        if self.received_in_id is None and self._accounts().exists():
+            return 'Choose which account the money went into.'
         return date_refusal(self.payment_date)
 
     def needs_to_post(self, user):
         return date_problems(self.payment_date)
 
     def check_cancel(self, user):
-        return closed_refusal(self.payment_date) if self.state == 'posted' else None
+        if self.state != 'posted':
+            return None
+        if self.statement_lines.exists():
+            return 'It is matched to a bank statement line. Clear the match on that line first.'
+        return closed_refusal(self.payment_date)
 
     def allocate(self, ctx):
         services.allocate_payment(ctx, self)

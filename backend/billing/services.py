@@ -39,7 +39,7 @@ def unallocated(payment):
         PaymentAllocation.objects.filter(payment=payment, reversed=False).values_list('amount', flat=True),
         Decimal('0.00'),
     )
-    return payment.amount - used
+    return payment.amount + payment.tax_withheld - used
 
 
 def allocate_payment(ctx, payment):

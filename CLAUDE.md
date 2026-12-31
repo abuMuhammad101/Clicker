@@ -102,6 +102,7 @@ Hassan is a product designer, new to backend work. He is the design authority an
 - **Auth and access:** every API endpoint requires a Django session (401 otherwise); sign-in is throttled (django-axes). Roles Manager and Clerk are Groups seeded after every migrate. Every model is a `foundation.ClickerModel` with server-owned audit fields, and every write is in the append-only `AuditEntry` log.
 
 - **Packs:** General, Jobs and projects (`clearance`), Recurring billing (`water`), Shop, stock and sales (`trading`, on `stock`). They combine. The app folder names are history; nothing a person reads may use them.
+- **Money (`finance`, on every pack):** supplier bills, supplier payments, expenses and transfers (recorded by one person, approved by another), bank and cash accounts with balances worked out from posted entries, statement lines (imported with the ordinary CSV import) and reconciliation. Customer payments carry the account they went into and any tax withheld.
 - **Shared parts any pack can use:** `core.Branch`, `core.Staff`, and `stock` (an append-only `StockMove` ledger with the `StockLevel` it keeps, per product and branch). Posting a bill takes its products off the branch's shelf; cancelling puts them back.
 - **The guide** (`foundation/guide.py`, `/api/guide/`): each model's `Schema.guide` says when it is asked for, in what words and why. A pack lists which models it walks through. "Done" is always worked out from real records, never ticked. A new pack gets its onboarding by declaring guides, with no frontend change.
 

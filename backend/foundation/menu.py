@@ -19,6 +19,7 @@ SECTIONS = [
     ('recurring', 'Subscriptions'),
     ('spaces', 'Spaces'),
     ('sales', 'Sales'),
+    ('money', 'Money'),
     ('setup', 'Setup'),
 ]
 LAST = 'setup'

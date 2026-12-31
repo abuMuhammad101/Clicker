@@ -484,6 +484,11 @@ class Contact(ClickerModel):
             },
             {'relation': 'children', 'label': 'People', 'columns': ['name', 'job_title', 'email', 'phone']},
             {
+                'relation': 'supplier_bills',
+                'label': 'Bills from them',
+                'columns': ['number', 'due_date', 'amount_total', 'balance', 'payment_status'],
+            },
+            {
                 'relation': 'supplied_products',
                 'label': 'Products supplied',
                 'columns': ['name', 'sku', 'sales_price', 'active'],

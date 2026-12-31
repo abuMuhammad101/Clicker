@@ -2441,3 +2441,16 @@ Sources: Sindh Sales Tax on Services Rules 2011 (rules 23 and 29), PRAL's DI API
 **Not done.** Never tried against FBR (needs a registered business's token). Check `UNITS` and the sale types against FBR's reference lists in the sandbox. Not printed: the FBR logo (needs the official image) and a software registration number (issued through FBR licensing). No debit notes. Debit or credit notes are not sent to FBR. Nothing resends on its own after 24 hours. No adviser has checked any of it.
 
 **Next single action.** Hassan's relative answers the six questions.
+
+## 2026-12-31 | cloud container | Stage 2: money going out and the bank
+
+Hassan said to start stage 2. New app `finance`, menu section Money, no frontend changes.
+
+- Supplier bills, supplier payments and expenses: recorded, then approved by another person (the owner may approve their own). Cancelling an approved one takes a second person too. Approved documents are locked by database triggers.
+- Bank and cash accounts (opening balance and date; balance worked out), transfers, spending types. Nothing pre-filled.
+- Tax withheld: on supplier payments (with challan number) and on customer payments (with certificate number), so a short payment settles the invoice.
+- Statement lines, imported with the existing CSV import. "Match and check" matches a line only when exactly one entry has that amount within five days. A reconciliation finishes only at zero difference with every line matched, and then those lines and entries are final.
+
+**Not done.** No printable supplier statement. A supplier bill is one amount, not item lines, and does not add goods to stock. No advances to suppliers or refunds. No withholding rates are worked out; the amount is typed. No adviser or accountant has checked it.
+
+**Next single action.** Hassan records a real month and reconciles it.
