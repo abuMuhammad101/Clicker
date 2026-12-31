@@ -47,7 +47,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce, ExtractDay, Round
 from django.utils import timezone
 
-from core.models import Contact
+from core.models import Business, Contact
 from foundation import actions, computed
 from foundation.computed import over
 from foundation.models import ClickerModel
@@ -166,6 +166,8 @@ class Bill(ClickerModel):
         null=True, blank=True, help_text='Leave blank to use the customer’s payment terms.'
     )
     amount_total = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
+    # Sales tax included in the total.
+    amount_tax = models.DecimalField('sales tax', max_digits=14, decimal_places=2, default=0, db_default=0, editable=False)
     amount_paid = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
     amount_adjusted = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
     notes = models.TextField(blank=True, help_text='Anything the customer or an approver should know about this invoice.')
@@ -176,6 +178,8 @@ class Bill(ClickerModel):
     )
     # Who it was addressed to on the day it was posted: the printed invoice doesn't change afterwards.
     billed_to = models.JSONField(default=dict, blank=True, editable=False)
+    # The sender's details as they stood at posting: tax numbers and where to pay.
+    billed_from = models.JSONField(default=dict, blank=True, db_default={}, editable=False)
 
     class Meta:
         ordering = ['-issue_date', '-id']
@@ -196,10 +200,10 @@ class Bill(ClickerModel):
         # What people call a bill when they ask Command for one.
         also_called = ['bill', 'bills']
         archive_field = None
-        field_types = {'amount_total': 'currency', 'amount_paid': 'currency', 'amount_adjusted': 'currency'}
+        field_types = {'amount_total': 'currency', 'amount_tax': 'currency', 'amount_paid': 'currency', 'amount_adjusted': 'currency'}
         domains = {'customer': {'is_customer': True}}
-        read_only_fields = ['amount_total', 'amount_paid', 'amount_adjusted']
-        numbering = {'field': 'number', 'prefix': 'BILL', 'digits': 5}
+        read_only_fields = ['amount_total', 'amount_tax', 'amount_paid', 'amount_adjusted']
+        numbering = {'field': 'number', 'prefix': 'BILL', 'digits': 5, 'year': 'financial'}
         on_save = 'on_save'
         search_fields = ['number']
         # `notes` stays off it: gate-out writes what wasn't approved there, for the company's own eyes.
@@ -213,16 +217,19 @@ class Bill(ClickerModel):
             'facts': ['number', 'issue_date', 'due_date'],
             'lines': 'lines',
             'line_columns': ['description', 'quantity', 'unit_price', 'amount'],
+            # Only on a bill that charges tax, and only where a line has something to show.
+            'tax_columns': ['tax_code', 'tax_percent', 'tax', 'gross'],
+            'taxed_when': 'amount_tax',
+            'extras': 'document_extras',
             'totals': [
+                {'field': 'amount_untaxed', 'label': 'Value excluding sales tax', 'when': 'amount_tax'},
+                {'field': 'amount_tax', 'label': 'Sales tax', 'hide_zero': True},
                 {'field': 'amount_total', 'label': 'Total'},
                 {'field': 'amount_paid', 'label': 'Paid', 'hide_zero': True},
                 {'field': 'amount_adjusted', 'label': 'Reductions', 'hide_zero': True},
                 {'field': 'balance', 'label': 'Balance due'},
             ],
             'final': ['posted'],
-            # It has no seller tax number, tariff heading or tax line yet, which a tax invoice must
-            # (Sindh Sales Tax on Services Rules 2011, rule 29): it says so rather than pass for one.
-            'note': 'This is not a sales tax invoice.',
         }
         list_display = ['customer', 'number', 'issue_date', 'due_date', 'amount_total', 'balance', 'payment_status', 'state']
         list_sort = [{'field': 'issue_date', 'direction': 'desc'}]
@@ -231,15 +238,24 @@ class Bill(ClickerModel):
             {'label': 'Invoice', 'fields': ['number', 'customer', 'branch', 'issue_date', 'due_date', 'notes']},
             {
                 'label': 'Amounts',
-                'fields': ['amount_total', 'amount_paid', 'amount_adjusted', 'balance', 'payment_status', 'days_overdue'],
+                'fields': ['amount_tax', 'amount_total', 'amount_paid', 'amount_adjusted', 'balance', 'payment_status', 'days_overdue'],
             },
         ]
         related_lists = [
-            {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']},
+            {'relation': 'lines', 'label': 'Items', 'lead': True, 'columns': ['product', 'description', 'quantity', 'unit_price', 'amount', 'tax_rate', 'tax', 'pass_through']},
             {'relation': 'allocations', 'label': 'Payments applied', 'columns': ['payment', 'amount', 'reversed']},
             {'relation': 'adjustments', 'label': 'Credits & write-offs', 'columns': ['number', 'kind', 'amount', 'state']},
         ]
         computed = {
+            'amount_untaxed': {
+                'label': 'Value excluding sales tax',
+                'type': 'currency',
+                'description': 'Total − Sales tax',
+                'expression': over('amount_total', 'amount_tax')(
+                    lambda context: F('amount_total') - F('amount_tax')
+                ),
+                'form': False,
+            },
             'balance': {
                 'label': 'Balance',
                 'type': 'currency',
@@ -397,16 +413,74 @@ class Bill(ClickerModel):
 
     def recalculate(self, ctx, summary=''):
         """The total, from the lines, with each line rounded to the paisa. Only while the bill is open to edit."""
-        total = sum((line.amount_value for line in self.lines.all()), Decimal('0.00'))
-        if total != self.amount_total:
-            actions.change(ctx, self, amount_total=total, summary=summary)
+        lines = list(self.lines.all())
+        tax = sum((line.tax_value for line in lines), Decimal('0.00'))
+        total = sum((line.amount_value for line in lines), Decimal('0.00')) + tax
+        if (total, tax) != (self.amount_total, self.amount_tax):
+            actions.change(ctx, self, amount_total=total, amount_tax=tax, summary=summary)
 
     # ---- transitions
 
     def check_post(self, user):
         if not self.lines.exists():
             return 'Add at least one item before posting.'
-        return date_refusal(self.issue_date)
+        return date_refusal(self.issue_date) or self.tax_refusal()
+
+    # ---- the sales tax invoice (Sindh Sales Tax on Services Rules 2011, rule 29)
+
+    def charges_services_tax(self):
+        """Taxed, and on services only: the one tax invoice Clicker can issue. Goods go through FBR."""
+        kinds = set(self.lines.filter(tax_percent__gt=0).values_list('tax_rate__kind', flat=True))
+        return kinds == {'services'}
+
+    def tax_invoice_gaps(self):
+        """What rule 29 asks for that isn't there yet, as things to go and fill in."""
+        business = Business.objects.first()
+        gaps = []
+        if not (business and business.sales_tax_number):
+            gaps.append('your sales tax registration number (Setup, Business details)')
+        if not (business and business.address):
+            gaps.append('your business address (Setup, Business details)')
+        if not self.customer.tax_id:
+            gaps.append('the customer’s NTN, sales tax number or CNIC')
+        if not (self.customer.street or self.customer.city):
+            gaps.append('the customer’s address')
+        if self.lines.filter(tax_percent__gt=0, tax_code='').exists():
+            gaps.append('the service code on each taxed item')
+        return gaps
+
+    def tax_refusal(self):
+        if not self.charges_services_tax():
+            return None
+        gaps = self.tax_invoice_gaps()
+        return f'A sales tax invoice needs {"; ".join(gaps)}.' if gaps else None
+
+    def sender_details(self):
+        """The sender's lines and where to pay, as they stand now."""
+        business = Business.objects.first()
+        if business is None:
+            return {'lines': [], 'pay_to': []}
+        lines = [
+            ', '.join(part for part in (business.address, business.city) if part),
+            business.phone,
+            f'NTN {business.tax_number}' if business.tax_number else '',
+            f'Sales tax no. {business.sales_tax_number}' if business.sales_tax_number else '',
+        ]
+        pay_to = [business.bank_name, business.bank_account_title, business.bank_account_number]
+        return {'lines': [line for line in lines if line], 'pay_to': [part for part in pay_to if part]}
+
+    def document_extras(self):
+        """The heading, the foot and the sender's details of the printed page (see data.document)."""
+        sender = self.billed_from or self.sender_details()
+        # A posted bill was checked when it was posted and keeps its sender; a draft is checked as it stands.
+        taxed = self.amount_tax > 0 and self.charges_services_tax()
+        complete = taxed and (self.state != 'draft' or not self.tax_invoice_gaps())
+        return {
+            'title': 'Sales tax invoice' if complete else 'Invoice',
+            'note': '' if complete else 'This is not a sales tax invoice.',
+            'from_lines': sender['lines'],
+            'pay_to': sender['pay_to'],
+        }
 
     def needs_to_post(self, user):
         problems = date_problems(self.issue_date)
@@ -434,7 +508,8 @@ class Bill(ClickerModel):
             self.save(update_fields=['branch'])
         stock.sell(ctx, self)
         self.billed_to = self.addressee()
-        self.save(update_fields=['billed_to'])
+        self.billed_from = self.sender_details()
+        self.save(update_fields=['billed_to', 'billed_from'])
         services.apply_advances(ctx, self)
 
     def addressee(self):
@@ -466,6 +541,13 @@ class BillLine(ClickerModel):
     description = models.CharField(max_length=255, blank=True)
     quantity = models.DecimalField(max_digits=12, decimal_places=3, default=1, validators=[MinValueValidator(Decimal('0'))])
     unit_price = models.DecimalField(max_digits=14, decimal_places=2, blank=True, validators=[MinValueValidator(Decimal('0'))])
+    tax_rate = models.ForeignKey(
+        'core.TaxRate', on_delete=models.PROTECT, related_name='+', null=True, blank=True,
+        verbose_name='sales tax', help_text='Added on top of the price. A product with one fills it in.',
+    )
+    # The rate as it was charged, so a printed invoice never changes.
+    tax_percent = models.DecimalField('rate %', max_digits=5, decimal_places=2, default=0, db_default=0, editable=False)
+    tax_code = models.CharField('service or goods code', max_length=32, blank=True, db_default='')
     pass_through = models.BooleanField(
         default=False,
         help_text='Money paid to someone else on the customer’s behalf and billed back at cost: the agency’s own charge is not this.',
@@ -483,12 +565,14 @@ class BillLine(ClickerModel):
         display_field = 'description'
         groups = [
             {'label': 'Item', 'fields': ['bill', 'product', 'description', 'quantity', 'unit_price', 'amount']},
+            {'label': 'Sales tax', 'fields': ['tax_rate', 'tax_code', 'tax_percent', 'tax', 'gross']},
             # Only work done on someone's behalf passes costs on.
             {'label': 'Costs passed on', 'fields': ['pass_through'], 'requires': ['clearance.job']},
         ]
         field_types = {'unit_price': 'currency'}
+        read_only_fields = ['tax_percent']
         on_save = 'on_save'
-        list_display = ['product', 'description', 'quantity', 'unit_price', 'amount', 'pass_through']
+        list_display = ['product', 'description', 'quantity', 'unit_price', 'amount', 'tax_rate', 'tax', 'pass_through']
         list_sort = [{'field': 'id', 'direction': 'asc'}]
         computed = {
             'amount': {
@@ -498,7 +582,24 @@ class BillLine(ClickerModel):
                     lambda context: Round(F('quantity') * F('unit_price'), 2)
                 ),
                 'description': 'Quantity × Unit price, to the paisa',
-            }
+            },
+            'tax': {
+                'label': 'Sales tax',
+                'type': 'currency',
+                'expression': over('quantity', 'unit_price', 'tax_percent')(
+                    lambda context: Round(Round(F('quantity') * F('unit_price'), 2) * F('tax_percent') / Value(Decimal('100')), 2)
+                ),
+                'description': 'Amount × Rate, to the paisa',
+            },
+            'gross': {
+                'label': 'Including tax',
+                'type': 'currency',
+                'expression': over('quantity', 'unit_price', 'tax_percent')(
+                    lambda context: Round(F('quantity') * F('unit_price'), 2)
+                    + Round(Round(F('quantity') * F('unit_price'), 2) * F('tax_percent') / Value(Decimal('100')), 2)
+                ),
+                'description': 'Amount + Sales tax',
+            },
         }
         record_rules = [{'role': RECOVERY_OFFICER, 'filter': {'bill__' + key: value for key, value in OWN_CUSTOMERS.items()}}]
         default_grants = {
@@ -534,6 +635,11 @@ class BillLine(ClickerModel):
             self.description = self.description or self.product.name
             if self.unit_price is None:
                 self.unit_price = self.product.sales_price
+            # Only as the line is added: clearing the tax on it afterwards stays cleared.
+            if self._state.adding:
+                self.tax_rate = self.tax_rate or self.product.tax_rate
+                self.tax_code = self.tax_code or self.product.tax_code
+        self.tax_percent = self.tax_rate.percent if self.tax_rate else Decimal('0')
 
     def save(self, *args, **kwargs):
         self._from_product()
@@ -542,6 +648,10 @@ class BillLine(ClickerModel):
     @property
     def amount_value(self):
         return quantize(self.quantity * self.unit_price)
+
+    @property
+    def tax_value(self):
+        return quantize(self.amount_value * self.tax_percent / 100)
 
     def on_save(self, ctx, created):
         """The bill's total follows its lines, under the bill's row lock."""
@@ -604,7 +714,7 @@ class Payment(ClickerModel):
         display_field = 'label'
         field_types = {'amount': 'currency'}
         domains = {'customer': {'is_customer': True}}
-        numbering = {'field': 'number', 'prefix': 'PAY', 'digits': 5}
+        numbering = {'field': 'number', 'prefix': 'PAY', 'digits': 5, 'year': 'financial'}
         search_fields = ['number', 'reference']
         list_display = ['customer', 'number', 'payment_date', 'method', 'reference', 'amount', 'advance', 'state']
         list_sort = [{'field': 'payment_date', 'direction': 'desc'}]
@@ -854,7 +964,7 @@ class Adjustment(ClickerModel):
         display_field = 'label'
         field_types = {'amount': 'currency'}
         read_only_fields = ['customer', 'requested_by', 'first_approver']
-        numbering = {'field': 'number', 'prefix': 'ADJ', 'digits': 5}
+        numbering = {'field': 'number', 'prefix': 'ADJ', 'digits': 5, 'year': 'financial'}
         on_save = 'on_save'
         search_fields = ['number']
         list_display = ['number', 'bill', 'customer', 'kind', 'amount', 'state']

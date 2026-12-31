@@ -126,7 +126,7 @@ One `Contact` model holds both people and companies. **Not** two models — ever
 | type | selection (`person` \| `company`) | Yes | Always, default `person` |
 | parent | many_to_one → Contact | No | Always |
 | job_title | text | No | type = person |
-| tax_id | text | No | type = company |
+| tax_id | text | No | Always (NTN, sales tax number or CNIC: a sales tax invoice shows it) |
 | active | boolean | Yes | Always, default true |
 | email | email | No | Always |
 | phone | phone | No | Always |

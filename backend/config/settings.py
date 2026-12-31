@@ -328,6 +328,8 @@ CLICKER_CURRENCY = {'code': 'PKR', 'symbol': 'Rs', 'decimal_places': 2, 'groupin
 # Reductions (credit notes, write-offs, discounts; S-3) need one Manager's
 # approval, never the requester's own. Above this amount (Rs 1 crore) a second,
 # different Manager must approve too; None would mean no such threshold.
+# Financial documents are numbered by financial year. Pakistan's runs July to June.
+CLICKER_FINANCIAL_YEAR_START_MONTH = env.int('CLICKER_FINANCIAL_YEAR_START_MONTH', default=7)
 CLICKER_REDUCTION_SECOND_APPROVER_THRESHOLD = Decimal('10000000.00')
 
 USE_I18N = True

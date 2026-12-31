@@ -93,26 +93,33 @@ class ModelDocumentView(APIView):
             raise Http404('Not found.')
         line_schema = build_schema(line_model, user)
         rows = scoped_queryset(user, line_model, 'view').filter(**{relation.field.name: record.pk})
-        rows = rows.order_by(*views._ordering(line_model, line_schema, None))
+        rows = list(rows.order_by(*views._ordering(line_model, line_schema, None)))
+        columns = list(declared['line_columns'])
+        if declared.get('taxed_when') and getattr(record, declared['taxed_when']):
+            columns += [n for n in declared['tax_columns'] if n in line_schema['fields'] and any(getattr(r, n, None) for r in rows)]
+            # The line totals need their annotations; fetch them with the computed columns applied.
+        extras = getattr(record, declared['extras'])() if declared.get('extras') else {}
 
         state = workflow.state_of(record) if workflow.declaration(model) else None
         return Response({
-            'title': declared['title'],
+            'title': extras.get('title') or declared['title'],
             'from': Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('name', flat=True).first() or '',
-            'from_lines': _sender(user, record, declared),
+            'from_lines': _sender(user, record, declared) + extras.get('from_lines', []),
+            'pay_to': extras.get('pay_to', []),
             'to': _addressee(user, record, declared),
             'facts': [_value(record, name, fields[name]) for name in declared['facts']],
             'columns': [
                 {'name': name, 'label': line_schema['fields'][name]['label'], 'type': line_schema['fields'][name]['type']}
-                for name in declared['line_columns']
+                for name in columns
             ],
-            'rows': [{name: json_safe(getattr(row, name, None)) for name in declared['line_columns']} for row in rows],
+            'rows': [{name: json_safe(getattr(row, name, None)) for name in columns} for row in rows],
             'totals': [
                 {**_value(record, total['field'], fields[total['field']]), 'label': total['label']}
                 for total in declared['totals']
-                if not total.get('hide_zero') or getattr(record, total['field'])
+                if (not total.get('hide_zero') or getattr(record, total['field']))
+                and (not total.get('when') or getattr(record, total['when']))
             ],
-            'note': declared.get('note', ''),
+            'note': extras.get('note', declared.get('note', '')),
             # Set while it isn't the real thing ("Draft", "Cancelled"): the page prints it large.
             'not_final': None if state is None or state in declared.get('final', ()) else workflow.state_label(model, state),
         })

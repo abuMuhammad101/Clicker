@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -98,6 +99,106 @@ class Branch(ClickerModel):
         return self.name
 
 
+class Business(ClickerModel):
+    """
+    What the company is to the outside world: what a tax invoice has to say about
+    its sender, and where a customer pays. One record. Its name is the workspace's.
+    """
+
+    address = models.CharField(max_length=255, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=50, blank=True)
+    tax_number = models.CharField('tax number (NTN)', max_length=32, blank=True)
+    sales_tax_number = models.CharField(
+        'sales tax registration number', max_length=32, blank=True,
+        help_text='Needed before you can charge sales tax on an invoice.',
+    )
+    bank_name = models.CharField('bank', max_length=120, blank=True)
+    bank_account_title = models.CharField('account name', max_length=120, blank=True)
+    bank_account_number = models.CharField('account number or IBAN', max_length=34, blank=True)
+    only = models.PositiveSmallIntegerField(default=1, unique=True, editable=False)
+
+    class Meta:
+        ordering = ['id']
+        verbose_name = 'business details'
+        verbose_name_plural = 'business details'
+
+    class Schema:
+        menu = ('setup', 22)
+        icon = 'building-2'
+        display_field = 'label'
+        list_display = ['address', 'city', 'tax_number', 'sales_tax_number', 'bank_account_number']
+        groups = [
+            {'label': 'Address', 'fields': ['address', 'city', 'phone']},
+            {'label': 'Tax', 'fields': ['tax_number', 'sales_tax_number']},
+            {'label': 'Where customers pay', 'fields': ['bank_name', 'bank_account_title', 'bank_account_number']},
+        ]
+        default_grants = {
+            role: ['view_business']
+            for role in ('Salesperson', 'Accounts', 'Billing officer', 'Cashier', 'Coordinator')
+        }
+        guide = {
+            'order': 15,
+            'title': 'Put your business on your invoices',
+            'why': 'Your address, tax numbers and bank account, as customers will read them.',
+            'tip': 'Leave the tax numbers empty if you aren’t registered.',
+            'ask': 'What goes on {company}’s invoices?',
+            'quick': ['address', 'city', 'tax_number', 'sales_tax_number'],
+            'bill': {'part': 'from', 'detail': 'city'},
+        }
+
+    def clean(self):
+        if Business.objects.exclude(pk=self.pk).exists():
+            raise ValidationError('Your business details are already filled in. Change those instead.')
+
+    @property
+    def label(self):
+        return 'Business details'
+
+    def __str__(self):
+        return self.label
+
+
+class TaxRate(ClickerModel):
+    """A sales tax the business charges. A new rate is a new record: invoices keep what they charged."""
+
+    KIND_CHOICES = [('services', 'Services'), ('goods', 'Goods')]
+
+    name = models.CharField(max_length=80, unique=True)
+    percent = models.DecimalField(
+        'rate %', max_digits=5, decimal_places=2,
+        validators=[MinValueValidator(Decimal('0')), MaxValueValidator(Decimal('100'))],
+    )
+    kind = models.CharField('charged on', max_length=10, choices=KIND_CHOICES, default='services')
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+
+    class Schema:
+        menu = ('setup', 25)
+        icon = 'percent'
+        display_field = 'name'
+        archive_field = 'active'
+        list_display = ['name', 'percent', 'kind', 'active']
+        groups = [{'label': 'Sales tax', 'fields': ['name', 'percent', 'kind', 'active']}]
+        default_grants = {
+            role: ['view_taxrate']
+            for role in ('Salesperson', 'Accounts', 'Billing officer', 'Cashier', 'Coordinator')
+        }
+
+    def clean(self):
+        was = TaxRate.objects.filter(pk=self.pk).values('percent', 'kind').first() if self.pk else None
+        used = was and apps.get_model('billing.billline').objects.filter(tax_rate_id=self.pk).exists()
+        if used and (was['percent'] != self.percent or was['kind'] != self.kind):
+            raise ValidationError(
+                {'percent': 'Invoices already charge this rate. Archive it and add the new rate instead.'}
+            )
+
+    def __str__(self):
+        return self.name
+
+
 class Contact(ClickerModel):
     TYPE_PERSON = 'person'
     TYPE_COMPANY = 'company'
@@ -126,7 +227,7 @@ class Contact(ClickerModel):
         max_length=100,
         blank=True,
         verbose_name='tax ID',
-        help_text='VAT number, EIN, or local tax identifier — format varies by country.',
+        help_text='NTN, sales tax number or CNIC. A sales tax invoice has to show it.',
     )
 
     active = models.BooleanField(default=True)
@@ -231,7 +332,10 @@ class Contact(ClickerModel):
             'tab': 'Customers',
         }
         default_grants = {
-            'Salesperson': ['view_contact', 'add_contact', 'change_contact', 'view_contact_active'],
+            'Salesperson': [
+                'view_contact', 'add_contact', 'change_contact', 'view_contact_active',
+                'view_contact_tax_id', 'add_contact_tax_id',
+            ],
             'Clerk': [
                 'view_contact',
                 'add_contact',
@@ -251,7 +355,7 @@ class Contact(ClickerModel):
                 'view_contact_active',
                 'view_contact_credit_limit',
             ],
-            'Cashier': ['view_contact'],
+            'Cashier': ['view_contact', 'view_contact_tax_id'],
             'Recovery officer': ['view_contact'],
             # A clearing agency's people: the Coordinator keeps clients current, the rest read them.
             'Coordinator': [
@@ -400,7 +504,6 @@ class Contact(ClickerModel):
         # TYPE_PERSON / TYPE_COMPANY rather than referencing them.
         visible_when = {
             'job_title': {'field': 'type', 'equals': 'person'},
-            'tax_id': {'field': 'type', 'equals': 'company'},
             'website': {'field': 'type', 'equals': 'company'},
         }
 

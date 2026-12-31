@@ -34,6 +34,14 @@ class Product(ClickerModel):
     sales_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     active = models.BooleanField(default=True)
+    tax_rate = models.ForeignKey(
+        'core.TaxRate', on_delete=models.PROTECT, related_name='+', null=True, blank=True,
+        verbose_name='sales tax', help_text='Filled in on each invoice line for this product.',
+    )
+    tax_code = models.CharField(
+        'service or goods code', max_length=32, blank=True,
+        help_text='CPC code for a service, HS code for goods. A sales tax invoice has to show it.',
+    )
 
     # Cross-app FK, deliberately: Contact and Country live in `core`,
     # Product lives in `catalog`. The schema engine doesn't care — a
@@ -74,6 +82,7 @@ class Product(ClickerModel):
         groups = [
             {'label': 'Identity', 'fields': ['name', 'sku', 'type', 'unit', 'description']},
             {'label': 'Pricing', 'fields': ['sales_price', 'cost', 'margin']},
+            {'label': 'Tax', 'fields': ['tax_rate', 'tax_code']},
             {'label': 'Logistics', 'fields': ['barcode', 'weight']},
             {'label': 'Classification', 'fields': ['active', 'supplier']},
         ]

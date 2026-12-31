@@ -39,7 +39,8 @@ class ExportTests(TestCase):
         self.assertEqual([r[0] for r in rows(self.client_.get(URL, {'columns': 'name', 'q': 'sana'}))[1:]], ['Sana'])
 
     def test_a_field_that_does_not_apply_to_a_record_is_empty(self):
-        body = rows(self.client_.get(URL, {'columns': 'name,tax_id', 'q': 'sana'}))
+        Contact.objects.filter(name='Sana').update(website='https://sana.example')
+        body = rows(self.client_.get(URL, {'columns': 'name,website', 'q': 'sana'}))
         self.assertEqual(body[1], ['Sana', ''])
 
     def test_an_unknown_or_hidden_column_is_refused(self):
