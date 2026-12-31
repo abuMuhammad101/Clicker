@@ -35,3 +35,4 @@ Thumbs.db
 *.log
 npm-debug.log*
 backups/
+backend/staticfiles/
