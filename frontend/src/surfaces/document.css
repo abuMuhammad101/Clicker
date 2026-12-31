@@ -181,6 +181,30 @@
   }
 }
 
+.document-stamp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-8);
+}
+
+.document-stamp img {
+  width: 1in;
+  height: 1in;
+}
+
+.document-stamp__code {
+  font-family: var(--font-mono);
+}
+
+.document-signature {
+  width: 16em;
+  margin: var(--space-9) 0 0 auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
 @media print {
   @page {
     size: A4;

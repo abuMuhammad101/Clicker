@@ -2428,3 +2428,16 @@ Hassan asked for an accounting and banking plan to enterprise compliance, then c
 **Not done.** Recurring and job invoices don't fill tax in by themselves (set it on the draft lines). A credit note doesn't split out its tax. No adviser has checked any of this.
 
 **Next single action.** Hassan looks at the printed invoice, then has a tax adviser check it.
+
+## 2026-12-31 | cloud container | The three tax gaps, from FBR and SRB publications
+
+Sources: Sindh Sales Tax on Services Rules 2011 (rules 23 and 29), PRAL's DI API technical specification v1.12, Sales Tax Rules 2006 Chapter XIV.
+
+- A plan carries its own sales tax rate and code; Business details carry the rate and code for invoices drafted from a job (on the fee only, never on costs passed through). Nothing is pre-filled.
+- An approved credit takes back its share of the tax if noted within 180 days of the invoice; a write-off keeps the tax. It prints as a credit note with rule 23's particulars and a signature line.
+- `billing/fbr.py`: posting a goods invoice reports it to FBR when `CLICKER_FBR_TOKEN` is set. A failure leaves it posted, marked offline, with a "Send to FBR" button. An accepted one carries FBR's number and a QR code, and can't be cancelled.
+- Fixed from stage 1: a product's HS or service code was not copied onto the invoice line (a `db_default` with no `default` reads as filled until saved).
+
+**Not done.** Never tried against FBR (needs a registered business's token). Check `UNITS` and the sale types against FBR's reference lists in the sandbox. Not printed: the FBR logo (needs the official image) and a software registration number (issued through FBR licensing). No debit notes. Debit or credit notes are not sent to FBR. Nothing resends on its own after 24 hours. No adviser has checked any of it.
+
+**Next single action.** Hassan's relative answers the six questions.

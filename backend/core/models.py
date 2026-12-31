@@ -116,6 +116,18 @@ class Business(ClickerModel):
     bank_name = models.CharField('bank', max_length=120, blank=True)
     bank_account_title = models.CharField('account name', max_length=120, blank=True)
     bank_account_number = models.CharField('account number or IBAN', max_length=34, blank=True)
+    PROVINCE_CHOICES = [
+        ('sindh', 'Sindh'), ('punjab', 'Punjab'), ('kpk', 'Khyber Pakhtunkhwa'), ('balochistan', 'Balochistan'),
+        ('islamabad', 'Capital Territory'), ('gb', 'Gilgit Baltistan'), ('ajk', 'Azad Jammu and Kashmir'),
+    ]
+    province = models.CharField(max_length=16, choices=PROVINCE_CHOICES, blank=True, default='', db_default='')
+    service_tax_rate = models.ForeignKey(
+        'core.TaxRate', on_delete=models.PROTECT, related_name='+', null=True, blank=True,
+        verbose_name='sales tax on your work', help_text='Put on invoices Clicker drafts from a job.',
+    )
+    service_tax_code = models.CharField(
+        'service code for your work', max_length=32, blank=True, default='', db_default='', help_text='The CPC code.'
+    )
     only = models.PositiveSmallIntegerField(default=1, unique=True, editable=False)
 
     class Meta:
@@ -129,8 +141,8 @@ class Business(ClickerModel):
         display_field = 'label'
         list_display = ['address', 'city', 'tax_number', 'sales_tax_number', 'bank_account_number']
         groups = [
-            {'label': 'Address', 'fields': ['address', 'city', 'phone']},
-            {'label': 'Tax', 'fields': ['tax_number', 'sales_tax_number']},
+            {'label': 'Address', 'fields': ['address', 'city', 'province', 'phone']},
+            {'label': 'Tax', 'fields': ['tax_number', 'sales_tax_number', 'service_tax_rate', 'service_tax_code']},
             {'label': 'Where customers pay', 'fields': ['bank_name', 'bank_account_title', 'bank_account_number']},
         ]
         default_grants = {
@@ -170,6 +182,17 @@ class TaxRate(ClickerModel):
         validators=[MinValueValidator(Decimal('0')), MaxValueValidator(Decimal('100'))],
     )
     kind = models.CharField('charged on', max_length=10, choices=KIND_CHOICES, default='services')
+    # FBR's words for what is being sold, sent with each goods line (DI API, "sale type").
+    SALE_TYPES = [
+        (name, name) for name in (
+            'Goods at standard rate (default)', 'Goods at Reduced Rate', 'Goods at zero-rate', 'Exempt goods',
+            '3rd Schedule Goods', 'Services',
+        )
+    ]
+    sale_type = models.CharField(
+        'FBR sale type', max_length=40, choices=SALE_TYPES, default='Goods at standard rate (default)',
+        db_default='Goods at standard rate (default)', help_text='Only used for goods reported to FBR.',
+    )
     active = models.BooleanField(default=True)
 
     class Meta:
@@ -181,7 +204,7 @@ class TaxRate(ClickerModel):
         display_field = 'name'
         archive_field = 'active'
         list_display = ['name', 'percent', 'kind', 'active']
-        groups = [{'label': 'Sales tax', 'fields': ['name', 'percent', 'kind', 'active']}]
+        groups = [{'label': 'Sales tax', 'fields': ['name', 'percent', 'kind', 'sale_type', 'active']}]
         default_grants = {
             role: ['view_taxrate']
             for role in ('Salesperson', 'Accounts', 'Billing officer', 'Cashier', 'Coordinator')

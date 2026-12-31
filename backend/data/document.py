@@ -96,6 +96,9 @@ class ModelDocumentView(APIView):
             raise Http404('Not found.')
         fields = schema['fields']
 
+        extras = getattr(record, declared['extras'])() if declared.get('extras') else {}
+        if not declared.get('lines'):
+            return _respond(record, model, declared, fields, extras, [], [], _addressee(user, record, declared))
         relation = model._meta.get_field(declared['lines'])
         line_model = relation.related_model
         if not is_exposed(line_model):
@@ -107,22 +110,28 @@ class ModelDocumentView(APIView):
         if declared.get('taxed_when') and getattr(record, declared['taxed_when']):
             columns += [n for n in declared['tax_columns'] if n in line_schema['fields'] and any(getattr(r, n, None) for r in rows)]
             # The line totals need their annotations; fetch them with the computed columns applied.
-        extras = getattr(record, declared['extras'])() if declared.get('extras') else {}
 
+        return _respond(record, model, declared, fields, extras, columns, rows, _addressee(user, record, declared),
+                        line_schema, _from_lines(user, record, declared, extras))
+
+
+def _respond(record, model, declared, fields, extras, columns, rows, to, line_schema=None, from_lines=None):
         state = workflow.state_of(record) if workflow.declaration(model) else None
         return Response({
             'title': extras.get('title') or declared['title'],
             'from': Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('name', flat=True).first() or '',
-            'from_lines': _from_lines(user, record, declared, extras),
+            'from_lines': from_lines if from_lines is not None else extras.get('from_lines', []),
             'pay_to': extras.get('pay_to', []),
-            'to': _addressee(user, record, declared),
-            'facts': [_value(record, name, fields[name]) for name in declared['facts']],
+            'to': extras.get('to') or to,
+            'facts': [_value(record, name, fields[name]) for name in declared['facts']] + extras.get('facts', []),
             'columns': [
                 {'name': name, 'label': line_schema['fields'][name]['label'], 'type': line_schema['fields'][name]['type']}
                 for name in columns
             ],
             'rows': [{name: json_safe(getattr(row, name, None)) for name in columns} for row in rows],
-            'totals': [
+            'stamp': extras.get('stamp'),
+            'signature': extras.get('signature', ''),
+            'totals': extras.get('totals', []) + [
                 {**_value(record, total['field'], fields[total['field']]), 'label': total['label']}
                 for total in declared['totals']
                 if (not total.get('hide_zero') or getattr(record, total['field']))

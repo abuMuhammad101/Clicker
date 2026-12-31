@@ -28,7 +28,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import (
     Case,
     CharField,
@@ -50,12 +50,12 @@ from django.utils import timezone
 from core.models import Business, Contact
 from foundation import actions, computed
 from foundation.computed import over
-from foundation.models import ClickerModel
+from foundation.models import ClickerModel, Workspace
 from foundation.money import format_money, money_token, quantize
 from foundation.rules import USER
 from stock import services as stock
 
-from . import services
+from . import fbr, services
 from .expressions import BALANCE, MONEY, ZERO, customer_advance, customer_outstanding
 
 RECOVERY_OFFICER = 'Recovery officer'
@@ -180,6 +180,10 @@ class Bill(ClickerModel):
     billed_to = models.JSONField(default=dict, blank=True, editable=False)
     # The sender's details as they stood at posting: tax numbers and where to pay.
     billed_from = models.JSONField(default=dict, blank=True, db_default={}, editable=False)
+    # FBR's own number for a goods invoice it has been sent (see billing.fbr).
+    fbr_number = models.CharField('FBR invoice number', max_length=40, blank=True, default='', db_default='', editable=False)
+    fbr_sent_at = models.DateTimeField('sent to FBR', null=True, blank=True, editable=False)
+    fbr_error = models.CharField('FBR problem', max_length=500, blank=True, default='', db_default='', editable=False)
 
     class Meta:
         ordering = ['-issue_date', '-id']
@@ -202,7 +206,7 @@ class Bill(ClickerModel):
         archive_field = None
         field_types = {'amount_total': 'currency', 'amount_tax': 'currency', 'amount_paid': 'currency', 'amount_adjusted': 'currency'}
         domains = {'customer': {'is_customer': True}}
-        read_only_fields = ['amount_total', 'amount_tax', 'amount_paid', 'amount_adjusted']
+        read_only_fields = ['amount_total', 'amount_tax', 'amount_paid', 'amount_adjusted', 'fbr_number', 'fbr_sent_at', 'fbr_error']
         numbering = {'field': 'number', 'prefix': 'BILL', 'digits': 5, 'year': 'financial'}
         on_save = 'on_save'
         search_fields = ['number']
@@ -213,7 +217,7 @@ class Bill(ClickerModel):
             'from_record': 'branch',
             'from_fields': ['address', 'city', 'phone'],
             'to_frozen': 'billed_to',
-            'to_fields': ['street', 'street2', 'city', 'tax_id'],
+            'to_fields': ['street', 'street2', 'city', 'state', 'tax_id'],
             'facts': ['number', 'issue_date', 'due_date'],
             'lines': 'lines',
             'line_columns': ['description', 'quantity', 'unit_price', 'amount'],
@@ -236,6 +240,7 @@ class Bill(ClickerModel):
 
         groups = [
             {'label': 'Invoice', 'fields': ['number', 'customer', 'branch', 'issue_date', 'due_date', 'notes']},
+            {'label': 'FBR', 'fields': ['fbr_number', 'fbr_sent_at', 'fbr_error']},
             {
                 'label': 'Amounts',
                 'fields': ['amount_tax', 'amount_total', 'amount_paid', 'amount_adjusted', 'balance', 'payment_status', 'days_overdue'],
@@ -359,6 +364,14 @@ class Bill(ClickerModel):
                     'records_actor': 'posted_by',
                     'hint': 'Once posted, it can’t be edited, only reduced by an approved credit.',
                 },
+                'send_to_fbr': {
+                    'label': 'Send to FBR',
+                    'from': ['posted'],
+                    'to': 'posted',
+                    'when': 'fbr_due',
+                    'run': 'report_to_fbr',
+                    'unavailable': 'There is nothing to send to FBR for this invoice.',
+                },
                 'cancel': {
                     'label': 'Cancel',
                     'from': ['draft', 'posted'],
@@ -377,12 +390,12 @@ class Bill(ClickerModel):
         }
         record_rules = [{'role': RECOVERY_OFFICER, 'filter': OWN_CUSTOMERS}]
         default_grants = {
-            BILLING_OFFICER: ['view_bill', 'add_bill', 'change_bill', 'post_bill'],
+            BILLING_OFFICER: ['view_bill', 'add_bill', 'change_bill', 'post_bill', 'send_to_fbr_bill'],
             'Cashier': ['view_bill'],
-            'Salesperson': ['view_bill', 'add_bill', 'change_bill', 'post_bill'],
+            'Salesperson': ['view_bill', 'add_bill', 'change_bill', 'post_bill', 'send_to_fbr_bill'],
             RECOVERY_OFFICER: ['view_bill'],
             # A clearing agency: Accounts prepares and posts invoices; the Coordinator reads them.
-            'Accounts': ['view_bill', 'add_bill', 'change_bill', 'post_bill', 'cancel_bill'],
+            'Accounts': ['view_bill', 'add_bill', 'change_bill', 'post_bill', 'send_to_fbr_bill', 'cancel_bill'],
             'Coordinator': ['view_bill'],
         }
 
@@ -424,7 +437,7 @@ class Bill(ClickerModel):
     def check_post(self, user):
         if not self.lines.exists():
             return 'Add at least one item before posting.'
-        return date_refusal(self.issue_date) or self.tax_refusal()
+        return date_refusal(self.issue_date) or self.tax_refusal() or self.fbr_refusal()
 
     # ---- the sales tax invoice (Sindh Sales Tax on Services Rules 2011, rule 29)
 
@@ -455,11 +468,50 @@ class Bill(ClickerModel):
         gaps = self.tax_invoice_gaps()
         return f'A sales tax invoice needs {"; ".join(gaps)}.' if gaps else None
 
+    # ---- goods, reported to FBR (Sales Tax Rules 2006, Chapter XIV)
+
+    def taxed_kinds(self):
+        return set(self.lines.filter(tax_rate__isnull=False).values_list('tax_rate__kind', flat=True))
+
+    def for_fbr(self):
+        return fbr.configured() and self.taxed_kinds() == {'goods'}
+
+    def fbr_due(self):
+        return self.state == 'posted' and not self.fbr_number and self.for_fbr()
+
+    def fbr_refusal(self):
+        if not fbr.configured() or 'goods' not in self.taxed_kinds():
+            return None
+        if 'services' in self.taxed_kinds():
+            return 'Put goods and services on separate invoices: they are reported to different tax offices.'
+        business = Business.objects.first()
+        gaps = []
+        if not (business and business.tax_number and business.address and business.province):
+            gaps.append('your NTN, address and province (Setup, Business details)')
+        if not (self.customer.street or self.customer.city):
+            gaps.append('the customer’s address')
+        if self.customer.state.strip().lower() not in {label.lower() for _, label in Business.PROVINCE_CHOICES}:
+            gaps.append('the customer’s province, in their State field')
+        if self.lines.filter(tax_rate__isnull=True).exists():
+            gaps.append('a sales tax rate on every item (use a 0% rate where none is due)')
+        if self.lines.filter(tax_code='').exists():
+            gaps.append('the HS code on every item')
+        return f'An FBR invoice needs {"; ".join(gaps)}.' if gaps else None
+
+    def report_to_fbr(self, ctx):
+        bill = Bill.objects.select_for_update().get(pk=self.pk)
+        try:
+            fbr.send(ctx, bill)
+        except fbr.FbrError as error:
+            raise actions.Refused(str(error))
+        self.refresh_from_db()
+
     def sender_details(self):
         """The sender's lines and where to pay, as they stand now."""
         business = Business.objects.first()
+        name = Workspace.objects.filter(pk=Workspace.SINGLETON).values_list('name', flat=True).first() or ''
         if business is None:
-            return {'lines': [], 'pay_to': []}
+            return {'name': name, 'lines': [], 'pay_to': []}
         lines = [
             ', '.join(part for part in (business.address, business.city) if part),
             business.phone,
@@ -467,7 +519,7 @@ class Bill(ClickerModel):
             f'Sales tax no. {business.sales_tax_number}' if business.sales_tax_number else '',
         ]
         pay_to = [business.bank_name, business.bank_account_title, business.bank_account_number]
-        return {'lines': [line for line in lines if line], 'pay_to': [part for part in pay_to if part]}
+        return {'name': name, 'lines': [line for line in lines if line], 'pay_to': [part for part in pay_to if part]}
 
     def document_extras(self):
         """The heading, the foot and the sender's details of the printed page (see data.document)."""
@@ -475,9 +527,16 @@ class Bill(ClickerModel):
         # A posted bill was checked when it was posted and keeps its sender; a draft is checked as it stands.
         taxed = self.amount_tax > 0 and self.charges_services_tax()
         complete = taxed and (self.state != 'draft' or not self.tax_invoice_gaps())
+        note, stamp = '' if complete else 'This is not a sales tax invoice.', None
+        if self.fbr_number:
+            complete, note = True, ''
+            stamp = {'label': 'FBR invoice number', 'code': self.fbr_number}
+        elif self.state == 'posted' and self.for_fbr():
+            note = 'Offline invoice: to be reported to FBR within 24 hours. It is not yet a sales tax invoice.'
         return {
             'title': 'Sales tax invoice' if complete else 'Invoice',
-            'note': '' if complete else 'This is not a sales tax invoice.',
+            'note': note,
+            'stamp': stamp,
             'from_lines': sender['lines'],
             'pay_to': sender['pay_to'],
         }
@@ -511,6 +570,8 @@ class Bill(ClickerModel):
         self.billed_from = self.sender_details()
         self.save(update_fields=['billed_to', 'billed_from'])
         services.apply_advances(ctx, self)
+        if self.for_fbr():
+            transaction.on_commit(lambda: fbr.send_after_posting(ctx, self.pk))
 
     def addressee(self):
         """The customer as the printed document words them, to keep with a posted bill."""
@@ -527,6 +588,8 @@ class Bill(ClickerModel):
     def check_cancel(self, user):
         if self.state == 'posted' and closed_refusal(self.issue_date):
             return closed_refusal(self.issue_date)
+        if self.fbr_number:
+            return 'It has been reported to FBR, so reduce it with a credit note instead.'
         if self.amount_paid or self.amount_adjusted:
             return 'Payments or reductions have been applied to this invoice, so it can’t be cancelled.'
         return None
@@ -548,7 +611,7 @@ class BillLine(ClickerModel):
     # The rate as it was charged, so a printed invoice never changes.
     tax_percent = models.DecimalField('rate %', max_digits=5, decimal_places=2, default=0, db_default=0, editable=False)
     tax_code = models.CharField(
-        'code', max_length=32, blank=True, db_default='', help_text='CPC code for a service, HS code for goods.'
+        'code', max_length=32, blank=True, default='', db_default='', help_text='CPC code for a service, HS code for goods.'
     )
     pass_through = models.BooleanField(
         default=False,
@@ -948,6 +1011,8 @@ class Adjustment(ClickerModel):
         related_name='+',
         verbose_name='first approver',
     )
+    # The note as approved: its date, the sales tax it takes back and the invoice's figures before and after.
+    noted = models.JSONField(default=dict, blank=True, db_default={}, editable=False)
 
     class Meta:
         verbose_name = 'credit or write-off'
@@ -960,6 +1025,14 @@ class Adjustment(ClickerModel):
 
     class Schema:
         links = {'from': ['bill']}
+        document = {
+            'title': 'Credit note',
+            'to': 'customer',
+            'facts': ['number'],
+            'totals': [{'field': 'amount', 'label': 'Amount credited'}],
+            'extras': 'document_extras',
+            'final': ['approved'],
+        }
         also_called = ['adjustment', 'adjustments', 'credit note', 'write-off']
         menu = ('sales', 30)
         icon = 'receipt-text'
@@ -1150,12 +1223,83 @@ class Adjustment(ClickerModel):
             )
         return None
 
+    def work_out_note(self, bill):
+        """
+        The tax side of an approved reduction (Sindh Sales Tax on Services Rules
+        2011, rule 23): a correction or credit takes back its share of the tax,
+        if noted within 180 days of the invoice. A write-off is money not
+        collected, so the tax stays.
+        """
+        today = computed.today()
+        earlier = [a.noted for a in bill.adjustments.filter(state='approved').exclude(pk=self.pk) if a.noted]
+        value_left = bill.amount_total - bill.amount_tax - sum((Decimal(n['value']) for n in earlier), Decimal('0.00'))
+        tax_left = bill.amount_tax - sum((Decimal(n['tax']) for n in earlier), Decimal('0.00'))
+        tax, why_none = Decimal('0.00'), ''
+        if bill.amount_tax and self.kind != 'write_off':
+            if (today - bill.issue_date).days > 180:
+                why_none = 'Noted more than 180 days after the invoice, so the sales tax stands.'
+            else:
+                full = self.amount >= value_left + tax_left
+                tax = tax_left if full else min(tax_left, quantize(self.amount * bill.amount_tax / bill.amount_total))
+        value = self.amount - tax
+        return {
+            'date': today.isoformat(),
+            'value': str(value),
+            'tax': str(tax),
+            'original_value': str(value_left),
+            'original_tax': str(tax_left),
+            'revised_value': str(max(value_left - value, Decimal('0.00'))),
+            'revised_tax': str(tax_left - tax),
+            'why_no_tax': why_none,
+        }
+
+    def document_extras(self):
+        """The particulars rule 23 asks a note to carry, from the invoice as it was posted."""
+        bill = self.bill
+        sender = bill.billed_from or bill.sender_details()
+        noted = self.noted or {}
+
+        def fact(label, kind, value):
+            return {'label': label, 'type': kind, 'value': value}
+
+        totals = []
+        if noted and bill.amount_tax:
+            totals = [
+                fact('Original value excluding sales tax', 'currency', noted['original_value']),
+                fact('Original sales tax', 'currency', noted['original_tax']),
+                fact('Difference in value', 'currency', noted['value']),
+                fact('Difference in sales tax', 'currency', noted['tax']),
+                fact('Revised value', 'currency', noted['revised_value']),
+                fact('Revised sales tax', 'currency', noted['revised_tax']),
+            ]
+        fields = bill.billed_to.get('fields', {})
+        return {
+            'title': 'Write-off note' if self.kind == 'write_off' else 'Credit note',
+            'note': ' '.join(part for part in (f'Reason: {self.reason}', noted.get('why_no_tax', '')) if part),
+            'facts': [
+                fact('Date', 'date', noted.get('date')),
+                fact('Original invoice', 'text', bill.number),
+                fact('Invoice date', 'date', bill.issue_date.isoformat()),
+            ],
+            'totals': totals,
+            'to': {
+                'name': bill.billed_to.get('name', ''),
+                # In the declared order: the database doesn't keep the order of the stored keys.
+                'lines': [
+                    {'label': key, 'value': fields[key]} for key in bill.Schema.document['to_fields'] if fields.get(key)
+                ],
+            },
+            'from_lines': sender['lines'],
+            'signature': 'Authorised person: name, signature and seal',
+        }
+
     def apply(self, ctx):
         """Approving: the bill's balance falls by the amount, in the same transaction."""
         bill = Bill.objects.select_for_update().get(pk=self.bill_id)
         reason = self.check_apply(ctx.user)
         if reason:
             raise actions.Refused(reason)
+        actions.change(ctx, self, noted=self.work_out_note(bill))
         actions.change(
             ctx,
             bill,

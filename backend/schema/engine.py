@@ -498,6 +498,8 @@ def document_for(model, user, fields):
         return None
     if not can(user, model._meta.get_field(declared['to']).related_model, 'view'):
         return None
+    if not declared.get('lines'):
+        return declared
     lines = next((entry for entry in related_lists(model, user) if entry['name'] == declared['lines']), None)
     if lines is None:
         return None
