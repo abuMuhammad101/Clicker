@@ -39,7 +39,8 @@
  *   listed first, verb first ("Approve 3 adjustments"), so there is one obvious
  *   next step rather than a wall of equal cards. At most four figures, one card
  *   split by hairlines (the Mercury rule), so numbers orient without competing with
- *   decisions. Zeros are muted, not hidden: a real zero still reads as a value.
+ *   decisions: one money total from each list first, each named with its list.
+ *   Zeros are muted, not hidden: a real zero still reads as a value.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowUp, ChevronRight, CircleCheck, CloudOff, Plus, RotateCw, Search } from 'lucide-react'
@@ -111,7 +112,7 @@ const MAX_FIGURES = 4
 /** No one model takes the whole strip: the home is about the business, not one list. */
 const FIGURES_PER_MODEL = 2
 /** How many lists are asked for figures before the strip settles for fewer. */
-const FIGURE_CANDIDATES = 6
+const FIGURE_CANDIDATES = 10
 const MAX_CREATES = 4
 const MAX_WAITING = 6
 const MAX_RECENTS = 8
@@ -153,6 +154,19 @@ function rankModels(entries: ModelEntry[], home: string | null | undefined, rece
     .map(({ entry }) => entry)
 }
 
+/** A total of money: what an owner reads first on a home (owed to them, owed by them, in the bank). */
+const isMoneyTotal = (summary: Summary) => summary.type === 'currency' && summary.aggregate === 'sum'
+
+/**
+ * "Supplier bills · Overdue", not "Overdue": on the home a figure sits beside other lists'
+ * figures, so it says whose it is. A label that already names its list ("Invoices") stays.
+ */
+function homeLabel(entry: ModelEntry, summary: Summary) {
+  const label = summary.label.toLowerCase()
+  const names = [entry.model.label, entry.model.label_singular].map((name) => name.toLowerCase())
+  return names.some((name) => label.includes(name)) ? summary.label : `${entry.model.label} · ${summary.label}`
+}
+
 async function loadFigures(ranked: ModelEntry[]): Promise<HomeFigure[]> {
   const candidates = ranked.filter((entry) => entry.model.nav !== false).slice(0, FIGURE_CANDIDATES)
   // Asked side by side; read in rank order, so the strip is stable however the answers arrive.
@@ -163,22 +177,38 @@ async function loadFigures(ranked: ModelEntry[]): Promise<HomeFigure[]> {
         .catch(() => [] as Summary[]),
     ),
   )
-  const figures: HomeFigure[] = []
+  const picked: { entry: ModelEntry; summary: Summary; order: number }[] = []
+  const taken = new Set<string>()
+  const perModel = new Map<string, number>()
+  const take = (entry: ModelEntry, summary: Summary, order: number) => {
+    const model = keyOf(entry.app.app_label, entry.model.model)
+    const key = `${model}.${summary.key}`
+    if (picked.length >= MAX_FIGURES || taken.has(key) || (perModel.get(model) ?? 0) >= FIGURES_PER_MODEL) return
+    taken.add(key)
+    perModel.set(model, (perModel.get(model) ?? 0) + 1)
+    picked.push({ entry, summary, order })
+  }
+  // First one money total from each list, so the strip spans the business (money in, money out, money held)
+  // before any list gets a second figure. Then the rest, in each list's own order. An average is never a
+  // home figure: it describes a list, not the business.
   candidates.forEach((entry, index) => {
-    for (const summary of answers[index].slice(0, FIGURES_PER_MODEL)) {
-      if (figures.length >= MAX_FIGURES) return
-      figures.push({
-        summary: {
-          ...summary,
-          key: `${keyOf(entry.app.app_label, entry.model.model)}.${summary.key}`,
-          // A figure without its own tile wears its list's icon, so "Outstanding" says whose it is.
-          icon: summary.icon ?? entry.model.icon ?? null,
-        },
-        to: summary.filter.length > 0 ? listLink(entry.app.app_label, entry.model.model, summary.filter) : null,
-      })
-    }
+    const money = answers[index].find(isMoneyTotal)
+    if (money) take(entry, money, index)
   })
-  return figures
+  candidates.forEach((entry, index) => {
+    for (const summary of answers[index]) if (summary.aggregate !== 'avg') take(entry, summary, index)
+  })
+  picked.sort((a, b) => a.order - b.order)
+  return picked.map(({ entry, summary }) => ({
+    summary: {
+      ...summary,
+      key: `${keyOf(entry.app.app_label, entry.model.model)}.${summary.key}`,
+      label: homeLabel(entry, summary),
+      // The list's own icon, so two lists' "Overdue" never look alike; the figure keeps its tone.
+      icon: entry.model.icon ?? summary.icon ?? null,
+    },
+    to: summary.filter.length > 0 ? listLink(entry.app.app_label, entry.model.model, summary.filter) : null,
+  }))
 }
 
 async function loadSnapshot(apps: RegistryApp[], home: string | null | undefined): Promise<Snapshot> {

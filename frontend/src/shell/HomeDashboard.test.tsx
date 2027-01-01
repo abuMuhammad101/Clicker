@@ -31,7 +31,7 @@ const apps: RegistryApp[] = [
     label: 'Billing',
     models: [
       { model: 'bill', label: 'Bills', label_singular: 'Bill', route: '/billing/bill', icon: 'receipt', can_create: true },
-      { model: 'adjustment', label: 'Adjustments', label_singular: 'Adjustment', route: '/billing/adjustment', can_create: false },
+      { model: 'adjustment', label: 'Adjustments', label_singular: 'Adjustment', route: '/billing/adjustment', icon: 'scale', can_create: false },
       { model: 'allocation', label: 'Allocations', label_singular: 'Allocation', route: '/billing/allocation', nav: false, can_create: true },
     ],
   },
@@ -89,19 +89,37 @@ describe('the snapshot', () => {
     expect(order('/billing/bill')[0]).toBe('bill')
   })
 
-  it('takes at most four figures, two from any one list, each opening its own list', async () => {
+  it('takes one money total from each list first, names each with its list, and opens that list', async () => {
     serve()
     const snapshot = await home.loadSnapshot(apps, '/billing/bill')
     expect(snapshot.figures.map((f) => [f.summary.label, f.to])).toEqual([
-      ['Outstanding', '/billing/bill?filter=state%3Ain%3Aposted'],
-      ['Overdue', '/billing/bill?filter=payment_status%3Ain%3Aoverdue'],
-      ['Owed to us', '/core/contact?filter=owed%3Agte%3A0.01'],
+      ['Bills · Outstanding', '/billing/bill?filter=state%3Ain%3Aposted'],
+      ['Bills · Overdue', '/billing/bill?filter=payment_status%3Ain%3Aoverdue'],
+      ['Contacts · Owed to us', '/core/contact?filter=owed%3Agte%3A0.01'],
     ])
     // A list with nothing in the nav is never asked for figures.
     expect(asked).not.toContain('/data/billing/allocation/aggregate/')
     // Keys can't collide across lists, and a figure with no tile of its own wears its list's icon.
     expect(snapshot.figures[0].summary.key).toBe('billing.bill.outstanding')
     expect(snapshot.figures[0].summary.icon).toBe('receipt')
+  })
+
+  it("never lets one list's figures crowd out another's money, and leaves averages off the home", async () => {
+    serve()
+    responses.set('/data/billing/adjustment/aggregate/', {
+      summaries: [
+        { key: 'n', label: 'Adjustments', aggregate: 'count', type: 'integer', value: '3', filter: [] },
+        { key: 'avg', label: 'Average size', aggregate: 'avg', type: 'currency', value: '900.00', filter: [] },
+        { key: 'sum', label: 'Overdue', aggregate: 'sum', type: 'currency', value: '500.00', filter: ['x:in:y'], icon: 'alarm-clock' },
+      ],
+    })
+    const snapshot = await home.loadSnapshot(apps, '/billing/bill')
+    const labels = snapshot.figures.map((f) => f.summary.label)
+    // A money total from each of the three lists is in before any list gets a second figure.
+    expect(labels).toEqual(['Bills · Outstanding', 'Bills · Overdue', 'Contacts · Owed to us', 'Adjustments · Overdue'])
+    expect(labels).not.toContain('Adjustments · Average size')
+    // The list's own icon, so two lists' "Overdue" never look alike.
+    expect(snapshot.figures.find((f) => f.summary.label === 'Adjustments · Overdue')?.summary.icon).toBe('scale')
   })
 
   it('offers "New …" only where this person may create, home list first', async () => {

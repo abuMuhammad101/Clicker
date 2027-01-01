@@ -146,7 +146,7 @@ class Product(ClickerModel):
         search_fields = ['name', 'sku', 'barcode']
         summaries = [
             {'label': 'Products', 'icon': 'box', 'tone': 'accent', 'aggregate': 'count'},
-            {'label': 'Average margin', 'icon': 'percent', 'tone': 'positive', 'aggregate': 'avg', 'field': 'margin'},
+            {'label': 'Average margin', 'icon': 'trending-up', 'tone': 'positive', 'aggregate': 'avg', 'field': 'margin'},
         ]
         views = [
             {'key': 'by_type', 'label': 'By type', 'group_by': 'type'},
