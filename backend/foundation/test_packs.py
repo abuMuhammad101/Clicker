@@ -341,6 +341,35 @@ class AnyBusinessTests(TestCase):
         self.client_.patch('/api/workspace/', {'noun': 'case'}, format='json')
         self.assertEqual(self.schema('clearance/job').json()['verbose_name'], 'case')
 
+    def test_adding_jobs_as_projects_changes_nothing_the_company_already_reads(self):
+        self.setup(pack='trading', also=['recurring'])
+        # A company set up before recurring billing was its own app: its stored words know nothing of it.
+        row = Workspace.objects.get()
+        row.words = {'off': [], 'apps': {'water': 'Accounts'}, 'models': {'water.connection': {'singular': 'account', 'plural': 'accounts'}}}
+        row.save()
+        forget()
+        before = self.schema('recurring/subscription').json()['verbose_name']
+
+        response = self.client_.patch(
+            '/api/workspace/', {'also': ['jobs'], 'also_nouns': {'jobs': 'project'}}, format='json'
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.schema('clearance/job').json()['verbose_name'], 'project')
+        self.assertEqual(self.schema('clearance/container').status_code, 404)
+        self.assertEqual(self.schema('recurring/subscription').json()['verbose_name'], before)
+        words = Workspace.objects.get().words
+        self.assertEqual(words['apps'], {'water': 'Accounts', 'clearance': 'Operations'})
+        self.assertEqual(words['models']['water.connection']['singular'], 'account')
+        self.assertEqual(words['look']['clearance.job']['prefix'], 'PRJ')
+
+    def test_only_an_added_packs_own_names_can_be_used(self):
+        self.setup(pack='trading')
+        for nouns in ({'jobs': 'banana'}, {'recurring': 'member'}, ['project']):
+            response = self.client_.patch('/api/workspace/', {'also': ['jobs'], 'also_nouns': nouns}, format='json')
+            self.assertIn('also_nouns', response.json())
+        self.assertEqual(Workspace.objects.get().also, [])
+
     def test_only_ready_packs_can_be_added(self):
         for also in (['spend'], ['general'], ['jobs'], ['nonsense'], 'recurring'):
             self.assertIn('also', self.setup(pack='jobs', also=also).json())
