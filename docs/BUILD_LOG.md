@@ -2497,3 +2497,11 @@ The home page becomes a dashboard (`shell/HomeDashboard.tsx`, one file with its 
 - `RecentsPage.tsx` and `WaitingForYou.tsx` are no longer used (left in place).
 - Checked: `tsc -b`, lint (no new warnings beyond the test export), 100 frontend tests (7 new), build. Not run against a database and not screenshotted in a browser: a static preview with sample data was drawn from the component and the built CSS instead.
 - **Next single action:** Hassan looks at the home page on a running copy and says what to change.
+
+## 2027-01-01 | cloud | adding a pack after setup
+
+- `PATCH /api/workspace/` takes `also_nouns` (`{"jobs": "project"}`), and a request that only adds a pack leaves the company's stored words as they are.
+- The live company gets Jobs and projects, with work called Project.
+- There is still no screen for adding a pack. Mockups are with Hassan.
+
+**Next single action.** Hassan says yes or no to the "Add a way of working" mockups.
