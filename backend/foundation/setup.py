@@ -3,7 +3,7 @@ Setting a company up: its name and the pack it runs, chosen once.
 
 GET   /api/workspace/  what this company is, and whether it still needs setting up
 POST  /api/workspace/  {name, pack, also?, noun?, off?, states?}: choose, once (Owner, Manager or a superuser)
-PATCH /api/workspace/  {also?, noun?, off?, states?}: add a pack, or the company's own words, any time after
+PATCH /api/workspace/  {also?, also_nouns?, noun?, off?, states?}: add a pack, or the company's own words, any time after
 
 `noun` is one of the pack's names for one piece of work ("project"); `off` lists
 the pack's optional parts to switch off; `states` renames the home model's
@@ -11,14 +11,18 @@ workflow states ({"booked": "Received"}). See foundation.words.
 
 `also` lists further packs for a company that works more than one way: their
 apps and roles add to the first pack's. `noun`, `off` and `states` are about
-the first pack; an added one starts from its `as_extra` answers. Packs are
-only ever added: taking one away would hide records.
+the first pack; an added one starts from its `as_extra` answers, and
+`also_nouns` ({"jobs": "project"}) names its piece of work. Adding a pack
+leaves the words the company already has exactly as they were. Packs are only
+ever added: taking one away would hide records.
 
 Choosing seeds the pack's roles in the same transaction and gives the person
 who chose the pack's top role, so they land in the app they just picked. A
 pack the environment fixes (CLICKER_JOURNEY) can't be
 chosen or changed here.
 """
+from copy import deepcopy
+
 from django.apps import apps
 from django.contrib.auth.models import Group
 from django.db import transaction
@@ -157,13 +161,28 @@ def check_also(pack_key, also, already=()):
     return [key for key in dict.fromkeys(also) if key not in already], {}
 
 
-def with_added(words, added, current=None):
-    """The first pack's words with each added pack's on top."""
+def with_added(words, added, current=None, new=None, nouns=None):
+    """
+    The first pack's words with each added pack's on top. Only a pack being added
+    now (`new`, or all of them at setup) starts from its `as_extra` answers; one
+    the company already runs keeps the words it has.
+    """
     for key in added:
-        answers = {} if current and PACKS[key]['home'] in (current.get('models') or {}) else PACKS[key]['as_extra']
+        answers = dict(PACKS[key]['as_extra']) if new is None or key in new else {}
+        if key in (nouns or {}):
+            answers['noun'] = nouns[key]
         extra, _ = build_words(key, answers, current=current)
         _merge(words, extra)
     return words
+
+
+def check_nouns(nouns, running):
+    """Errors in the `also_nouns` answer: only an added pack the company runs, one of its own nouns."""
+    ok = isinstance(nouns, dict) and all(
+        key in running and str(noun).strip().lower() in dict(PACKS[key].get('nouns', []))
+        for key, noun in nouns.items()
+    )
+    return {} if ok else {'also_nouns': ['Choose one of the added pack’s names.']}
 
 
 def _pack_entry(key, spec):
@@ -346,7 +365,7 @@ class WorkspaceView(APIView):
             return Response(
                 {'detail': 'Only an Owner or Manager can change the company’s words.'}, status=status.HTTP_403_FORBIDDEN
             )
-        unknown = set(request.data) - {'also', 'noun', 'off', 'states'}
+        unknown = set(request.data) - {'also', 'also_nouns', 'noun', 'off', 'states'}
         if unknown:
             return Response({key: ['This can’t be changed here.'] for key in sorted(unknown)}, status=400)
         with transaction.atomic():
@@ -354,13 +373,21 @@ class WorkspaceView(APIView):
             if row is None:
                 return Response({'detail': 'Set the company up first.'}, status=status.HTTP_409_CONFLICT)
             added, errors = check_also(row.pack, request.data.get('also') or [], already=row.also)
-            words, word_errors = build_words(row.pack, request.data, current=row.words)
-            errors.update(word_errors)
+            nouns = request.data.get('also_nouns') or {}
+            errors.update(check_nouns(nouns, [*row.also, *added]))
+            # Only adding packs: start from the company's words as they are, so nothing it reads changes.
+            only_adding = not {'noun', 'off', 'states'} & set(request.data)
+            if only_adding:
+                words = deepcopy(row.words or {})
+            else:
+                words, word_errors = build_words(row.pack, request.data, current=row.words)
+                errors.update(word_errors)
             if errors:
                 return Response(errors, status=400)
             before = {'also': row.also, 'words': row.words}
             row.also = [*row.also, *added]
-            row.words = words = with_added(words, row.also, current=row.words)
+            touched = [key for key in row.also if key in added or key in nouns] if only_adding else row.also
+            row.words = words = with_added(words, touched, current=row.words, new=added, nouns=nouns)
             row.save(update_fields=['also', 'words'])
             record_change(
                 actor=request.user,
